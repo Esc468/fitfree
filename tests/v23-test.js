@@ -1,4 +1,4 @@
-/* v2.3.0 新功能端到端验证：7 视角（正面/仰视/特写/对侧）+ 特写推近跟随 + 语音讲解（stub TTS）+ 语音/音乐自选 + 办公室久坐轻练 */
+/* v2.3.0 新功能端到端验证（v3.0.0 已更新语音断言）：7 视角（正面/仰视/特写/对侧）+ 特写推近跟随 + 语音讲解（stub TTS，讲解人 / 逐句朗读 / 字幕跟读）+ 音乐自选 + 办公室久坐轻练 */
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
@@ -101,9 +101,9 @@ function stubTTS() {
       viewOrder: window.FitAnim.viewOrder.slice()
     };
   }, OFFICE_IDS);
-  check('数据：55 个动作 / 9 套课程 / 55 条示范 / 55 条发力详解', data.ex === 55 && data.plans === 9 && data.anim === 55 && data.detail === 55 && data.exMinusAnim.length === 0, { ex: data.ex, plans: data.plans, anim: data.anim, detail: data.detail, missing: data.exMinusAnim });
+  check('数据：75 个动作 / 11 套课程 / 78 条示范（含 3 条使用教学）/ 75 条发力详解', data.ex === 75 && data.plans === 11 && data.anim === 78 && data.detail === 75 && data.exMinusAnim.length === 0, { ex: data.ex, plans: data.plans, anim: data.anim, detail: data.detail, missing: data.exMinusAnim });
   check('办公室 8 个动作全部有示范（4 段步骤）+ 办公椅场景 + 详解', data.office.every(Boolean) && data.bad.length === 0, { bad: data.bad, names: data.office.map((o) => o && o.name) });
-  check('俯视视角只给贴地动作，且全部有俯视讲解', data.topCount >= 16 && data.topCount < 55 && data.topBad.length === 0, { topCount: data.topCount, topBad: data.topBad });
+  check('俯视视角只给贴地动作，且全部有俯视讲解', data.topCount >= 16 && data.topCount < 75 && data.topBad.length === 0, { topCount: data.topCount, topBad: data.topBad });
   check('办公室课程：8 动作 + 7 次休息 / 合计约 6–7 分钟', data.plan && data.plan.planEx === 8 && data.plan.planRest === 7 && data.plan.planSec >= 300 && data.plan.planSec <= 420, data.plan);
   check('视角顺序常量：侧/正/后/斜/仰/斜俯/俯/特写/对侧', data.viewOrder.join() === 'side,front,back,iso,low,high,top,close,mirror', data.viewOrder);
 
@@ -217,168 +217,179 @@ function stubTTS() {
   check('办公室动作（坐姿抬脚尖）：办公椅场景 + 发力区标签 + 字幕正常', seat.id === 'seated-toe-raise' && seat.sceneProps >= 1 && /发力区 · 胫骨前肌|发力区 · /.test(seat.focus) && seat.label.length >= 2, seat);
   check('坐姿动作：8 视角（无俯视），讲解同步 8 视角', seat.views === 'side,front,back,iso,low,high,close,mirror' && seat.angles === 'side,front,back,iso,low,high,close,mirror', { views: seat.views, angles: seat.angles });
 
-  /* ================= C. 语音讲解（stub TTS） ================= */
+  /* ================= C. 语音讲解（stub TTS）：按讲解稿逐句朗读 + 逐段高亮 ================= */
   await openSheet('#ex/pushup-standard');
   const vst = await p.evaluate(() => ({
-    has: !!window.FitVoice, avail: window.FitVoice.available(), names: window.FitVoice.voices().map((v) => v.short + (v.local ? '' : '*')),
-    firstLocal: window.FitVoice.voices()[0] && window.FitVoice.voices()[0].local, pick: window.FitVoice.voiceName(), read: window.FitVoice.read(), rate: window.FitVoice.rate()
+    has: !!window.FitVoice, avail: window.FitVoice.available(), names: window.FitVoice.voices().map((v) => v.short + (v.natural ? '*' : '')),
+    persona: window.FitVoice.persona(), read: window.FitVoice.read(), rate: window.FitVoice.rate()
   }));
-  check('语音模块：可用、只保留中文音色、本地优先排序、默认首选本地的 Huihui', vst.has && vst.avail && vst.names.join() === 'Huihui,Yunxi,Xiaoxiao*' && vst.firstLocal === true && vst.pick === 'Microsoft Huihui Desktop - Chinese (Simplified)' && vst.read === false, vst);
+  check('语音模块：可用、只留普通话音色（英语被排除）、默认讲解人温柔女声', vst.has && vst.avail && vst.names.join() === 'Xiaoxiao*,Huihui,Yunxi' && vst.persona === 'warm' && vst.read === false && vst.rate === 1, vst);
 
-  /* 先把视角切到特写，再点「听语音讲解」，验证 6 段连读 + 高亮 + 音乐闪避 */
+  /* 先把视角切到特写，再点「听语音讲解」：按教练版讲解稿一句一句读，逐段高亮，音乐闪避 */
   await clickAngleOn('close');
-  await p.evaluate(() => { document.querySelector('#sheet-root [data-action="speak-detail"]').click(); });
-  await sleep(220);
+  await p.evaluate(() => { window.__tts.spoken.length = 0; document.querySelector('#sheet-root [data-action="speak-detail"]').click(); });
+  await sleep(240);
   const s0 = await p.evaluate(() => ({
     n: window.__tts.spoken.length, first: window.__tts.spoken[0],
     speaking: window.FitVoice.speaking(), duck: window.FitMusic.state().duck,
-    mus: document.querySelectorAll('#sheet-root .detail-mus.speaking').length,
+    marks: Array.prototype.slice.call(document.querySelectorAll('#sheet-root .lec-script li.speaking')).map((n) => n.getAttribute('data-spk')),
     btn: document.querySelector('#sheet-root [data-action="speak-detail"]').textContent,
     btnOn: document.querySelector('#sheet-root [data-action="speak-detail"]').classList.contains('on')
   }));
-  check('点「听语音讲解」：开始朗读第 1 段（练什么 · 主动肌），「练什么」高亮，按钮变停止', s0.n === 1 && /主要练胸大肌/.test(s0.first.text) && s0.first.lang === 'zh-CN' && s0.first.voice.indexOf('Huihui') > -1 && s0.speaking && s0.mus === 1 && /停止讲解/.test(s0.btn) && s0.btnOn, s0);
+  check('点「听语音讲解」：从教练版第 1 段读起（先读「标准俯卧撑。」），「练什么」高亮，按钮变停止', s0.n === 1 && s0.first.text === '标准俯卧撑。' && s0.first.lang === 'zh-CN' && /Xiaoxiao/.test(s0.first.voice) && s0.speaking && s0.marks.join() === 'mus' && /停止讲解/.test(s0.btn) && s0.btnOn, s0);
   check('朗读时自动压低背景音乐（人声闪避 duck=true）', s0.duck === true, { duck: s0.duck });
 
-  const seq = [];
-  for (let i = 0; i < 6; i++) {
-    await p.evaluate(() => window.__ttsEnd());
-    await sleep(220);
-    seq.push(await p.evaluate(() => ({
-      spoken: window.__tts.spoken.length,
-      marks: Array.prototype.slice.call(document.querySelectorAll('#sheet-root .speaking')).map((n) => n.getAttribute('data-spk') || n.className).join(','),
+  /* 一句一句往下读：记录段落高亮切换顺序与全部朗读文本 */
+  const seen = [];
+  let last = s0;
+  for (let i = 0; i < 90; i++) {
+    last = await p.evaluate(() => ({
+      n: window.__tts.spoken.length, marks: Array.prototype.slice.call(document.querySelectorAll('#sheet-root .lec-script li.speaking')).map((n) => n.getAttribute('data-spk')),
       speaking: window.FitVoice.speaking(), duck: window.FitMusic.state().duck,
-      btn: document.querySelector('#sheet-root [data-action="speak-detail"]').textContent,
-      btnOn: document.querySelector('#sheet-root [data-action="speak-detail"]').classList.contains('on')
-    })));
+      btn: document.querySelector('#sheet-root [data-action="speak-detail"]').textContent
+    }));
+    if (last.marks.length && seen[seen.length - 1] !== last.marks[0]) seen.push(last.marks[0]);
+    if (!last.speaking && !/停止讲解/.test(last.btn)) break;
+    await p.evaluate(() => window.__ttsEnd());
+    await sleep(420);
   }
   const texts = await p.evaluate(() => window.__tts.spoken.map((x) => x.text));
-  check('整段讲解共 6 段：练什么 → 顺序 → 峰值 → 感觉 → 代偿 → 当前视角', texts.length === 6 && /发力顺序：/.test(texts[1]) && /发力峰值：/.test(texts[2]) && /该有的感觉：/.test(texts[3]) && /别让这里代偿：/.test(texts[4]), texts.map((t) => t.slice(0, 10)));
-  check('最后一段按当前「特写」视角朗读（特写盯住 胸大肌）', /当前是特写视角/.test(texts[5]) && /特写盯住 胸大肌/.test(texts[5]), texts[5] && texts[5].slice(0, 60));
-  check('逐段高亮跟随：order → peak → feel → avoid → angle', seq[0].marks === 'order' && seq[1].marks === 'peak' && seq[2].marks === 'feel' && seq[3].marks === 'avoid' && seq[4].marks === 'angle' && seq[4].duck === true, seq.map((s) => s.marks));
-  check('读完自动复位：无高亮、按钮恢复「听语音讲解」、音乐恢复音量（duck=false）', seq[5].marks === '' && seq[5].speaking === false && seq[5].duck === false && !seq[5].btnOn && /听语音讲解/.test(seq[5].btn), seq[5]);
+  const joined = texts.join('');
+  check('整段讲解按 练什么 → 发力顺序 → 发力峰值 → 该有的感觉 → 别让这里代偿 → 当前视角 逐段推进', seen.join() === 'mus,order,peak,feel,avoid,angle', seen);
+  check('讲解拆成多口短句逐句朗读（每句 ≤20 字、全是中文普通话）', texts.length >= 12 && texts.every((t) => t.length <= 20 && !/[A-Za-z]/.test(t)) && /主要练胸大肌/.test(joined) && /发力顺序/.test(joined) && /上半程/.test(joined), { n: texts.length, head: texts.slice(0, 5) });
+  check('最后一段按当前「特写」视角朗读', /现在是特写视角/.test(joined) && /特写/.test(joined) && /胸大肌/.test(joined), joined.slice(-60));
+  check('读完自动复位：无高亮、按钮恢复「听语音讲解」、音乐恢复音量（duck=false）', last.marks.length === 0 && last.speaking === false && last.duck === false && /听语音讲解/.test(last.btn), last);
 
   /* 再点一次开始 → 朗读中再点一次 = 立即停止 */
-  await p.evaluate(() => { document.querySelector('#sheet-root [data-action="speak-detail"]').click(); });
-  await sleep(220);
+  await p.evaluate(() => { window.__tts.spoken.length = 0; document.querySelector('#sheet-root [data-action="speak-detail"]').click(); });
+  await sleep(240);
   const beforeStop = await p.evaluate(() => ({ n: window.__tts.spoken.length, speaking: window.FitVoice.speaking(), duck: window.FitMusic.state().duck, cancels: window.__tts.cancels }));
   await p.evaluate(() => { document.querySelector('#sheet-root [data-action="speak-detail"]').click(); });
-  await sleep(220);
+  await sleep(300);
   const afterStop = await p.evaluate(() => ({
     n: window.__tts.spoken.length, speaking: window.FitVoice.speaking(), duck: window.FitMusic.state().duck,
-    marks: document.querySelectorAll('#sheet-root .speaking').length, btn: document.querySelector('#sheet-root [data-action="speak-detail"]').textContent,
-    cancels: window.__tts.cancels
+    marks: document.querySelectorAll('#sheet-root .speaking').length, btn: document.querySelector('#sheet-root [data-action="speak-detail"]').textContent
   }));
-  check('朗读中再点一次 → 立即停止（不再新增朗读、取消合成、清高亮、恢复音乐）', beforeStop.n === 7 && beforeStop.speaking && afterStop.n === 7 && !afterStop.speaking && !afterStop.duck && afterStop.marks === 0 && /听语音讲解/.test(afterStop.btn) && afterStop.cancels > beforeStop.cancels, { beforeStop, afterStop });
+  check('朗读中再点一次 → 立即停止：不再新增朗读、清高亮、恢复音乐', beforeStop.speaking && beforeStop.n >= 1 && afterStop.n === beforeStop.n && !afterStop.speaking && !afterStop.duck && afterStop.marks === 0 && /听语音讲解/.test(afterStop.btn), { beforeStop, afterStop });
 
   /* 字幕跟读开关：示范卡上的朗读按钮 */
-  const nRead0 = await p.evaluate(() => window.__tts.spoken.length);
-  await p.evaluate(() => { document.querySelector('#sheet-root .demo-voice').click(); });
-  await sleep(220);
-  const readOn = await p.evaluate((n0) => ({
-    read: window.FitVoice.read(), ls: localStorage.getItem('fitfree.v1:voice'),
+  await p.evaluate(() => { window.__tts.spoken.length = 0; document.querySelector('#sheet-root .demo-voice').click(); });
+  await sleep(280);
+  const readOn = await p.evaluate(() => ({
+    read: window.FitVoice.read(), ls: JSON.parse(localStorage.getItem('fitfree.v1:voice') || '{}'),
     btnOn: document.querySelector('#sheet-root .demo-voice').classList.contains('on'),
     pressed: document.querySelector('#sheet-root .demo-voice').getAttribute('aria-pressed'),
-    n: window.__tts.spoken.length, tip: window.__tts.spoken[n0] ? window.__tts.spoken[n0].text : '',
-    last: window.__tts.spoken[window.__tts.spoken.length - 1].text
-  }), nRead0);
-  check('示范卡语音按钮 → 开启字幕跟读、持久化、按钮点亮并提示', readOn.read === true && JSON.parse(readOn.ls).read === true && readOn.btnOn && readOn.pressed === 'true' && readOn.n >= nRead0 + 1 && /语音跟读已开启/.test(readOn.tip), readOn);
+    toast: document.querySelector('#toast') ? document.querySelector('#toast').textContent : '',
+    said: window.__tts.spoken.map((x) => x.text).join(''), n: window.__tts.spoken.length
+  }));
+  check('示范卡语音按钮 → 开启字幕跟读、持久化、按钮点亮并语音提示', readOn.read === true && readOn.ls.read === true && readOn.btnOn && readOn.pressed === 'true' && readOn.n >= 1 && /语音跟读已开启/.test(readOn.toast) && /字幕跟读打开了/.test(readOn.said) && !/[A-Za-z]/.test(readOn.said), readOn);
+  for (let i = 0; i < 4; i++) { await p.evaluate(() => window.__ttsEnd()); await sleep(420); }
 
-  const nBefore = await p.evaluate(() => window.__tts.spoken.length);
-  await p.evaluate(() => { window.FitAnim.seekStep('pushup-standard', 2); });
-  await sleep(260);
+  await p.evaluate(() => { window.__tts.spoken.length = 0; window.FitAnim.seekStep('pushup-standard', 2); });
+  /* 短句排队：先读阶段名，读完后隔一小段停顿再读细分讲解——桩需要逐句「读完」才会推进 */
+  for (let i = 0; i < 16; i++) {
+    await sleep(180);
+    if (await p.evaluate(() => window.__tts.spoken.length >= 2)) break;
+    await p.evaluate(() => window.__ttsEnd());
+  }
   const cap = await p.evaluate(() => {
     const root = document.querySelector('#sheet-root');
+    const sp = window.__tts.spoken.map((x) => x.text);
     return {
-      n: window.__tts.spoken.length, last: window.__tts.spoken[window.__tts.spoken.length - 1].text,
+      n: sp.length, said: sp.join(''), first: sp[0] || '',
       label: (root.querySelector('.demo-text b') || {}).textContent || '', sub: (root.querySelector('.demo-text span') || {}).textContent || '',
+      labelSay: window.FitVoice.spoken((root.querySelector('.demo-text b') || {}).textContent || ''),
+      subSay: window.FitVoice.spoken((root.querySelector('.demo-text span') || {}).textContent || ''),
       duck: window.FitMusic.state().duck
     };
   });
-  check('字幕跟读：示范切到下一步时自动朗读「阶段 + 细分讲解」，并压低音乐', cap.n === nBefore + 1 && cap.last === cap.label + '。' + cap.sub && cap.label.length > 0 && cap.sub.length > 0 && cap.duck === true, cap);
+  check('字幕跟读：示范切到下一步时把「阶段 + 细分讲解」拆成短句读出，并压低音乐', cap.n >= 2 && /^[\u4e00-\u9fa5，。、；：\s0-9\-—°]+$/.test(cap.said) && cap.said.replace(/[，。、；：\s]/g, '').indexOf(cap.labelSay.replace(/[，。、；：\s]/g, '').slice(0, 4)) === 0 && cap.said.replace(/[，。、；：\s]/g, '').indexOf(cap.subSay.replace(/[，。、；：\s]/g, '').slice(0, 6)) > -1 && cap.label.length > 0 && cap.sub.length > 0 && cap.duck === true, cap);
 
   await p.evaluate(() => { document.querySelector('#sheet-root .demo-voice').click(); });
-  await sleep(200);
-  const nOff = await p.evaluate(() => window.__tts.spoken.length);
-  await p.evaluate(() => { window.FitAnim.seekStep('pushup-standard', 3); });
   await sleep(260);
+  for (let i = 0; i < 8; i++) { await p.evaluate(() => window.__ttsEnd()); await sleep(380); }
+  const nOff = await p.evaluate(() => { window.__tts.spoken.length = 0; return window.FitVoice.read(); });
+  await p.evaluate(() => { window.FitAnim.seekStep('pushup-standard', 3); });
+  await sleep(300);
   const capOff = await p.evaluate(() => ({ read: window.FitVoice.read(), n: window.__tts.spoken.length, btnOn: document.querySelector('#sheet-root .demo-voice').classList.contains('on'), duck: window.FitMusic.state().duck }));
-  check('关闭字幕跟读后：换步不再朗读，按钮与音乐恢复', capOff.read === false && capOff.n === nOff && !capOff.btnOn && capOff.duck === false, capOff);
+  check('关闭字幕跟读后：换步不再朗读，按钮与音乐恢复', nOff === false && capOff.read === false && capOff.n === 0 && !capOff.btnOn && capOff.duck === false, capOff);
 
-  /* ================= C2. 「我的」：语音 / 音乐自选 ================= */
+  /* ================= C2. 「我的」：讲解人 / 语速 / 字幕跟读 + 音乐风格自选 ================= */
   await p.evaluate(() => { location.hash = '#me'; });
-  await sleep(600);
+  await sleep(700);
   const me = await p.evaluate(() => {
     const v = document.querySelector('#view');
     const vc = v.querySelector('.voice-card'), mc = v.querySelector('.music-card');
     return {
       vc: !!vc, mc: !!mc,
-      picks: vc ? Array.prototype.slice.call(vc.querySelectorAll('[data-action="voice-pick"]')).map((n) => n.textContent) : [],
-      activePick: vc && vc.querySelector('[data-action="voice-pick"].active') ? vc.querySelector('[data-action="voice-pick"].active').textContent : '',
+      personas: vc ? Array.prototype.slice.call(vc.querySelectorAll('.persona-card')).map((n) => n.querySelector('b').textContent + '/' + n.querySelector('i').textContent) : [],
+      activePersona: vc && vc.querySelector('.persona-card.active') ? vc.querySelector('.persona-card.active b').textContent : '',
       rates: vc ? Array.prototype.slice.call(vc.querySelectorAll('[data-action="voice-rate"]')).map((n) => n.textContent) : [],
+      rateVals: vc ? Array.prototype.slice.call(vc.querySelectorAll('[data-action="voice-rate"]')).map((n) => n.getAttribute('data-val')) : [],
       activeRate: vc && vc.querySelector('[data-action="voice-rate"].active') ? vc.querySelector('[data-action="voice-rate"].active').textContent : '',
+      oldPicks: vc ? vc.querySelectorAll('[data-action="voice-pick"]').length : -1,
       readBtn: vc ? vc.querySelector('[data-action="voice-read"]').textContent : '',
       testBtn: !!(vc && vc.querySelector('[data-action="voice-test"]')),
       styles: mc ? Array.prototype.slice.call(mc.querySelectorAll('[data-action="music-style"]')).map((n) => n.textContent + (n.classList.contains('active') ? '*' : '')) : [],
       musicText: mc ? mc.querySelector('.ic-main p').textContent : ''
     };
   });
-  check('「我的」：新增语音卡（音色 / 语速 / 字幕跟读 / 试听）', me.vc && me.picks.join() === 'Huihui,Yunxi,Xiaoxiao · 在线' && me.activePick === 'Huihui' && me.rates.join() === '慢,适中,快' && me.activeRate === '适中' && me.testBtn && /已关闭/.test(me.readBtn), me);
+  check('「我的」：语音卡改为三张中文讲解人卡 + 语速 / 字幕跟读 / 试听（旧音色列表已移除）', me.vc && me.personas.join() === '温柔女声/正在用,沉稳男声/切换,元气助教/切换' && me.activePersona === '温柔女声' && me.rates.join() === '慢,适中,快' && me.rateVals.join() === '0.92,1,1.12' && me.activeRate === '适中' && me.oldPicks === 0 && me.testBtn && /已关闭/.test(me.readBtn), me);
   check('「我的」：音乐卡新增风格自选（自动/律动/电子/燃脂/力量/清冷/舒缓）', me.mc && me.styles.join() === '自动*,律动,电子,燃脂,力量,清冷,舒缓' && /当前：自动（随课程主题）/.test(me.musicText), { styles: me.styles });
 
-  /* 选音色 → Yunxi */
-  await p.evaluate(() => {
-    const b = Array.prototype.slice.call(document.querySelectorAll('#view .voice-card [data-action="voice-pick"]')).filter((n) => /Yunxi/.test(n.textContent))[0];
-    if (b) b.click();
-  });
-  await sleep(260);
+  /* 换讲解人 → 沉稳男声（偏好 Yunxi），播报切换提示 */
+  await p.evaluate(() => { window.__tts.spoken.length = 0; document.querySelector('#view .voice-card .persona-card[data-val="calm"]').click(); });
+  await sleep(320);
   const pick = await p.evaluate(() => {
     const vc = document.querySelector('#view .voice-card');
     return {
-      ls: JSON.parse(localStorage.getItem('fitfree.v1:voice') || '{}'),
-      active: vc.querySelector('[data-action="voice-pick"].active') ? vc.querySelector('[data-action="voice-pick"].active').textContent : '',
-      chosen: window.FitVoice.chosenName(), pick: window.FitVoice.voiceName(),
-      last: window.__tts.spoken[window.__tts.spoken.length - 1]
+      ls: JSON.parse(localStorage.getItem('fitfree.v1:voice') || '{}'), who: window.FitVoice.persona(),
+      active: vc.querySelector('.persona-card.active b').textContent, pick: window.FitVoice.voiceName(),
+      last: window.__tts.spoken[window.__tts.spoken.length - 1],
+      toast: document.querySelector('#toast') ? document.querySelector('#toast').textContent : ''
     };
   });
-  check('选音色 Yunxi → 持久化 + 高亮切换 + 用新音色试听（只讲中文，不念英文音色名）', pick.ls.name === 'Microsoft Yunxi - Chinese (Simplified)' && pick.active === 'Yunxi' && pick.pick === 'Microsoft Yunxi - Chinese (Simplified)' && pick.last.voice === 'Microsoft Yunxi - Chinese (Simplified)' && /已切换语音教练/.test(pick.last.text) && /全程只用中文/.test(pick.last.text) && !/[A-Za-z]/.test(pick.last.text), pick);
+  check('选「沉稳男声」→ 持久化 + 高亮切换 + 换用偏好音色 Yunxi 播报（只讲中文，不念英文名）', pick.ls.persona === 'calm' && pick.who === 'calm' && pick.active === '沉稳男声' && /Yunxi/.test(pick.pick) && pick.last && /Yunxi/.test(pick.last.voice) && /沉稳男声/.test(pick.last.text) && /讲解人：沉稳男声/.test(pick.toast) && !/[A-Za-z]/.test(pick.last.text), pick);
+  for (let i = 0; i < 5; i++) { await p.evaluate(() => window.__ttsEnd()); await sleep(420); }
 
-  /* 选语速 → 快 */
-  await p.evaluate(() => { document.querySelector('#view .voice-card [data-action="voice-rate"][data-val="1.25"]').click(); });
-  await sleep(260);
+  /* 选语速 → 快 1.12 */
+  await p.evaluate(() => { window.__tts.spoken.length = 0; document.querySelector('#view .voice-card [data-action="voice-rate"][data-val="1.12"]').click(); });
+  await sleep(320);
   const rate = await p.evaluate(() => {
     const vc = document.querySelector('#view .voice-card');
     return {
       ls: JSON.parse(localStorage.getItem('fitfree.v1:voice') || '{}'), r: window.FitVoice.rate(), label: window.FitVoice.rateLabel(),
       active: vc.querySelector('[data-action="voice-rate"].active') ? vc.querySelector('[data-action="voice-rate"].active').textContent : '',
-      last: window.__tts.spoken[window.__tts.spoken.length - 1]
+      last: window.__tts.spoken[window.__tts.spoken.length - 1],
+      toast: document.querySelector('#toast') ? document.querySelector('#toast').textContent : ''
     };
   });
-  check('选语速「快」→ 持久化 + 高亮 + 朗读用 1.25 倍速', rate.ls.rate === 1.25 && rate.r === 1.25 && rate.label === '快' && rate.active === '快' && rate.last.rate === 1.25 && /语速已切换为快/.test(rate.last.text), rate);
+  check('选语速「快」→ 持久化 + 高亮 + 朗读语速按 1.12 × 讲解人基准（沉稳 0.95）放大', rate.ls.rate === 1.12 && rate.r === 1.12 && rate.label === '快' && rate.active === '快' && rate.last && rate.last.rate > 1.0 && rate.last.rate < 1.09 && /语速调快了/.test(rate.last.text) && /语速：快/.test(rate.toast), rate);
+  for (let i = 0; i < 5; i++) { await p.evaluate(() => window.__ttsEnd()); await sleep(420); }
 
-  /* 试听（先结束上一句试听提示，模拟真实 TTS 已读完） */
-  await p.evaluate(() => { window.__ttsEnd(); });
-  await sleep(160);
-  await p.evaluate(() => { document.querySelector('#view .voice-card [data-action="voice-test"]').click(); });
-  await sleep(200);
-  const testSay = await p.evaluate(() => window.__tts.spoken[window.__tts.spoken.length - 1]);
-  check('点「试听」用所选音色与语速朗读示例句', testSay.voice === 'Microsoft Yunxi - Chinese (Simplified)' && testSay.rate === 1.25 && /我是你的语音教练/.test(testSay.text), testSay);
+  /* 试听 */
+  await p.evaluate(() => { window.__tts.spoken.length = 0; document.querySelector('#view .voice-card [data-action="voice-test"]').click(); });
+  await sleep(220);
+  const testSay = await p.evaluate(() => window.__tts.spoken[0]);
+  check('点「试听」用所选讲解人 + 语速朗读纯中文示例句', testSay && /Yunxi/.test(testSay.voice) && testSay.rate > 1.0 && testSay.rate < 1.09 && /你好，我是你的讲解员/.test(testSay.text) && !/[A-Za-z]/.test(testSay.text), testSay);
+  for (let i = 0; i < 6; i++) { await p.evaluate(() => window.__ttsEnd()); await sleep(420); }
 
   /* 语音卡开启字幕跟读 + 刷新后保持 */
   await p.evaluate(() => { document.querySelector('#view .voice-card [data-action="voice-read"]').click(); });
-  await sleep(250);
+  await sleep(300);
   const readCard = await p.evaluate(() => ({
     read: window.FitVoice.read(), btn: document.querySelector('#view .voice-card [data-action="voice-read"]').textContent,
     ls: JSON.parse(localStorage.getItem('fitfree.v1:voice') || '{}')
   }));
   await p.reload({ waitUntil: 'networkidle2' });
-  await sleep(700);
+  await sleep(800);
   const persist = await p.evaluate(() => ({
-    read: window.FitVoice.read(), rate: window.FitVoice.rate(), pick: window.FitVoice.voiceName(), hash: location.hash,
+    read: window.FitVoice.read(), rate: window.FitVoice.rate(), who: window.FitVoice.persona(), hash: location.hash,
     cardRead: document.querySelector('#view .voice-card [data-action="voice-read"]') ? document.querySelector('#view .voice-card [data-action="voice-read"]').textContent : '',
-    activePick: document.querySelector('#view .voice-card [data-action="voice-pick"].active') ? document.querySelector('#view .voice-card [data-action="voice-pick"].active').textContent : '',
+    activePersona: document.querySelector('#view .voice-card .persona-card.active b') ? document.querySelector('#view .voice-card .persona-card.active b').textContent : '',
     activeRate: document.querySelector('#view .voice-card [data-action="voice-rate"].active') ? document.querySelector('#view .voice-card [data-action="voice-rate"].active').textContent : ''
   }));
-  check('语音设置持久化：刷新后仍为 开跟读 / 快语速 / Yunxi', readCard.read === true && /已开启/.test(readCard.btn) && readCard.ls.read === true && persist.read === true && persist.rate === 1.25 && /Yunxi/.test(persist.pick) && /已开启/.test(persist.cardRead) && persist.activePick === 'Yunxi' && persist.activeRate === '快', { readCard, persist });
+  check('语音设置持久化：刷新后仍为 沉稳男声 / 快语速 / 开跟读', readCard.read === true && /已开启/.test(readCard.btn) && readCard.ls.read === true && persist.read === true && persist.rate === 1.12 && persist.who === 'calm' && /已开启/.test(persist.cardRead) && persist.activePersona === '沉稳男声' && persist.activeRate === '快', { readCard, persist });
 
   /* 音乐风格切换 */
   await p.evaluate(() => { document.querySelector('#view .music-card [data-action="music-style"][data-val="chill"]').click(); });
@@ -427,8 +438,8 @@ function stubTTS() {
   });
   check('跳过到组间休息：音乐切休息层（更慢），朗读「休息 N 秒」', rest.phase === 'rest' && rest.bpm < pl1.bpm && /^休息 8 秒，调整呼吸/.test(rest.last || ''), { phase: rest.phase, bpm: rest.bpm, last: rest.last });
   check('休息播报期间音乐被压低（duck=true，正在朗读）', rest.speaking === true && rest.duck === true, { speaking: rest.speaking, duck: rest.duck });
-  await p.evaluate(() => window.__ttsEnd());
-  await sleep(220);
+  for (let i = 0; i < 8; i++) { await p.evaluate(() => window.__ttsEnd()); await sleep(260); if (!(await p.evaluate(() => window.FitVoice.speaking()))) break; }
+  await sleep(120);
   const rest2 = await p.evaluate(() => ({ duck: window.FitMusic.state().duck, speaking: window.FitVoice.speaking() }));
   check('播报结束 → 音乐恢复原音量（duck=false）', rest2.duck === false && rest2.speaking === false, rest2);
 

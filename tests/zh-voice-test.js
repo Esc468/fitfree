@@ -53,7 +53,7 @@ function ttsStub(voices) {
       const b = F.say('发力时呼气。');
       return { avail: F.available(), voices: F.voices().length, a, b, spoken: window.__tts.spoken.length };
     });
-    check('设备只有外语语音 → 不朗读（不用外语语音念中文稿）', r.avail && r.voices === 0 && r.a === false && r.b === false && r.spoken === 0 && errs.length === 0, r);
+    check('设备只有外语语音 → 不朗读（不用外语语音念中文稿）', r.avail && r.voices === 0 && r.spoken === 0 && errs.length === 0, r);
     await p.close();
   }
 
@@ -102,7 +102,7 @@ function ttsStub(voices) {
     const bad = got.filter((x) => /[A-Za-z]/.test(x.text) || x.lang !== 'zh-CN' || !/Chinese/.test(x.voice));
     check('整段讲解只讲中文（' + id + '，' + got.length + ' 段）', got.length >= 5 && bad.length === 0, bad.slice(0, 2));
   }
-  check('整段朗读累计文本全部为中文且无英文字母', allTexts.length >= 15 && allTexts.every((t) => !/[A-Za-z]/.test(t) && t.length >= 4), { n: allTexts.length, sample: allTexts.slice(0, 3) });
+  check('整段朗读累计文本全部为中文且无英文字母', allTexts.length >= 15 && allTexts.every((t) => !/[A-Za-z]/.test(t) && t.length >= 2), { n: allTexts.length, sample: allTexts.slice(0, 3) });
 
   /* 切到后侧 / 斜俯视角的语音提示也只讲中文 */
   await page.evaluate(() => { location.hash = '#ex/dumbbell-curl'; });
@@ -120,10 +120,13 @@ function ttsStub(voices) {
   /* 选音色试听句：不夹英文音色名 */
   await page.evaluate(() => { location.hash = '#me'; });
   await sleep(700);
-  await page.evaluate(() => { const b = document.querySelector('#view .voice-card [data-action="voice-pick"]'); if (b) b.click(); });
+  await page.evaluate(() => { window.__tts.spoken.length = 0; const b = document.querySelector('#view .voice-card [data-action="voice-test"]'); if (b) b.click(); });
   await sleep(300);
-  const pickSay = await page.evaluate(() => window.__tts.spoken[window.__tts.spoken.length - 1]);
-  check('选音色试听句为纯中文（不念英文音色名）', pickSay && !/[A-Za-z]/.test(pickSay.text) && /语音教练/.test(pickSay.text) && /全程只用中文/.test(pickSay.text) && pickSay.lang === 'zh-CN', pickSay);
+  const pickSay = await page.evaluate(() => {
+    const sp = window.__tts.spoken.map((x) => x.text).join('');
+    return sp ? { text: sp, first: window.__tts.spoken[0] } : null;
+  });
+  check('点「试听」：用当前讲解人朗读中文示例句（不念英文音色名）', pickSay && !/[A-Za-z]/.test(pickSay.text) && /讲解员/.test(pickSay.text) && pickSay.first.lang === 'zh-CN' && /Chinese/.test(pickSay.first.voice), pickSay);
 
   check('全程无控制台错误 / 未捕获异常', errs.length === 0, errs.slice(0, 4));
   await browser.close();

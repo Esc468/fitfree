@@ -74,7 +74,8 @@
     logout: '<path d="M10.5 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4.5"/><path d="M9.5 12H20"/><path d="M16.5 8.5 20 12l-3.5 3.5"/>',
     mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M4.5 7.8 12 13.2l7.5-5.4"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.8 18.3h2.4"/>',
-    chat: '<path d="M4 5.5h16v10.2h-7.6L8 19.8v-4.1H4z"/><path d="M8.5 9.6h.01"/><path d="M12 9.6h.01"/><path d="M15.5 9.6h.01"/>'
+    chat: '<path d="M4 5.5h16v10.2h-7.6L8 19.8v-4.1H4z"/><path d="M8.5 9.6h.01"/><path d="M12 9.6h.01"/><path d="M15.5 9.6h.01"/>',
+    band: '<rect x="2.2" y="8" width="3.4" height="8" rx="1.5"/><rect x="18.4" y="8" width="3.4" height="8" rx="1.5"/><path d="M5.6 10.4c2.2-2.8 3.8 2.8 6.4 0s4.2 2.8 6.4 0"/><path d="M5.6 13.6c2.2-2.8 3.8 2.8 6.4 0s4.2 2.8 6.4 0"/>'
   };
   function icon(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>';
@@ -88,18 +89,23 @@
     { key: 'knowledge', label: '知识', icon: 'book' },
     { key: 'me', label: '我的', icon: 'user' }
   ];
+  /* 课程封面上的副标题：全部用中文，不用英文装饰字 */
   const PLAN_EN = {
-    morning: 'MORNING WAKE-UP', beginner: 'FIRST FULL-BODY', hiit: 'FULL BODY HIIT', core: 'CORE STRENGTH',
-    upper: 'UPPER BODY SHAPE', lower: 'GLUTES & LEGS', desk: 'DESK RELIEF', office: 'OFFICE MICRO WORKOUT', sleep: 'BEDTIME STRETCH'
+    morning: '清晨唤醒', beginner: '零基础第一步', hiit: '全身燃脂', core: '核心力量',
+    upper: '胸肩臂线条', lower: '臀腿塑形', desk: '久坐放松', office: '办公室轻练', sleep: '睡前舒缓',
+    'dumbbell-full': '哑铃塑形', 'band-tone': '拉力绳塑形'
   };
-  const PLAN_GLYPH = { morning: 'sparkle', beginner: 'dumbbell', hiit: 'bolt', core: 'target', upper: 'dumbbell', lower: 'flame', desk: 'body', office: 'target', sleep: 'heart' };
+  const PLAN_GLYPH = {
+    morning: 'sparkle', beginner: 'dumbbell', hiit: 'bolt', core: 'target', upper: 'dumbbell', lower: 'flame',
+    desk: 'body', office: 'target', sleep: 'heart', 'dumbbell-full': 'dumbbell', 'band-tone': 'target'
+  };
   const PART_KEYS = ['chest', 'back', 'shoulders', 'arms', 'core', 'glutes', 'legs', 'full'];
   const SHEET_TITLE = '动作详情';
 
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '2.9.0';
+  const APP_VERSION = '3.0.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -130,7 +136,13 @@
     /* 饮食搭配：当前浏览的目标（空 = 跟随身体数据里的目标）、餐单序号（-1 = 按日期自动轮换）、菜品分类 */
     dietGoal: '',
     dietMenu: -1,
-    dietCat: 'all'
+    dietCat: 'all',
+    /* 动作详情页的「讲解方式」：full 教练版 / brief 要点版 / newbie 新手版 / advance 进阶版 / avoid 避坑版 */
+    lectureMode: 'full',
+    /* 动作库的器械筛选：all 全部 / home 徒手拉伸等居家物品 / dumbbell 哑铃 / band 拉力绳 */
+    gearFilter: 'all',
+    /* 主页选择：none 无器材（现版本画面）/ dumbbell 哑铃页面 / band 拉力绳页面 */
+    equip: 'none'
   };
 
   function loadState() {
@@ -149,6 +161,9 @@
       if (data.dietGoal === 'lose' || data.dietGoal === 'maintain' || data.dietGoal === 'gain') state.dietGoal = data.dietGoal;
       if (typeof data.dietMenu === 'number') state.dietMenu = Math.round(data.dietMenu);
       if (typeof data.dietCat === 'string' && data.dietCat) state.dietCat = data.dietCat;
+      if (typeof data.lectureMode === 'string' && data.lectureMode) state.lectureMode = data.lectureMode;
+      if (typeof data.gearFilter === 'string' && data.gearFilter) state.gearFilter = data.gearFilter;
+      if (data.equip === 'none' || data.equip === 'dumbbell' || data.equip === 'band') state.equip = data.equip;
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -158,7 +173,8 @@
         recordsClearedAt: state.recordsClearedAt || 0,
         quiz: state.quiz.answers, openTopics: state.openTopics,
         installTipDismissed: state.installTipDismissed, guestMode: state.guestMode,
-        dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat
+        dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat,
+        lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip
       }));
     } catch (err) { /* ignore */ }
   }
@@ -436,10 +452,19 @@
       '</span></div></div></div>';
   }
 
-  /* ================= 语音讲解（js/voice.js 系统 TTS；开关 / 音色 / 语速存本机） ================= */
-  const VOICE_RATES = [0.9, 1.05, 1.25];
+  /* ================= 语音讲解（js/voice.js 系统 TTS；开关 / 讲解人 / 语速存本机） ================= */
+  const VOICE_RATES = [0.92, 1.0, 1.12];
   const ANGLE_NAME = { side: '侧视', front: '正面', back: '后侧', iso: '斜侧', low: '仰视', high: '斜俯', top: '俯视', close: '特写', mirror: '对侧' };
+  /* 讲解方式：同一套动作数据，按不同角度重新组织讲解稿（文字与朗读同步切换） */
+  const LECTURE_MODES = [
+    { key: 'full', name: '教练版', hint: '完整讲一遍：练哪里、先动哪、什么时候最胀、什么感觉、别让哪里代偿，再看当前视角' },
+    { key: 'brief', name: '要点版', hint: '半分钟抓重点：一句话说清练哪、怎么发力、最该记住的一点、最容易犯的错' },
+    { key: 'newbie', name: '新手版', hint: '第一次练先听这个：为什么练、先怎么做、怎么呼吸、做不到怎么降阶' },
+    { key: 'advance', name: '进阶版', hint: '已经会做了听这个：节奏怎么卡、峰值在哪、细节怎么抠、下一步怎么加难' },
+    { key: 'avoid', name: '避坑版', hint: '把三个高频错误逐条拆开讲，再点出最容易代偿的地方' }
+  ];
   let SPEAK_DETAIL = null;   /* 正在整段朗读的动作讲解：{ exId, panel, btn } */
+  let SPEAK_GUIDE = null;    /* 正在朗读的「拉力绳怎么用」：{ panel, btn } */
 
   function voiceAvailable() { return !!(window.FitVoice && window.FitVoice.available()); }
   function voiceRead() { return !!(window.FitVoice && window.FitVoice.read()); }
@@ -469,7 +494,7 @@
     syncVoiceUI();
     if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
     if (on) {
-      if (voiceAvailable()) window.FitVoice.say('语音跟读已开启，示范换步骤时会朗读讲解。');
+      if (voiceAvailable()) window.FitVoice.say('字幕跟读打开了。换到下一步的时候，我会念给你听。');
       toast('语音跟读已开启');
     } else {
       toast('语音跟读已关闭');
@@ -479,29 +504,119 @@
     const V = window.FitVoice;
     if (!V) return '';
     const sup = V.available();
-    const list = sup ? V.voices() : [];
-    const curName = sup ? V.voiceName() : '';
     const read = voiceRead();
-    const chips = list.slice(0, 8).map((v) =>
-      '<button class="chip' + (v.name === curName ? ' active' : '') + '" data-action="voice-pick" data-val="' + esc(v.name) + '">' +
-      esc(v.short) + (v.local ? '' : ' · 在线') + '</button>').join('');
-    const rates = VOICE_RATES.map((r) =>
-      '<button class="chip' + (Math.abs(V.rate() - r) < 0.01 ? ' active' : '') + '" data-action="voice-rate" data-val="' + r + '">' +
-      (r <= 0.98 ? '慢' : r <= 1.12 ? '适中' : '快') + '</button>').join('');
     let body;
     if (!sup) {
-      body = '<p>当前浏览器不支持系统语音朗读（Web Speech），其它功能不受影响；可以在系统设置里检查「语音 / TTS」后换用系统浏览器打开。</p>';
+      body = '<p>当前浏览器不支持系统语音朗读（Web Speech），其它功能不受影响；可以在系统设置里检查「语音合成 / 文字转语音」后换用系统浏览器打开。</p>';
     } else {
-      body = '<p>动作详情页可点「听语音讲解」整段连读，示范与跟练时可开「字幕跟读」逐句朗读；朗读时背景音乐自动压低，不抢人声。音色来自系统语音库，离线也能读。</p>' +
+      const who = V.persona ? V.persona() : '';
+      const people = (V.personae ? V.personae() : []).map((p) =>
+        '<button type="button" class="persona-card' + (p.id === who ? ' active' : '') + '" data-action="voice-persona" data-val="' + p.id + '" aria-pressed="' + (p.id === who ? 'true' : 'false') + '">' +
+        '<b>' + p.name + '</b><i>' + (p.id === who ? '正在用' : '切换') + '</i><span>' + p.hint + '</span></button>').join('');
+      const rates = VOICE_RATES.map((r) =>
+        '<button class="chip' + (Math.abs(V.rate() - r) < 0.01 ? ' active' : '') + '" data-action="voice-rate" data-val="' + r + '">' +
+        (r <= 0.96 ? '慢' : r <= 1.05 ? '适中' : '快') + '</button>').join('');
+      body = '<p>动作详情页可点「听语音讲解」按所选讲解方式整段连读，示范与跟练时可开「字幕跟读」逐句朗读；朗读时背景音乐自动压低。' +
+        '配音只保留普通话，其它语言的音色一律不启用；讲解按短句停顿、语调有起伏，不再一口气平铺直叙。</p>' +
+        '<div class="mv-block"><span class="mv-label">讲解人</span><div class="persona-row">' + people + '</div></div>' +
         '<div class="music-row"><span class="mv-label">字幕跟读</span><button class="btn btn-sm ' + (read ? 'btn-ghost' : 'btn-primary') + '" data-action="voice-read">' + (read ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
         '<button class="btn btn-ghost btn-sm" data-action="voice-test">' + icon('play') + '试听</button></div>' +
-        '<div class="music-row"><span class="mv-label">音色</span>' +
-        (chips ? '<div class="chips">' + chips + '</div>' : '<span class="mv-hint">系统暂未返回中文音色，使用默认语音（' + esc(V.rateLabel()) + '语速）</span>') + '</div>' +
-        '<div class="music-row"><span class="mv-label">语速</span><div class="chips">' + rates + '</div></div>';
+        '<div class="music-row"><span class="mv-label">语速</span><div class="chips">' + rates + '</div></div>' +
+        '<p class="mv-hint">当前讲解人：' + esc(V.personaName ? V.personaName() : '温柔女声') + ' · 只用系统普通话配音，已隐藏其它语言音色</p>';
     }
     return '<div class="card install-card voice-card">' +
       '<span class="ic-badge">' + icon('voice') + '</span>' +
       '<div class="ic-main"><b>语音讲解 · 听教练讲动作</b>' + body + '</div></div>';
+  }
+
+  /* ---------- 多种讲解：把同一个动作的讲解稿按不同方式重新组织 ---------- */
+  function lectureMode() {
+    return LECTURE_MODES.filter(function (m) { return m.key === state.lectureMode; }).length ? state.lectureMode : 'full';
+  }
+  function lectureMeta(mode) { return LECTURE_MODES.filter(function (m) { return m.key === mode; })[0] || LECTURE_MODES[0]; }
+  function splitMistake(m) {
+    const a = String(m || '').split('→');
+    return { bad: (a[0] || '').trim(), fix: a.slice(1).join('→').trim() };
+  }
+  /** 生成讲解稿：{ mode, name, secs:[{key,label,text}] }；cur 为当前示范视角 */
+  function buildLecture(ex, mode, cur) {
+    const d = window.FIT_DETAIL && window.FIT_DETAIL[ex.id];
+    if (!d) return null;
+    const sp = animSpec(ex.id);
+    const view = cur || 'side';
+    const vn = ANGLE_NAME[view] || '侧视';
+    const at = angleText(ex, view);
+    const musLine = d.muscles.map(function (m) { return m.name + '，' + m.role + '，' + m.note; }).join('；');
+    const secs = [];
+    if (mode === 'brief') {
+      secs.push({ key: 'one', label: '一句话说清', text: ex.name + '，主要练' + d.main + '。' });
+      secs.push({ key: 'order', label: '怎么发力', text: '发力顺序是，' + d.order + '。' });
+      secs.push({ key: 'cue', label: '最该记住的一点', text: ex.cues[0] + '。' });
+      const m0 = splitMistake(ex.mistakes[0]);
+      if (m0.bad) secs.push({ key: 'avoid', label: '最容易犯的错', text: '最容易犯的错是' + m0.bad + '。' + (m0.fix ? '改法是，' + m0.fix + '。' : '') });
+      secs.push({ key: 'angle', label: '当前视角', text: '现在是' + vn + '视角。' + at });
+    } else if (mode === 'newbie') {
+      secs.push({ key: 'why', label: '为什么练它', text: ex.intro });
+      secs.push({ key: 'mus', label: '到底练哪里', text: '它主要练' + d.main + '。' + musLine + '。' });
+      secs.push({ key: 'how', label: '先这样做', text: ex.steps[0] + ex.steps[1] });
+      secs.push({ key: 'breath', label: '怎么呼吸', text: ex.breath });
+      secs.push({ key: 'easy', label: '做不到就这样', text: ex.regress });
+      secs.push({ key: 'feel', label: '做对了什么感觉', text: d.feel + '。' });
+    } else if (mode === 'advance') {
+      if (sp && sp.tempo) secs.push({ key: 'tempo', label: '节奏要求', text: '节奏这样控制，' + sp.tempo + '。' });
+      secs.push({ key: 'peak', label: '发力峰值', text: '峰值在' + d.peak + (sp && sp.tempo ? '，正好卡在上面那个节奏点上。' : '。') });
+      secs.push({ key: 'cue', label: '抠细节', text: ex.cues[1] + '。' + ex.cues[2] + '。' });
+      secs.push({ key: 'feel', label: '强度到位的感觉', text: d.feel + '。' });
+      secs.push({ key: 'next', label: '下一步怎么加难', text: ex.progress });
+      secs.push({ key: 'angle', label: '当前视角', text: '现在是' + vn + '视角。' + at });
+    } else if (mode === 'avoid') {
+      ex.mistakes.forEach(function (m, i) {
+        const p = splitMistake(m);
+        secs.push({ key: 'm' + i, label: '第 ' + (i + 1) + ' 个坑', text: p.bad ? (p.bad + '，改成' + p.fix + '。') : m });
+      });
+      secs.push({ key: 'avoid', label: '最该警惕的代偿', text: d.avoid + '。' });
+      secs.push({ key: 'cue', label: '一条保险提示', text: ex.cues[0] + '。' });
+    } else {
+      secs.push({ key: 'mus', label: '练什么', text: ex.name + '。主要练' + d.main + '。' + musLine + '。' });
+      secs.push({ key: 'order', label: '发力顺序', text: '发力顺序是这样的，' + d.order + '。' });
+      secs.push({ key: 'peak', label: '发力峰值', text: '最吃力、也最该用力的地方在' + d.peak + '。' });
+      secs.push({ key: 'feel', label: '该有的感觉', text: d.feel + '。' });
+      secs.push({ key: 'avoid', label: '别让这里代偿', text: d.avoid + '。' });
+      if (ex.load || ex.amp) {
+        const bits = [];
+        if (ex.load) bits.push(ex.load.level ? ('建议阻力 ' + ex.load.level + '，约 ' + ex.load.lb + ' 磅') : ('建议配重 ' + ex.load.kg + ' 公斤'));
+        if (ex.amp) bits.push('全程幅度约 ' + ex.amp.deg + ' 度，' + ex.amp.note);
+        secs.push({ key: 'load', label: '配重与幅度', text: bits.join('；') + '。' });
+      }
+      secs.push({ key: 'angle', label: '当前视角', text: '现在是' + vn + '视角。' + at });
+    }
+    return { mode: mode, name: lectureMeta(mode).name, secs: secs };
+  }
+  /** 详情页里的「讲解方式 + 讲解稿」面板 */
+  function lectureHTML(ex, cur) {
+    const mode = lectureMode();
+    const chips = LECTURE_MODES.map(function (m) {
+      return '<button type="button" class="chip lec-chip' + (m.key === mode ? ' active' : '') + '" data-action="lecture-mode" data-val="' + m.key + '">' + m.name + '</button>';
+    }).join('');
+    const lec = buildLecture(ex, mode, cur);
+    const items = lec ? lec.secs.map(function (s, i) {
+      return '<li data-spk="' + s.key + '"><b>' + esc(s.label) + '</b><span>' + esc(s.text) + '</span></li>';
+    }).join('') : '';
+    return '<div class="lec-box"><div class="lec-head"><span class="dc-k">' + icon('book') + '讲解方式</span><div class="chips">' + chips + '</div></div>' +
+      '<p class="lec-hint">' + esc(lectureMeta(mode).hint) + '</p>' +
+      '<ol class="lec-script">' + items + '</ol>' +
+      '<p class="lec-foot">' + icon('voice') + '点上面「听语音讲解」就按这份讲解稿朗读（当前：' + esc(lec ? lec.name : '') + '）</p></div>';
+  }
+  function refreshLecture(root, cur) {
+    if (!root || !root.querySelector) return;
+    const box = root.querySelector('.lec-box');
+    const top = state.sheetStack[state.sheetStack.length - 1];
+    const ex = top && top.type === 'ex' ? exMap[top.id] : null;
+    if (!box || !ex) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = lectureHTML(ex, cur);
+    const fresh = tmp.firstChild;
+    if (fresh) box.parentNode.replaceChild(fresh, box);
   }
   function clearSpeakMarks(panel) {
     if (panel && panel.querySelectorAll) panel.querySelectorAll('.speaking').forEach((n) => n.classList.remove('speaking'));
@@ -516,13 +631,46 @@
       s.btn.innerHTML = icon('voice') + '听语音讲解';
     }
   }
+  function resetSpeakGuide() {
+    if (!SPEAK_GUIDE) return;
+    const s = SPEAK_GUIDE;
+    SPEAK_GUIDE = null;
+    clearSpeakMarks(s.panel);
+    if (s.btn && s.btn.isConnected) {
+      s.btn.classList.remove('on');
+      s.btn.innerHTML = icon('voice') + '听语音讲解';
+    }
+  }
   function stopVoiceAll() {
-    const had = !!SPEAK_DETAIL || (window.FitVoice && window.FitVoice.speaking());
+    const had = !!SPEAK_DETAIL || !!SPEAK_GUIDE || (window.FitVoice && window.FitVoice.speaking());
     resetSpeakDetail();
+    resetSpeakGuide();
     if (window.FitVoice) window.FitVoice.stop();
     return had;
   }
-  /** 整段朗读当前动作的发力讲解：肌群 → 顺序 → 峰值 → 感觉 → 代偿 → 当前视角 */
+  /** 拉力绳页面「听语音讲解」：按四步使用说明逐句朗读，正在读的那一步同步高亮 */
+  function speakGuide(btn) {
+    const V = window.FitVoice;
+    if (!V) return;
+    if (!V.available()) { toast('当前浏览器不支持语音朗读'); return; }
+    if (SPEAK_GUIDE) { stopVoiceAll(); return; }
+    resetSpeakGuide();
+    resetSpeakDetail();
+    const panel = (btn && btn.closest('.main-inner')) || document;
+    const secs = BAND_GUIDE_STEPS.map(function (x) { return { key: x.key, text: x.label + '。' + x.text }; });
+    SPEAK_GUIDE = { panel: panel, btn: btn || null };
+    if (btn) { btn.classList.add('on'); btn.innerHTML = icon('stop') + '停止讲解'; }
+    const ok = V.speakSections(secs, {
+      onSection: function (key) {
+        clearSpeakMarks(panel);
+        if (!key) return;
+        panel.querySelectorAll('[data-spk="' + key + '"]').forEach((n) => n.classList.add('speaking'));
+      },
+      onEnd: function () { resetSpeakGuide(); }
+    });
+    if (!ok) resetSpeakGuide();
+  }
+  /** 整段朗读当前动作的讲解：按所选「讲解方式」组织讲稿（教练版 / 要点版 / 新手版 / 进阶版 / 避坑版） */
   function speakDetail(ex, btn) {
     const V = window.FitVoice;
     if (!V) return;
@@ -533,18 +681,11 @@
     resetSpeakDetail();
     const panel = (btn && btn.closest('.sheet')) || document;
     const cur = (window.FitAnim && window.FitAnim.currentView) ? (window.FitAnim.currentView(panel) || 'side') : 'side';
-    const musText = d.muscles.map((m) => m.name + '，' + m.role + '，' + m.note).join('；');
-    const secs = [
-      { key: 'mus', text: ex.name + '。主要练' + d.main + '。' + musText + '。' },
-      { key: 'order', text: '发力顺序：' + d.order + '。' },
-      { key: 'peak', text: '发力峰值：' + d.peak + '。' },
-      { key: 'feel', text: '该有的感觉：' + d.feel + '。' },
-      { key: 'avoid', text: '别让这里代偿：' + d.avoid + '。' },
-      { key: 'angle', text: '当前是' + (ANGLE_NAME[cur] || '侧视') + '视角。' + angleText(ex, cur) }
-    ];
+    const lec = buildLecture(ex, lectureMode(), cur);
+    if (!lec) return;
     SPEAK_DETAIL = { exId: ex.id, panel: panel, btn: btn || null };
     if (btn) { btn.classList.add('on'); btn.innerHTML = icon('stop') + '停止讲解'; }
-    const ok = V.speakSections(secs, {
+    const ok = V.speakSections(lec.secs, {
       onSection: function (key) {
         clearSpeakMarks(panel);
         if (!key) return;
@@ -635,7 +776,7 @@
       '<div class="topbar-right">' + (o.right || '') + '</div></div>';
   }
   function footNote() {
-    return '<div class="foot-note"><span>自在练 FitFree · v' + APP_VERSION + ' · 无需器械，也能认真对待身体</span><span>内容为一般健身科普，不能替代医生或注册营养师的专业建议</span></div>';
+    return '<div class="foot-note"><span>自在练 FitFree · v' + APP_VERSION + ' · 徒手、哑铃、拉力绳，在家就能练</span><span>内容为一般健身科普，不能替代医生或注册营养师的专业建议</span></div>';
   }
 
   /* ================= 动态示范：SVG 动画讲解（与 js/anim.js 联动） ================= */
@@ -669,6 +810,7 @@
     const cur = window.FitAnim.currentView(root);
     if (!cur) return;
     $$('.dd-angle', root).forEach((b) => b.classList.toggle('on', b.getAttribute('data-view') === cur));
+    refreshLecture(root, cur);
   }
   /** 「练什么 · 哪里发力」详解面板：肌群条 + 发力顺序/峰值/感觉/代偿 + 各视角讲解 */
   function detailPanelHTML(ex) {
@@ -693,7 +835,8 @@
     return '<div class="ex-sec detail-sec"><h4><span class="h-ico">' + icon('target') + '</span>练什么 · 哪里发力' +
       '<span class="h-count">' + d.muscles.length + ' 组肌群 · ' + nViews + ' 个视角</span></h4>' +
       '<div class="ds-audio"><button type="button" class="btn btn-primary btn-sm" data-action="speak-detail">' + icon('voice') + '听语音讲解</button>' +
-      '<span class="ds-audio-tip">逐句朗读肌群、发力顺序、峰值、感觉与当前视角，朗读时背景音乐自动压低</span></div>' +
+      '<span class="ds-audio-tip">按所选讲解方式朗读；朗读时背景音乐自动压低，只用普通话配音</span></div>' +
+      lectureHTML(ex) +
       '<ul class="detail-mus" data-spk="mus">' + muscles + '</ul>' +
       '<div class="detail-grid">' +
       '<div class="detail-cell" data-spk="order"><span class="dc-k">' + icon('list') + '发力顺序</span><p>' + esc(d.order) + '</p></div>' +
@@ -786,7 +929,227 @@
       '</div></div>';
   }
 
+  /* ==================================================================
+     主页选择：无器材 / 哑铃 / 拉力绳
+     - 无器材：内容与旧版首页完全一致（homeNoneHTML），只在最上面多一条「主页选择」
+     - 哑铃：哑铃页面（hero + 配重 / 幅度须知 + 训练幅度速查 + 哑铃动作 + 哑铃跟练）
+     - 拉力绳：拉力绳页面（hero + 使用动态讲解 + 阻力等级图例 + 拉力绳动作 + 跟练 + 安全）
+     ================================================================== */
+  const EQUIP = [
+    { key: 'none', name: '无器材', sub: '徒手 · 居家物品', icon: 'body', desc: '不拿器械，用自重、椅子、墙和毛巾练全身：和现在这一版画面完全一致。' },
+    { key: 'dumbbell', name: '哑铃', sub: '一对哑铃', icon: 'dumbbell', desc: '推、拉、蹲、髋铰链与手臂：每个动作都标了建议配重和训练幅度。' },
+    { key: 'band', name: '拉力绳', sub: '一条弹力带', icon: 'band', desc: '先看使用动态讲解学会固定与握法，再按轻 / 中 / 重三档阻力跟练。' }
+  ];
+  const BAND_LEVELS = [
+    { key: '轻', cls: 'lv-light', lb: '8–15', kg: '4–7', desc: '面拉、弯举、过顶推举、俯身臂屈伸：肩后束、手臂这类小肌群用轻带' },
+    { key: '中', cls: 'lv-mid', lb: '15–25', kg: '7–11', desc: '推胸、划船、深蹲、直臂下压、直立划船：胸、背、腿的主项用中带' },
+    { key: '重', cls: 'lv-heavy', lb: '25–40', kg: '11–18', desc: '硬拉这类大肌群复合动作才用重带；新手先用轻、中带把动作做稳' }
+  ];
+  const BAND_GUIDE_STEPS = [
+    { key: 'g1', label: '找固定点', text: '把弹力带穿过门把、立柱孔或门缝，绕一圈拉紧，确认拉不动、不会滑脱。' },
+    { key: 'g2', label: '先检查带子', text: '每次用之前用手摸一遍带子，有破口、裂纹或变薄的地方就换一条，别凑合。' },
+    { key: 'g3', label: '给出起始张力', text: '踩稳或站好后后退半步，让带子微微绷紧再开始，别松着劲拉。' },
+    { key: 'g4', label: '控制着放回', text: '发力时呼气，还原时吸气，用两秒慢慢放回，全程让带子保持张力，别松手让它弹回。' }
+  ];
+  function equipKey() {
+    return EQUIP.some(function (e) { return e.key === state.equip; }) ? state.equip : 'none';
+  }
+  function equipMeta(k) {
+    return EQUIP.filter(function (e) { return e.key === (k || equipKey()); })[0] || EQUIP[0];
+  }
+  function listByGear(g) {
+    return EXERCISES.filter(function (e) { return gearOf(e) === g; });
+  }
+  /** 配重 / 阻力文案：哑铃 → 「配重 5 kg」；拉力绳 → 「阻力 中 · 15–25 磅」 */
+  function loadLabel(ex) {
+    const l = ex && ex.load;
+    if (!l) return '';
+    return l.level ? ('阻力 ' + l.level + ' · ' + l.lb + ' 磅') : ('配重 ' + l.kg + ' kg');
+  }
+  function loadClsOf(l) {
+    if (!l) return '';
+    return l.level === '轻' ? 'lv-light' : l.level === '重' ? 'lv-heavy' : l.level === '中' ? 'lv-mid' : 'lv-kg';
+  }
+  function loadTagHTML(ex) {
+    const l = ex && ex.load;
+    if (!l) return '';
+    return '<span class="load-tag ' + loadClsOf(l) + '">' + loadLabel(ex) + '</span>';
+  }
+  /** 训练幅度弧形仪表：半圆 180° 代表最大行程，填充到动作的全程幅度（deg） */
+  function ampGaugeHTML(deg, cls) {
+    const R = 26, C = Math.PI * R, len = C * clamp(deg, 0, 180) / 180;
+    return '<svg class="amp-gauge' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 36" aria-hidden="true">' +
+      '<path class="ag-track" d="M6 31A26 26 0 0 1 58 31"/>' +
+      '<path class="ag-fill" d="M6 31A26 26 0 0 1 58 31" stroke-dasharray="' + len.toFixed(1) + ' ' + (C + 4).toFixed(1) + '"/>' +
+      '<text x="32" y="29" text-anchor="middle">' + deg + '°</text></svg>';
+  }
+  /** 器械页面里的动作卡：带配重标识与幅度角标 */
+  function gearCardHTML(ex) {
+    return '<button type="button" class="gear-card" data-action="open-ex" data-id="' + ex.id + '">' +
+      '<span class="gc-thumb part-' + ex.part + '">' + icon(exGlyph(ex)) + '</span>' +
+      '<span class="gc-main"><b>' + ex.name + '</b><span class="gc-target">' + ex.targets + '</span>' +
+      '<span class="gc-tags">' + diffBadge(ex.diff) + loadTagHTML(ex) + (ex.amp ? '<span class="amp-tag">幅度 ' + ex.amp.deg + '°</span>' : '') + '</span></span>' +
+      '<span class="gc-go">' + icon('arrow-right') + '</span></button>';
+  }
+  function weekRingHTML() {
+    const wk = weeklyRecords();
+    const done = wk.length;
+    const goal = state.weeklyGoal;
+    const pct = clamp(done / goal, 0, 1);
+    const C = 2 * Math.PI * 80;
+    return '<div class="ring-box"><svg viewBox="0 0 190 190"><circle class="ring-track" cx="95" cy="95" r="80"/>' +
+      '<circle class="ring-fill" cx="95" cy="95" r="80" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/></svg>' +
+      '<div class="ring-center"><div class="ring-num">' + done + '<small>/' + goal + '</small></div><div class="ring-label">本周训练 · 次</div></div></div>';
+  }
+  /** 首页最上面的「主页选择」：三个器械卡片，当前页面高亮 */
+  function equipChooserHTML() {
+    const cur = equipKey();
+    const gc = gearCounts();
+    const cards = EQUIP.map(function (e) {
+      const n = e.key === 'none' ? gc.home : e.key === 'dumbbell' ? gc.dumbbell : gc.band;
+      const on = e.key === cur;
+      return '<button type="button" class="equip-card' + (on ? ' active' : '') + '" data-action="equip-pick" data-equip="' + e.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="eq-ico">' + icon(e.icon) + '</span>' +
+        '<span class="eq-main"><b>' + e.name + '<small>' + e.sub + '</small></b>' +
+        '<span class="eq-desc">' + e.desc + '</span>' +
+        '<span class="eq-meta">' + n + ' 个动作 · ' + (on ? '<em>当前页面</em>' : '点此切换') + '</span></span>' +
+        '<span class="eq-go">' + icon(on ? 'check' : 'arrow-right') + '</span></button>';
+    }).join('');
+    return '<section class="equip-choose" id="equip-choose" aria-label="主页选择：训练器械">' +
+      '<div class="ec-head"><span class="ec-eyebrow">主页选择</span><b>今天用什么练？</b><span class="ec-sub">无器材保留现在这一版；选哑铃或拉力绳，首页会换成对应的器械页面</span></div>' +
+      '<div class="equip-cards">' + cards + '</div></section>';
+  }
+  function greetWord() {
+    const hr = new Date().getHours();
+    return hr < 6 ? '夜深了' : hr < 11 ? '早上好' : hr < 14 ? '中午好' : hr < 18 ? '下午好' : '晚上好';
+  }
+
+  /* ---------- 首页 · 哑铃页面 ---------- */
+  function homeDumbbellHTML() {
+    const now = new Date();
+    const list = listByGear('dumbbell');
+    const plan = planById('dumbbell-full');
+    const st = plan ? planStats(plan) : { minutes: 0, sets: 0, kcal: 0 };
+    const hero = '<section class="hero hero-dumbbell"><div class="hero-content">' +
+      '<div class="hero-eyebrow"><span class="live"></span>哑铃推荐 · ' + (plan ? plan.name : '哑铃全身塑形') + '</div>' +
+      '<h2>一副哑铃，<em>把全身练一遍</em>。</h2>' +
+      '<p class="hero-desc">' + (plan ? plan.desc : '') + '</p>' +
+      '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="dumbbell-full">' + icon('play') + '开始哑铃训练</button>' +
+      '<button class="btn btn-ghost" data-action="scroll-to" data-target="amp-board">' + icon('target') + '训练幅度速查</button>' +
+      '<button class="btn btn-ghost" data-action="scroll-to" data-target="dumbbell-list">' + icon('list') + '哑铃动作</button></div>' +
+      '<div class="hero-rec">' + icon('dumbbell') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · 建议配重 <b>3–8 kg</b> / 只</span></div>' +
+      '</div>' + weekRingHTML() + '</section>';
+
+    const picks = '<div class="pick-grid">' +
+      '<div class="pick-card"><div class="pick-head"><span class="pick-ico">' + icon('dumbbell') + '</span><b>配重怎么选</b></div><ul>' +
+      '<li>新手起步：女生 <b>2–4 kg</b>、男生 <b>4–8 kg</b>，先按每个动作卡片上的「配重」标注拿</li>' +
+      '<li>重量合适的标准：能按标准幅度做满 <b>10–12 次</b>，最后 2 次略吃力但动作不变形</li>' +
+      '<li>进阶顺序：先把次数做满、再顶端停 1 秒，最后才每次加 <b>1–2 kg</b></li></ul></div>' +
+      '<div class="pick-card"><div class="pick-head"><span class="pick-ico">' + icon('target') + '</span><b>训练幅度怎么算</b></div><ul>' +
+      '<li>幅度做满比加重量更重要：下放到底、推到 / 拉到顶，<b>只做半程等于白练</b></li>' +
+      '<li>节奏：发力 1 秒 · 顶端停 1 秒 · 下放 2 秒，下放比举起更慢</li>' +
+      '<li>关节不锁死、肌肉持续受力；每个动作的起止位置看下面「训练幅度速查」</li></ul></div>' +
+      '<div class="pick-card"><div class="pick-head"><span class="pick-ico">' + icon('shield') + '</span><b>安全三条</b></div><ul>' +
+      '<li>手腕保持中立：弯举不勾腕、推举不翻腕、划船不塌腕</li>' +
+      '<li>腰不借力：站姿动作夹臀收腹，别用身体前后晃把哑铃甩起来</li>' +
+      '<li>关节出现刺痛（不是肌肉酸胀）立即停，换轻重量或换动作</li></ul></div></div>';
+
+    const ampRows = list.filter(function (e) { return e.amp; }).map(function (e) {
+      return '<button type="button" class="amp-row" data-action="open-ex" data-id="' + e.id + '">' + ampGaugeHTML(e.amp.deg) +
+        '<span class="ar-main"><b>' + e.name + '</b><span>' + e.amp.from + ' → ' + e.amp.to + '</span></span></button>';
+    }).join('');
+    const ampBoard = '<div class="sec-head" id="amp-board"><div><h2><span class="dot"></span>训练幅度速查</h2><div class="sec-sub">下放多深、推到哪里：' + list.length + ' 个哑铃动作的全程幅度（弧线角度）与起止位置</div></div>' +
+      '<span class="pill accent hide-sm">' + icon('target') + '幅度先做满，再谈加重量</span></div>' +
+      '<div class="amp-board">' + ampRows + '</div>';
+
+    const listHtml = '<div class="sec-head" id="dumbbell-list"><div><h2><span class="dot"></span>哑铃动作</h2><div class="sec-sub">' + list.length + ' 个动作 · 卡片上直接标了建议配重与幅度，点开看逐帧示范与讲解</div></div>' +
+      '<button class="sec-link" data-action="nav" data-view="body">在练哪里页看' + icon('arrow-right') + '</button></div>' +
+      '<div class="gear-grid">' + list.map(gearCardHTML).join('') + '</div>';
+
+    const plans = plan ? '<div class="sec-head"><div><h2><span class="dot"></span>哑铃跟练</h2><div class="sec-sub">跟着计时器练：' + plan.name + ' · ' + st.sets + ' 个动作 · 约 ' + st.minutes + ' 分钟</div></div>' +
+      '<button class="sec-link" data-action="nav" data-view="plans">全部 ' + PLANS.length + ' 套课程' + icon('arrow-right') + '</button></div>' +
+      '<div class="poster-row">' + posterButton(plan) + '</div>' : '';
+
+    return topbar({
+      eyebrow: fmtShortDate(now) + ' · 哑铃页面',
+      title: greetWord() + '，今天练哑铃',
+      sub: '一副哑铃练全身：推、拉、蹲、髋铰链与手臂；每个动作都标了建议配重与训练幅度',
+      right: '<span class="pill accent">' + icon('dumbbell') + list.length + ' 个哑铃动作 · 配重 3–8 kg</span>'
+    }) + installTipHTML() + equipChooserHTML() + hero + picks + ampBoard + listHtml + plans + footNote();
+  }
+
+  /* ---------- 首页 · 拉力绳页面 ---------- */
+  function homeBandHTML() {
+    const now = new Date();
+    const list = listByGear('band');
+    const plan = planById('band-tone');
+    const st = plan ? planStats(plan) : { minutes: 0, sets: 0, kcal: 0 };
+    const hero = '<section class="hero hero-band"><div class="hero-content">' +
+      '<div class="hero-eyebrow"><span class="live"></span>拉力绳推荐 · ' + (plan ? plan.name : '拉力绳弹力塑形') + '</div>' +
+      '<h2>一条弹力带，<em>把全身练一遍</em>。</h2>' +
+      '<p class="hero-desc">' + (plan ? plan.desc : '') + '</p>' +
+      '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="band-tone">' + icon('play') + '开始拉力绳训练</button>' +
+      '<button class="btn btn-ghost" data-action="scroll-to" data-target="band-guide">' + icon('play') + '看使用教学</button>' +
+      '<button class="btn btn-ghost" data-action="scroll-to" data-target="band-levels">' + icon('target') + '挑选阻力</button></div>' +
+      '<div class="hero-rec">' + icon('band') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · 阻力 <b>轻 / 中 / 重</b> 三档</span></div>' +
+      '</div>' + weekRingHTML() + '</section>';
+
+    /* 使用动态讲解：三种固定高度各一段循环示范 + 四步文字说明（可语音朗读） */
+    const demos = [
+      { id: 'band-guide-high', name: '高位固定', pos: '额头以上', use: '直臂下压 · 面拉', text: '挂在额头以上：向下向后拉，练背阔肌与肩后束。' },
+      { id: 'band-guide-mid', name: '胸位固定', pos: '与胸同高', use: '站姿推胸 · 划船', text: '与胸同高：向前推练胸，反手向后拉练背。' },
+      { id: 'band-guide-low', name: '低位固定', pos: '踩在脚下 / 门底', use: '弯举 · 深蹲 · 过顶推举', text: '踩在脚下或系在低位：向上弯举、托肩深蹲与推举。' }
+    ];
+    const guideCards = demos.map(function (g) {
+      return '<div class="guide-card"><div class="guide-head"><b>' + g.name + '</b><span>' + g.pos + '</span></div>' +
+        demoCardHTML(g.id) + '<p>' + g.text + '</p><div class="guide-use">' + g.use.split(' · ').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div>';
+    }).join('');
+    const steps = BAND_GUIDE_STEPS.map(function (x, k) {
+      return '<li data-spk="' + x.key + '"><b>' + pad2(k + 1) + '</b><span><strong>' + x.label + '</strong>' + x.text + '</span></li>';
+    }).join('');
+    const guide = '<div class="sec-head" id="band-guide"><div><h2><span class="dot"></span>拉力绳怎么用 · 动态讲解</h2><div class="sec-sub">三种固定高度各有一段循环示范：先看怎么固定、怎么握、往哪拉，再照着做</div></div>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="speak-guide">' + icon('voice') + '听语音讲解</button></div>' +
+      '<div class="guide-grid">' + guideCards + '</div>' +
+      '<ol class="g-steps">' + steps + '</ol>';
+
+    const levels = '<div class="sec-head" id="band-levels"><div><h2><span class="dot"></span>阻力等级 · 配重标识</h2><div class="sec-sub">弹力带没有「公斤」，按磅数分轻 / 中 / 重三档：示范里带子的颜色、动作卡片上的标签都按这三档对应</div></div></div>' +
+      '<div class="lvl-grid">' + BAND_LEVELS.map(function (l) {
+        const n = list.filter(function (e) { return e.load && e.load.level === l.key; }).length;
+        return '<div class="lvl-card ' + l.cls + '"><div class="lvl-head"><i></i><b>' + l.key + '阻力</b><span>' + l.lb + ' 磅 · 约 ' + l.kg + ' kg</span></div><p>' + l.desc + '</p>' +
+          '<div class="lvl-count">' + n + ' 个动作</div></div>';
+      }).join('') + '</div>' +
+      '<p class="lvl-note">' + icon('info') + '<span>同一条带子也能调阻力：拉得越长（站得越远、双脚踩得越窄）越吃力；颜色只作识别，请以带子上标注的磅数为准。</span></p>';
+
+    const listHtml = '<div class="sec-head" id="band-list"><div><h2><span class="dot"></span>拉力绳动作</h2><div class="sec-sub">' + list.length + ' 个动作 · 卡片上直接标了阻力等级与训练幅度，点开看逐帧示范与讲解</div></div>' +
+      '<button class="sec-link" data-action="nav" data-view="body">在练哪里页看' + icon('arrow-right') + '</button></div>' +
+      '<div class="gear-grid">' + list.map(gearCardHTML).join('') + '</div>';
+
+    const plans = plan ? '<div class="sec-head"><div><h2><span class="dot"></span>拉力绳跟练</h2><div class="sec-sub">跟着计时器练：' + plan.name + ' · ' + st.sets + ' 个动作 · 约 ' + st.minutes + ' 分钟</div></div>' +
+      '<button class="sec-link" data-action="nav" data-view="plans">全部 ' + PLANS.length + ' 套课程' + icon('arrow-right') + '</button></div>' +
+      '<div class="poster-row">' + posterButton(plan) + '</div>' : '';
+
+    const safety = '<div class="tip-card"><b>' + icon('shield') + '用带子前先看三件事</b><ul>' +
+      '<li>摸一遍带子：有裂口、破皮、变薄就换新的，别用打了结的旧带子</li>' +
+      '<li>固定点要能承力：立柱、门框、关紧的门缝；别挂在不牢的挂钩上硬拉</li>' +
+      '<li>放回要慢：别松手让带子弹回，尤其不要对着脸和眼睛</li></ul></div>';
+
+    return topbar({
+      eyebrow: fmtShortDate(now) + ' · 拉力绳页面',
+      title: greetWord() + '，今天练拉力绳',
+      sub: '一条弹力带练全身：先看使用动态讲解，再按轻 / 中 / 重阻力选动作',
+      right: '<span class="pill accent">' + icon('band') + list.length + ' 个拉力绳动作 · 阻力 轻 / 中 / 重</span>'
+    }) + installTipHTML() + equipChooserHTML() + hero + guide + levels + listHtml + plans + safety + footNote();
+  }
+
+  /** 首页入口：按「主页选择」分发到 无器材（原版画面）/ 哑铃 / 拉力绳 三个页面 */
   function viewHome() {
+    const eq = equipKey();
+    if (eq === 'dumbbell') return homeDumbbellHTML();
+    if (eq === 'band') return homeBandHTML();
+    return homeNoneHTML(equipChooserHTML());
+  }
+
+  function homeNoneHTML(eqBar) {
     const now = new Date();
     const hr = now.getHours();
     const greet = hr < 6 ? '夜深了' : hr < 11 ? '早上好' : hr < 14 ? '中午好' : hr < 18 ? '下午好' : '晚上好';
@@ -893,9 +1256,9 @@
     return topbar({
       eyebrow: fmtShortDate(now),
       title: greet + '，今天也要好好练',
-      sub: '无器材、不限场地，把碎片时间变成看得见的变化',
+      sub: '徒手、哑铃、拉力绳都能练；不限场地，把碎片时间变成看得见的变化',
       right: '<span class="pill accent">' + icon('flame') + '连续打卡 ' + streak + ' 天</span>'
-    }) + installTipHTML() + hero + homeModeHTML() + stats + office + parts + hot + dietTeaser + teasers + footNote();
+    }) + installTipHTML() + eqBar + hero + homeModeHTML() + stats + office + parts + hot + dietTeaser + teasers + footNote();
   }
 
   /* ================= 练哪里（身体地图 + 动作库） ================= */
@@ -909,11 +1272,28 @@
       '<span class="ex-thumb part-' + ex.part + '">' + icon(exGlyph(ex)) + '</span>' +
       '<span class="ex-info"><span class="ex-name">' + ex.name + (isSecondary ? '<span class="mini-tag">协同</span>' : '') + '</span>' +
       '<span class="ex-meta">' + ex.targets + '</span></span>' +
-      '<span class="ex-right">' + diffBadge(ex.diff) + '<span class="ex-gear">' + ex.gear + '</span></span></button>';
+      '<span class="ex-right">' + diffBadge(ex.diff) + '<span class="ex-gear">' + GEAR_SHORT[gearOf(ex)] + '</span></span></button>';
+  }
+  const GEAR_SHORT = { home: '徒手', dumbbell: '哑铃', band: '拉力绳' };
+  /* 器械分类：哑铃 / 拉力绳 / 徒手与居家物品（椅子、墙、毛巾等） */
+  const GEAR_FILTERS = [
+    { key: 'all', label: '全部' }, { key: 'home', label: '徒手 · 居家' },
+    { key: 'dumbbell', label: '哑铃' }, { key: 'band', label: '拉力绳' }
+  ];
+  function gearOf(ex) {
+    if (ex.id.indexOf('dumbbell-') === 0) return 'dumbbell';
+    if (ex.id.indexOf('band-') === 0) return 'band';
+    return 'home';
+  }
+  function gearCounts() {
+    const c = { all: EXERCISES.length, home: 0, dumbbell: 0, band: 0 };
+    EXERCISES.forEach((e) => { c[gearOf(e)]++; });
+    return c;
   }
   function exerciseListHTML() {
     const q = state.search.trim().toLowerCase();
     const df = state.diffFilter;
+    const gf = state.gearFilter || 'all';
     let items = [];
     if (q) {
       items = EXERCISES.filter((e) => {
@@ -921,13 +1301,22 @@
         return hay.indexOf(q) > -1;
       }).map((e) => ({ ex: e, sec: e.part !== state.bodyPart && e.also.indexOf(state.bodyPart) > -1 }));
       if (df) items = items.filter((x) => x.ex.diff === df);
+    } else if (gf !== 'all') {
+      /* 选了器械（哑铃 / 拉力绳 / 徒手居家）：跨部位列出该器械的全部动作，当前部位的主练 / 协同动作排在前面 */
+      const g = partExerciseGroups(state.bodyPart);
+      const mine = g.prim.concat(g.sec);
+      const hit = EXERCISES.filter((e) => gearOf(e) === gf);
+      items = hit.filter((e) => mine.indexOf(e) > -1).map((e) => ({ ex: e, sec: g.prim.indexOf(e) < 0 }))
+        .concat(hit.filter((e) => mine.indexOf(e) < 0).map((e) => ({ ex: e, sec: false })));
+      if (df) items = items.filter((x) => x.ex.diff === df);
     } else {
       const g = partExerciseGroups(state.bodyPart);
       items = g.prim.map((e) => ({ ex: e, sec: false })).concat(g.sec.map((e) => ({ ex: e, sec: true })));
       if (df) items = items.filter((x) => x.ex.diff === df);
     }
+    if (gf !== 'all' && q) items = items.filter((x) => gearOf(x.ex) === gf);
     if (!items.length) {
-      return '<div class="empty"><b>没有找到匹配的动作</b>换个关键词，或点「全部」难度试试</div>';
+      return '<div class="empty"><b>没有找到匹配的动作</b>换个关键词、器械或难度试试</div>';
     }
     return items.map((it) => exCardHTML(it.ex, it.sec)).join('');
   }
@@ -957,17 +1346,23 @@
       '<div class="bodymap-stage" id="bm-stage">' + bodySVG(state.bodySide) + '<div class="bm-hover" id="bm-hover"></div></div>' +
       '<div class="bm-hint">点按身体上的肌群即可切换 · 绿光为当前部位</div>' + panel + partDemoHTML(part) + '</div>';
 
+    const gc = gearCounts();
+    const gearChips = GEAR_FILTERS.map((g) =>
+      '<button class="chip gear-chip' + ((state.gearFilter || 'all') === g.key ? ' active' : '') + '" data-action="gear-filter" data-gear="' + g.key + '">' +
+      g.label + '<small>' + (gc[g.key] || 0) + '</small></button>').join('');
+
     const mainCol = '<div class="body-main"><div class="chips body-chips">' + partChips + '</div>' +
       '<div class="toolbar"><div class="search-box">' + icon('search') +
-      '<input id="ex-search" type="search" placeholder="搜索动作：俯卧撑 / 臀 / 拉伸…" value="' + esc(state.search) + '" autocomplete="off" aria-label="搜索动作"></div>' +
+      '<input id="ex-search" type="search" placeholder="搜索动作：俯卧撑 / 臀 / 哑铃 / 拉力绳…" value="' + esc(state.search) + '" autocomplete="off" aria-label="搜索动作"></div>' +
       '<div class="chips">' + diffChips + '</div></div>' +
+      '<div class="chips gear-chips" aria-label="按器械筛选">' + gearChips + '</div>' +
       '<div class="ex-list" id="ex-list">' + exerciseListHTML() + '</div></div>';
 
     return topbar({
-      eyebrow: 'BODY MAP · 练哪里 · 怎么练',
+      eyebrow: '练哪里 · 怎么练',
       title: '点一点身体，看该练什么、怎么练',
       sub: '正面与背面可切换；每个部位都有循环动态示范，动作详情里可逐帧看讲解、点步骤定格',
-      right: '<span class="pill hide-sm">' + icon('dumbbell') + '共 ' + EXERCISES.length + ' 个无器材动作</span>'
+      right: '<span class="pill hide-sm">' + icon('dumbbell') + '共 ' + EXERCISES.length + ' 个动作 · 哑铃 ' + gc.dumbbell + ' · 拉力绳 ' + gc.band + '</span>'
     }) + '<div class="body-layout">' + mapCard + mainCol + '</div>' + footNote();
   }
   function refreshBodyList() {
@@ -1002,7 +1397,8 @@
   /* ================= 跟练课程 ================= */
   const PLAN_FILTERS = [
     { key: 'all', label: '全部' }, { key: '1', label: '入门' }, { key: '2', label: '进阶' }, { key: '3', label: '高阶' },
-    { key: 'stretch', label: '拉伸放松' }, { key: 'burn', label: '燃脂心肺' }, { key: 'office', label: '办公室轻练' }
+    { key: 'stretch', label: '拉伸放松' }, { key: 'burn', label: '燃脂心肺' }, { key: 'office', label: '办公室轻练' },
+    { key: 'gear', label: '哑铃 · 拉力绳' }
   ];
   function filteredPlans() {
     const f = state.planFilter;
@@ -1012,6 +1408,7 @@
       if (f === 'stretch') return p.focus.indexOf('拉伸') > -1;
       if (f === 'burn') return p.focus.indexOf('燃脂') > -1 || p.focus.indexOf('心肺') > -1;
       if (f === 'office') return p.id === 'office' || p.focus.indexOf('办公室') > -1;
+      if (f === 'gear') return p.focus.indexOf('哑铃') > -1 || p.focus.indexOf('拉力绳') > -1;
       return true;
     });
   }
@@ -1023,10 +1420,10 @@
         '<div class="plan-meta-row"><span>' + icon('timer') + st.sets + ' 个动作</span><span>' + icon('flame') + st.kcal + ' 千卡</span><span>' + icon('target') + p.focus.join(' / ') + '</span></div></div>';
     }).join('');
     return topbar({
-      eyebrow: 'WORKOUT PLANS · 跟练',
+      eyebrow: '跟练课程',
       title: '选一节课，跟着计时器做完它',
       sub: '每个动作自动倒计时、自动切换与休息，动作卡点开可看详细教学',
-      right: '<span class="pill hide-sm accent">' + icon('bolt') + PLANS.length + ' 套课程 · 全部无器材</span>'
+      right: '<span class="pill hide-sm accent">' + icon('bolt') + PLANS.length + ' 套课程 · 徒手 / 哑铃 / 拉力绳</span>'
     }) + '<div class="chips" style="margin-bottom:18px">' + chips + '</div>' +
       '<div class="plans-grid">' + (cards || '<div class="empty" style="grid-column:1/-1"><b>这个筛选下暂时没有课程</b>换个分类看看</div>') + '</div>' + footNote();
   }
@@ -1064,7 +1461,8 @@
     const meta = PARTS[ex.part];
     const tags = '<span class="eh-tag">' + meta.name + '</span>' +
       ex.also.map((p) => '<span class="eh-tag">协同 · ' + PARTS[p].name + '</span>').join('') +
-      '<span class="eh-tag">' + ex.type + '</span>';
+      '<span class="eh-tag">' + ex.type + '</span>' +
+      (ex.load ? '<span class="eh-tag eh-load">' + loadLabel(ex) + '</span>' : '');
     const steps = ex.steps.map((s) => '<li><span>' + s + '</span></li>').join('');
     const sp = animSpec(ex.id);
     const demoCard = demoCardHTML(ex.id);
@@ -1088,10 +1486,16 @@
       '<div class="ex-hero part-' + ex.part + '"><div class="eh-glyph">' + icon(exGlyph(ex)) + '</div>' +
       '<div class="eh-tags">' + tags + '</div><h2>' + ex.name + '</h2><div class="eh-targets">' + ex.targets + '</div></div>' +
       (demoCard ? '<div class="ex-demo-sec">' + demoCard + '</div>' : '') +
-      '<div class="info-grid">' +
+      '<div class="info-grid' + (ex.load ? ' has-load' : '') + '">' +
       '<div class="info-cell"><div class="ic-label">' + icon('list') + '建议组次</div><div class="ic-val">' + ex.rec + '</div></div>' +
       '<div class="info-cell"><div class="ic-label">' + icon('bolt') + '难度</div><div class="ic-val">' + DIFF_LABEL[ex.diff] + '</div></div>' +
-      '<div class="info-cell"><div class="ic-label">' + icon('shield') + '所需器械</div><div class="ic-val">' + ex.gear + '</div></div></div>' +
+      '<div class="info-cell"><div class="ic-label">' + icon('shield') + '所需器械</div><div class="ic-val">' + ex.gear + '</div></div>' +
+      (ex.load ? '<div class="info-cell load-cell"><div class="ic-label">' + icon(ex.load.level ? 'band' : 'dumbbell') + '建议' + (ex.load.level ? '阻力' : '配重') +
+        '</div><div class="ic-val"><span class="load-tag ' + loadClsOf(ex.load) + '">' + loadLabel(ex) + '</span></div>' +
+        (ex.load.note ? '<div class="ic-note">' + ex.load.note + '</div>' : '') + '</div>' : '') + '</div>' +
+      (ex.amp ? '<div class="rom-box"><div class="rom-gauge">' + ampGaugeHTML(ex.amp.deg, 'lg') + '<span>训练幅度</span></div>' +
+        '<div class="rom-text"><b>全程约 ' + ex.amp.deg + '°</b><p><i>起始</i>' + ex.amp.from + '</p><p><i>到位</i>' + ex.amp.to + '</p>' +
+        '<p class="rom-note">' + ex.amp.note + '</p></div></div>' : '') +
       '<p class="ex-lead">' + ex.intro + '</p>' +
       detailPanelHTML(ex) +
       '<div class="ex-sec"><h4><span class="h-ico">' + icon('list') + '</span>' +
@@ -1160,9 +1564,9 @@
     else body = knowledgeQuizHTML();
 
     return topbar({
-      eyebrow: 'KNOWLEDGE · 身材管理',
+      eyebrow: '知识 · 身材管理',
       title: '懂原理，才不会被「7 天瘦 10 斤」割韭菜',
-      sub: '减脂餐 / 增肌餐搭配 + 12 张知识卡 + 热量计算器 + 5 道小测，全部围绕无器材、可持续的身材管理',
+      sub: '减脂餐 / 增肌餐搭配 + 12 张知识卡 + 热量计算器 + 5 道小测，全部围绕可持续的身材管理',
       right: ''
     }) + '<div class="subtabs">' + tabs + '</div><div id="k-body">' + body + '</div>' + footNote();
   }
@@ -1536,7 +1940,7 @@
       : '<div class="empty"><b>还没有训练记录</b>完成任意一节跟练课程或单个动作跟练后，记录会自动出现在这里<br><br><button class="btn btn-primary btn-sm" data-action="nav" data-view="plans">' + icon('play') + '去练第一节</button></div>';
 
     return topbar({
-      eyebrow: 'MY SPACE · 我的',
+      eyebrow: '我的 · 训练档案',
       title: '我的训练档案',
       sub: !CLOUD.on ? '每一次完成都算数。记录只保存在本机浏览器，不会上传'
         : (CLOUD.user ? '每一次完成都算数。已登录：训练记录、身体档案与打卡自动云端同步，换手机也能恢复'
@@ -2800,10 +3204,14 @@
     el.innerHTML =
       '<button class="brand" data-action="nav" data-view="home" aria-label="自在练 首页">' +
       '<span class="brand-mark"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2.5 4.6 13.4c-.3.4 0 1 .5 1h5.1l-1 7.1c-.1.6.7.9 1 .4l8.6-10.9c.3-.4 0-1-.5-1h-5.1l1-7.1c.1-.6-.7-.9-1-.4z"/></svg></span>' +
-      '<span class="brand-text"><b>自在练</b><span>FITFREE</span></span></button>' +
+      '<span class="brand-text"><b>自在练</b><span>徒手 · 器械 · 居家</span></span></button>' +
       '<nav class="nav">' + NAV.map((n) =>
         '<button class="nav-item' + (state.view === n.key ? ' active' : '') + '" data-action="nav" data-view="' + n.key + '">' + icon(n.icon) + '<span>' + n.label + '</span>' +
         (n.key === 'plans' ? '<span class="nav-badge">' + PLANS.length + '</span>' : n.key === 'body' ? '<span class="nav-badge">' + EXERCISES.length + '</span>' : '') + '</button>').join('') + '</nav>' +
+      '<div class="side-equip"><span class="se-label">主页选择 · 训练器械</span><div class="se-chips">' + EQUIP.map(function (e) {
+        const on = equipKey() === e.key;
+        return '<button type="button" class="se-chip' + (on ? ' active' : '') + '" data-action="equip-pick" data-equip="' + e.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + icon(e.icon) + '<span>' + e.name + '</span></button>';
+      }).join('') + '</div></div>' +
       '<div class="side-card"><b>本周训练进度</b><div class="side-num">' + wk + '<span style="font-size:13px;color:var(--dim);font-weight:600"> / ' + goal + ' 次</span></div>' +
       '<div style="margin:9px 0 11px;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:var(--accent);border-radius:99px"></i></div>' +
       (wk >= goal ? '本周目标已达成，保持这份节奏。' : '坚持比强度更重要：每周 3 次、每次 20 分钟，胜过偶尔一次练到趴下。') + '</div>';
@@ -2836,6 +3244,7 @@
   }
   function nav(view) {
     if (!NAV.filter((n) => n.key === view).length) view = 'home';
+    if (SPEAK_GUIDE) stopVoiceAll();
     state.view = view;
     state.sheetStack = [];
     renderAll();
@@ -4413,27 +4822,71 @@
       case 'voice-test':
         if (window.FitVoice) {
           if (window.FitVoice.speaking()) window.FitVoice.stop();
-          else window.FitVoice.say('你好，我是你的语音教练。发力时呼气，下放时吸气；动作做到最胀的那一拍，就是发力峰值。');
+          else window.FitVoice.say('你好，我是你的讲解员。发力的时候呼气，还原的时候吸气。动作做到最胀的那一拍，就是发力峰值。');
         }
         break;
-      case 'voice-pick': {
+      case 'voice-persona': {
         if (!window.FitVoice) break;
-        const nm = el.dataset.val || '';
-        window.FitVoice.setVoice(nm);
+        const id = el.dataset.val || 'warm';
+        window.FitVoice.setPersona(id);
         renderView();
-        const list = window.FitVoice.voices();
-        const picked = list.filter((v) => v.name === nm)[0];
-        /* 只讲中文：朗读句里不带英文音色名（界面上的音色名仍会高亮切换） */
-        window.FitVoice.say('你好，已切换语音教练' + (picked ? '' : '（默认）') + '，接下来由我为你讲解动作，全程只用中文。');
+        const line = {
+          warm: '换成温柔女声。别急，我们一句一句来，先把动作做舒服。',
+          calm: '换成沉稳男声。节奏稳住，注意力放在发力的那一拍上。',
+          lively: '元气助教上线。跟上节奏，一组一组来，做完记得拉伸。'
+        }[id] || '讲解人已切换。';
+        window.FitVoice.say(line);
+        toast('讲解人：' + window.FitVoice.personaName());
         break;
       }
       case 'voice-rate': {
         if (!window.FitVoice) break;
-        window.FitVoice.setRate(Number(el.dataset.val) || 1.05);
+        window.FitVoice.setRate(Number(el.dataset.val) || 1.0);
         renderView();
         const picked = window.FitVoice.rateLabel();
-        window.FitVoice.say('语速已切换为' + picked + '。发力时呼气，下放时吸气。');
+        window.FitVoice.say(picked === '慢' ? '语速调慢了，听不清的地方可以回看示范。' : picked === '快' ? '语速调快了，跟不上的时候按暂停就行。' : '语速调到适中，听起来最自然。');
         toast('语速：' + picked);
+        break;
+      }
+      case 'lecture-mode': {
+        state.lectureMode = el.dataset.val || 'full';
+        saveState();
+        stopVoiceAll();
+        const topL = state.sheetStack[state.sheetStack.length - 1];
+        const exL = topL && topL.type === 'ex' ? exMap[topL.id] : null;
+        const box = el.closest('.lec-box');
+        if (exL && box) {
+          const tmpL = document.createElement('div');
+          tmpL.innerHTML = lectureHTML(exL, (window.FitAnim && window.FitAnim.currentView) ? (window.FitAnim.currentView(box.closest('.sheet') || document) || 'side') : 'side');
+          if (tmpL.firstChild) box.parentNode.replaceChild(tmpL.firstChild, box);
+        }
+        toast('讲解方式：' + lectureMeta(state.lectureMode).name);
+        break;
+      }
+      case 'equip-pick': {
+        const k = el.dataset.equip;
+        if (!EQUIP.some(function (e) { return e.key === k; })) break;
+        state.equip = k;
+        /* 器械筛选跟着主页选择走：无器材=全部（现版本画面）/ 哑铃=只看哑铃 / 拉力绳=只看拉力绳 */
+        state.gearFilter = k === 'dumbbell' ? 'dumbbell' : k === 'band' ? 'band' : 'all';
+        saveState();
+        nav('home');
+        toast(k === 'none' ? '已切换到：无器材（原版画面）' : '已切换到：' + equipMeta(k).name + ' 页面');
+        break;
+      }
+      case 'scroll-to': {
+        const node = el.dataset.target ? document.getElementById(el.dataset.target) : null;
+        if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        break;
+      }
+      case 'speak-guide':
+        speakGuide(el);
+        break;
+      case 'gear-filter': {
+        state.gearFilter = el.dataset.gear || 'all';
+        saveState();
+        refreshBodyList();
+        $$('.gear-chip').forEach((c) => c.classList.toggle('active', c.getAttribute('data-gear') === state.gearFilter));
         break;
       }
       case 'speak-detail': {

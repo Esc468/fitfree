@@ -46,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(150);
   check('练哪里：身体地图 SVG 渲染', await count('#bm-stage svg') === 1);
   check('练哪里：默认选中胸', (await text('.pp-name')) === '胸', await text('.pp-name'));
-  check('练哪里：胸部位列 8 个动作', await count('#ex-list .ex-card') === 8, await count('#ex-list .ex-card'));
+  check('练哪里：胸部位列 10 个动作', await count('#ex-list .ex-card') === 10, await count('#ex-list .ex-card'));
   // 胸部位颜色生效
   const chestThumbBg = await page.$eval('#ex-list .ex-thumb', (el) => getComputedStyle(el).backgroundImage);
   check('练哪里：动作缩略图使用部位配色(非默认绿)', !chestThumbBg.includes('215, 255, 79') && chestThumbBg.includes('255'), chestThumbBg.slice(0, 60));
@@ -57,17 +57,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(200);
   check('身体地图：点击臀部区域切换部位', (await text('.pp-name')) === '臀', await text('.pp-name'));
   check('身体地图：选中臀部后高亮 active', await count('.region.active[data-part="glutes"]') >= 2 && await count('.region.active') === await count('.region.active[data-part="glutes"]'), await count('.region.active'));
-  check('练哪里：臀部动作列表 20 个', await count('#ex-list .ex-card') === 20, await count('#ex-list .ex-card'));
+  check('练哪里：臀部动作列表 26 个', await count('#ex-list .ex-card') === 26, await count('#ex-list .ex-card'));
   // chip 切换腿部（应为正面）
   await page.click('.body-chips .chip[data-part="legs"]');
   await sleep(200);
   check('部位 chip：切到腿后正反面自动切正面', (await text('.seg button.active')) === '正面', await text('.seg button.active'));
-  check('练哪里：腿部动作列表 25 个', await count('#ex-list .ex-card') === 25, await count('#ex-list .ex-card'));
+  check('练哪里：腿部动作列表 32 个', await count('#ex-list .ex-card') === 32, await count('#ex-list .ex-card'));
   // 难度筛选
   await page.click('.diff-chip[data-diff="3"]');
   await sleep(120);
   const hardCount = await count('#ex-list .ex-card');
-  check('难度筛选：高阶腿/协同动作为 2 个', hardCount === 2, hardCount);
+  check('难度筛选：高阶腿/协同动作为 5 个', hardCount === 5, hardCount);
   await page.click('.diff-chip[data-diff="0"]');
   // 搜索
   await page.type('#ex-search', '拉伸');
@@ -78,7 +78,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
   await page.keyboard.press('Backspace');
   await sleep(150);
-  check('搜索：清空后恢复当前部位列表', await count('#ex-list .ex-card') === 25, await count('#ex-list .ex-card'));
+  check('搜索：清空后恢复当前部位列表', await count('#ex-list .ex-card') === 32, await count('#ex-list .ex-card'));
 
   /* ---------- 3. 动作详情 ---------- */
   await page.click('#ex-list .ex-card');
@@ -141,10 +141,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   /* ---------- 5. 跟练课程 ---------- */
   await page.click('.nav-item[data-view="plans"]');
   await sleep(200);
-  check('跟练：9 套课程卡片', await count('.plans-grid .plan-card') === 9, await count('.plans-grid .plan-card'));
+  check('跟练：11 套课程卡片', await count('.plans-grid .plan-card') === 11, await count('.plans-grid .plan-card'));
   await page.click('.chip[data-filter="1"]');
   await sleep(150);
-  check('跟练：入门筛选 5 套', await count('.plans-grid .plan-card') === 5, await count('.plans-grid .plan-card'));
+  check('跟练：入门筛选 6 套', await count('.plans-grid .plan-card') === 6, await count('.plans-grid .plan-card'));
   await page.click('.chip[data-filter="3"]');
   await sleep(150);
   check('跟练：高阶筛选 1 套(HIIT)', await count('.plans-grid .plan-card') === 1, await count('.plans-grid .plan-card'));

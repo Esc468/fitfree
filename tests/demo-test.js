@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     has: window.FitAnim && window.FitAnim.has('pushup-standard'),
     sw: !!navigator.serviceWorker
   }));
-  check('引擎与 55 个示范数据已加载', base.anim && base.count === 55 && base.has, JSON.stringify(base));
+  check('引擎与 78 条示范数据已加载（75 动作 + 3 条拉力绳使用教学）', base.anim && base.count === 78 && base.has, JSON.stringify(base));
 
   /* ---- 动作详情弹层 ---- */
   await page.goto(BASE + '#ex/pushup-standard', { waitUntil: 'networkidle2' });

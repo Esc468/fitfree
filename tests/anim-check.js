@@ -14,8 +14,10 @@ const pts = sandbox.window.FitAnim._points;
 const ids = fs.readFileSync(dir + 'data.js', 'utf8').match(/id: '([a-z0-9-]+)', name:/g).map(s => s.match(/id: '([^']+)'/)[1]);
 console.log('动作 id 数:', ids.length, '| 示范数:', Object.keys(A).length);
 const missing = ids.filter(id => !A[id]);
-const extra = Object.keys(A).filter(id => ids.indexOf(id) < 0);
-console.log('缺示范:', missing, '| 多余:', extra);
+/* guide:true 的示范是「拉力绳使用动态讲解」，本来就不在动作库里，不算多余 */
+const guides = Object.keys(A).filter(id => A[id].guide);
+const extra = Object.keys(A).filter(id => ids.indexOf(id) < 0 && !A[id].guide);
+console.log('缺示范:', missing, '| 多余:', extra, '| 使用教学:', guides);
 
 let bad = 0, warn = 0;
 Object.keys(A).forEach(id => {

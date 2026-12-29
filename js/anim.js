@@ -22,6 +22,29 @@
   const rad = (d) => d * RAD;
   const fx = (n) => Math.round(n * 10) / 10;
 
+  /* ---------------- 配重标识：从动作数据里取建议配重 / 阻力等级 ----------------
+     哑铃：{ kg: 5, note } → 「配重 5 kg」；拉力绳：{ level: '轻|中|重', lb, kg, note } → 「阻力 中 · 15–25 磅」 */
+  function loadOf(id) {
+    if (typeof EXERCISES === 'undefined' || !EXERCISES) return null;
+    for (let i = 0; i < EXERCISES.length; i++) {
+      if (EXERCISES[i].id === id) return EXERCISES[i].load || null;
+    }
+    return null;
+  }
+  function loadText(ld) {
+    if (!ld) return '';
+    if (ld.level) return '阻力 ' + ld.level + ' · ' + ld.lb + ' 磅';
+    if (ld.kg != null) return '配重 ' + ld.kg + ' kg';
+    return '';
+  }
+  function loadClass(ld) {
+    if (!ld) return '';
+    if (ld.level === '轻') return 'lv-light';
+    if (ld.level === '重') return 'lv-heavy';
+    if (ld.level === '中') return 'lv-mid';
+    return 'lv-kg';
+  }
+
   /* ---------------- 两段骨骼 IK：返回 [近端角度, 远端角度]（度） ---------------- */
   function ik2(rx, ry, tx, ty, l1, l2, k) {
     let dx = tx - rx, dy = ty - ry;
@@ -176,6 +199,8 @@
     return TOP_OK.indexOf(id) > -1;
   }
   function initialView(spec) {
+    /* 额状面动作（侧平举、反向飞鸟）侧视几乎看不出轨迹：数据里指定默认视角，正面 / 后侧更好懂 */
+    if (spec && spec.defaultView && VIEWS[spec.defaultView]) return spec.defaultView;
     if (lastView === 'top' && !allowsTop(spec)) return 'side';
     return VIEWS[lastView] ? lastView : 'side';
   }
@@ -225,7 +250,10 @@
     'bench-l': '<path class="sc-props" d="M38 148h66v12H38zM46 160h8v30h-8zM84 160h8v30h-8z"/>',
     /* 办公室：带靠背的办公椅（坐面 y≈152）+ 右侧办公桌 */
     'office-chair': '<path class="sc-props" d="M60 152h68v9H60zM68 161h8v29h-8zM112 161h8v29h-8zM50 84h10v70h-10zM50 84h36v9H50z"/>',
-    'office-desk': '<path class="sc-props" d="M206 82h106v9H206zM214 91h8v99h-8zM296 91h8v99h-8z"/>'
+    'office-desk': '<path class="sc-props" d="M206 82h106v9H206zM214 91h8v99h-8zM296 91h8v99h-8z"/>',
+    /* 拉力绳固定柱：左侧 / 右侧一根带孔立柱，弹力带挂在孔位上 */
+    'post-l': '<path class="sc-props" d="M14 34h14v156H14zM11 33h20v8H11z"/><circle class="sc-hole" cx="21" cy="70" r="2.4"/><circle class="sc-hole" cx="21" cy="106" r="2.4"/><circle class="sc-hole" cx="21" cy="142" r="2.4"/>',
+    'post-r': '<path class="sc-props" d="M292 34h14v156h-14zM289 33h20v8h-20z"/><circle class="sc-hole" cx="299" cy="70" r="2.4"/><circle class="sc-hole" cx="299" cy="106" r="2.4"/><circle class="sc-hole" cx="299" cy="142" r="2.4"/>'
   };
 
   /* ---------------- 时间轴 ---------------- */
@@ -291,6 +319,10 @@
     const sp = inst.spec;
     const scenes = (sp.scene || []).map((k) => SCENES[k] || '').join('');
     const uid = 'dg' + inst.uid;
+    const ld = loadOf(inst.id);
+    const ldTxt = loadText(ld), ldCls = loadClass(ld);
+    /* 弹力带颜色跟着阻力等级走：轻=薄荷 / 中=暖杏 / 重=珊瑚红，和页面上的阻力图例一一对应 */
+    const bandStops = ld && ld.level === '轻' ? ['#9af3da', '#36c3aa'] : (ld && ld.level === '重' ? ['#ff9e8c', '#e1503f'] : ['#ffd08a', '#ff8d6b']);
     const tips = (sp.tips || []).map((t) => '<li>' + t + '</li>').join('');
     const gBody = uid + 'b', gLimb = uid + 'l', gFar = uid + 'f', gHead = uid + 'h', gShade = uid + 's', gHalo = uid + 'hl';
     /* 渐变一律用 userSpaceOnUse：垂直 / 水平骨骼的 objectBoundingBox 会退化成零宽高而失效 */
@@ -305,6 +337,8 @@
         '<stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#dcffea"/><stop offset="1" stop-color="#6ccda6"/></radialGradient>' +
       '<radialGradient id="' + gShade + '"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="' + gHalo + '"><stop offset="0" stop-color="currentColor" stop-opacity=".3"/><stop offset=".55" stop-color="currentColor" stop-opacity=".1"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="' + uid + 'bd" gradientUnits="userSpaceOnUse" x1="20" y1="40" x2="290" y2="190">' +
+        '<stop offset="0" stop-color="' + bandStops[0] + '"/><stop offset="1" stop-color="' + bandStops[1] + '"/></linearGradient>' +
       '<radialGradient id="' + uid + '"><stop offset="0" stop-color="currentColor" stop-opacity=".85"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>' +
       '</defs>';
     /* 舞台装饰：透视地面网格 + 地平线 + 四角刻度 */
@@ -317,6 +351,14 @@
       '</g>';
     const joints = JOINT_CLASS.map((c, i) =>
       '<circle class="fig-joint ' + c + '" data-joint="' + i + '" cx="0" cy="0" r="' + (c === 'far' ? 1.9 : 2.4) + '"/>').join('');
+    /* 拉力绳：从固定锚点到手腕的弹力绳；front=true 时画在身前（盖在腿部之上），否则画在身后 */
+    const bandFront = !!(sp.gear === 'band' && sp.band && sp.band.front);
+    const bandMarkup = (sp.gear === 'band' && sp.band)
+      ? '<circle class="band-anchor far" data-ref="bandAF" cx="' + fx((sp.band.a2 || sp.band.a)[0]) + '" cy="' + fx((sp.band.a2 || sp.band.a)[1]) + '" r="3.6"/>' +
+        '<path class="demo-band far" data-ref="bandF" d="" stroke="url(#' + uid + 'bd)"/>' +
+        '<circle class="band-anchor" data-ref="bandAN" cx="' + fx(sp.band.a[0]) + '" cy="' + fx(sp.band.a[1]) + '" r="4.2"/>' +
+        '<path class="demo-band" data-ref="bandN" d="" stroke="url(#' + uid + 'bd)"/>'
+      : '';
     const vkeys = VIEW_ORDER.filter((k) => k !== 'top' || allowsTop(sp));
     const vbtns = vkeys.map((k) =>
       '<button type="button" class="demo-view" data-demo-act="view" data-view="' + k + '" aria-pressed="false">' + VIEWS[k].name + '</button>').join('');
@@ -342,6 +384,7 @@
         '<path class="fig-trail tr2" data-ref="trail2" d=""/>' +
         '<path class="fig-trail tr1" data-ref="trail1" d=""/>' +
       '</g>' +
+      (bandMarkup && !bandFront ? bandMarkup : '') +
       '<path class="demo-far" data-ref="farArm" d="" style="stroke:url(#' + gFar + ')"/>' +
       '<path class="demo-far" data-ref="farLeg" d="" style="stroke:url(#' + gFar + ')"/>' +
       '<path class="fig-neck" data-ref="neck" d="" style="stroke:url(#' + gLimb + ')"/>' +
@@ -359,6 +402,7 @@
           ? '<g class="demo-db far" data-ref="dbF"><rect class="db-bar" x="-1.7" y="-8" width="3.4" height="16" rx="1.2"/><rect class="db-plate" x="-6" y="-10.5" width="12" height="4.6" rx="1.4"/><rect class="db-plate" x="-6" y="5.9" width="12" height="4.6" rx="1.4"/></g>' +
             '<g class="demo-db" data-ref="dbN"><rect class="db-bar" x="-1.7" y="-8" width="3.4" height="16" rx="1.2"/><rect class="db-plate" x="-6" y="-10.5" width="12" height="4.6" rx="1.4"/><rect class="db-plate" x="-6" y="5.9" width="12" height="4.6" rx="1.4"/></g>'
           : '') +
+        (bandFront ? bandMarkup : '') +
       '</g>' +
       '<circle class="fig-head-halo" data-ref="headHalo" cx="0" cy="0" r="19" fill="url(#' + gHalo + ')"/>' +
       '<circle class="demo-head" data-ref="head" cx="0" cy="0" r="' + B.headR + '" fill="url(#' + gHead + ')"/>' +
@@ -371,7 +415,8 @@
       '</g></g>' +
       '</g>' +
       '</svg>' +
-      '<span class="demo-flag">' + (sp.hold ? '动态示范 · 保持' : '动态示范') + '</span>' +
+      '<span class="demo-flag">' + (sp.guide ? '使用教学 · 动态讲解' : (sp.hold ? '动态示范 · 保持' : '动态示范')) + '</span>' +
+      (ldTxt ? '<span class="demo-load ' + ldCls + '">' + ldTxt + '</span>' : '') +
       (main ? '<span class="demo-focus-tag" data-ref="focusTag">发力区 · ' + main + '</span>' : '') +
       '<span class="demo-count" data-ref="count"></span>' +
       '<span class="demo-phase" data-ref="phase"></span>' +
@@ -509,6 +554,22 @@
     node.setAttribute('transform', 'translate(' + fx(T[0]) + ' ' + fx(T[1]) + ') rotate(' + fx(deg) + ')');
   }
 
+  /* 拉力绳：从固定锚点到手腕画一条略带弧度的弹力绳（拉得越紧越直） */
+  function placeBand(node, anchor, arm) {
+    if (!node || !anchor || !arm) return;
+    const W = arm[2];
+    const ax = anchor[0], ay = anchor[1];
+    const dx = W[0] - ax, dy = W[1] - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const mx = (ax + W[0]) / 2, my = (ay + W[1]) / 2;
+    /* 法线方向取朝下的一侧，让绳子有轻微下垂的弧度 */
+    let nx = -dy / len, ny = dx / len;
+    if (ny < 0) { nx = -nx; ny = -ny; }
+    const bow = Math.min(6.5, 1 + len * 0.028);
+    const d = 'M' + fx(ax) + ' ' + fx(ay) + 'Q' + fx(mx + nx * bow) + ' ' + fx(my + ny * bow) + ' ' + fx(W[0]) + ' ' + fx(W[1]);
+    if (node._d !== d) { node._d = d; node.setAttribute('d', d); }
+  }
+
   function paint(inst, force) {
     const st = stateAt(inst.frames, inst.t);
     const v = lerpPose(st.from, st.to, st.k);
@@ -580,6 +641,10 @@
     setShoe(r.shoeF, q.legF);
     placeDb(r.dbN, q.armN);
     placeDb(r.dbF, q.armF);
+    if (inst.spec.band) {
+      placeBand(r.bandN, inst.spec.band.a, q.armN);
+      placeBand(r.bandF, inst.spec.band.a2 || inst.spec.band.a, q.armF);
+    }
     if (r.shorts) {
       const a = Math.atan2(q.S[1] - q.P[1], q.S[0] - q.P[0]) * 180 / Math.PI;
       const tr = 'translate(' + fx(q.P[0]) + ' ' + fx(q.P[1]) + ') rotate(' + fx(a) + ')';
