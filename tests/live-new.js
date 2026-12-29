@@ -49,7 +49,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d ? ' | ' + 
   await p.evaluate(() => document.querySelector('#sheet-root .dd-angle[data-view="iso"]').click());
   await sleep(400);
   const sw = await p.evaluate(() => ({ stage: document.querySelector('#sheet-root .demo-stage').getAttribute('data-view'), on: document.querySelector('#sheet-root .demo-view.on').dataset.view }));
-  ck('线上详情页多角度讲解与切换正常', ex.rows >= 3 && ex.angles === 7 && ex.views === 7 && /发力区 · 胸大肌/.test(ex.focus || '') && sw.stage === 'iso' && sw.on === 'iso' && ex.overflow <= 1, { ex, sw });
+  ck('线上详情页多角度讲解与切换正常', ex.rows >= 3 && ex.angles === 9 && ex.views === 9 && /发力区 · 胸大肌/.test(ex.focus || '') && sw.stage === 'iso' && sw.on === 'iso' && ex.overflow <= 1, { ex, sw });
 
   const noBad = bad.filter((x) => x.indexOf('favicon') < 0);
   ck('线上 0 个 4xx/5xx', noBad.length === 0, noBad.slice(0, 4));
