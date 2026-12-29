@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090b0e">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="自在练 FitFree —— 徒手、哑铃、拉力绳都能练的健身与身材管理应用：75 个动作详细教学（含 16 个哑铃动作、10 个拉力绳动作、8 个办公室坐姿轻健身），首页可切换「无器材 / 哑铃 / 拉力绳」三种页面，每个器械动作都标注配重（哑铃 kg、拉力绳轻 / 中 / 重阻力）与训练幅度，拉力绳页面带使用动态讲解；每个动作都有动态示范、多视角讲解与 5 种讲解方式；身体肌群地图、11 套跟练课程、纯中文自然讲解音与动感配乐、饮食搭配与热量计算器、AI 饮食建议，训练记录与身体数据支持登录后云端同步。">
+  <meta name="description" content="自在练 FitFree —— 徒手、哑铃、拉力绳都能练的健身与身材管理应用：75 个动作详细教学（含 16 个哑铃动作、10 个拉力绳动作、8 个办公室坐姿轻健身），首页可切换「无器材 / 哑铃 / 拉力绳」三种页面，每个器械动作都标注配重（哑铃 kg、拉力绳轻 / 中 / 重阻力）与训练幅度，拉力绳页面带使用动态讲解；六套配色模板（活力绿 / 动力蓝 / 护眼色 / 少女粉 / 日光色 / 夜光色）可随时切换；每个动作都有动态示范、多视角讲解与 5 种讲解方式；身体肌群地图、11 套跟练课程、纯中文自然讲解音与动感配乐、饮食搭配与热量计算器、AI 饮食建议，训练记录与身体数据支持登录后云端同步。">
   <meta name="format-detection" content="telephone=no">
   <!-- 匿名访问统计：仅在线发布时生效，离线 / 本地运行不影响应用功能 -->
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
@@ -35,6 +35,20 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <title>自在练 FitFree · 徒手 / 哑铃 / 拉力绳居家健身</title>
+  <!-- 配色模板：首屏渲染前套用已保存的主题（与 js/app.js 的 THEME_KEY / THEMES 对应），避免先闪默认配色 -->
+  <script>
+    (function () {
+      try {
+        var map = { vitality: '#090b0e', blue: '#070b15', eye: '#cfe6d2', pink: '#fff4f8', day: '#f7f3ea', night: '#000000' };
+        var k = localStorage.getItem('fitfree.v1:theme');
+        if (k && map[k]) {
+          if (k !== 'vitality') document.documentElement.setAttribute('data-theme', k);
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', map[k]);
+        }
+      } catch (e) { /* 存储不可用时保持默认活力绿 */ }
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <!-- 访问统计（发布平台要求接入，异步加载，离线时静默失败，不影响应用） -->
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>

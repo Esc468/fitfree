@@ -63,6 +63,7 @@
     dots: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
     music: '<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/>',
     'music-off': '<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/><path d="M3.5 3.5l17 17"/>',
+    palette: '<path d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.1 0 1.9-.8 1.9-1.7 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-.9.8-1.6 1.7-1.6H16a5 5 0 0 0 4.8-4.9c0-3.9-3.9-6.8-8.8-6.8Z"/><circle cx="7.8" cy="11.4" r="1.05" fill="currentColor" stroke="none"/><circle cx="10.2" cy="7.6" r="1.05" fill="currentColor" stroke="none"/><circle cx="14.4" cy="7.6" r="1.05" fill="currentColor" stroke="none"/><circle cx="16.8" cy="11.4" r="1.05" fill="currentColor" stroke="none"/>',
     update: '<path d="M19.5 12a7.5 7.5 0 0 0-12.8-5.3"/><path d="M4.5 12a7.5 7.5 0 0 0 12.8 5.3"/><path d="M18.5 3.5v3.6h-3.6"/><path d="M5.5 20.5v-3.6h3.6"/>',
     food: '<path d="M3.8 11.2h16.4a8.2 8.2 0 0 1-16.4 0Z"/><path d="M8.6 7.6c0-1.2 1-1.4 1-2.6"/><path d="M12.4 7.6c0-1.2 1-1.4 1-2.6"/><path d="M9 19.2h6"/>',
     bell: '<path d="M6.2 16.4V11a5.8 5.8 0 0 1 11.6 0v5.4l1.6 2H4.6Z"/><path d="M10 20.4a2.2 2.2 0 0 0 4 0"/>',
@@ -105,7 +106,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '3.0.1';
+  const APP_VERSION = '3.1.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -144,6 +145,42 @@
     /* 主页选择：none 无器材（现版本画面）/ dumbbell 哑铃页面 / band 拉力绳页面 */
     equip: 'none'
   };
+
+  /* ================= 配色模板（六套主题） =================
+     切换时写到 <html data-theme="...">（样式表 css/style.css 顶部有同名块），
+     同时记到 localStorage 的独立键，index.html 的头部内联脚本会在首屏渲染前先套用，避免闪烁。 */
+  const THEME_KEY = STORE_KEY + ':theme';
+  const THEMES = [
+    { key: 'vitality', name: '活力绿', desc: '荧光绿 · 深色', bg: '#090b0e', accent: '#c9ff3d', ink: '#0c1400', paper: '#141920' },
+    { key: 'blue', name: '动力蓝', desc: '电光蓝 · 深色', bg: '#070b15', accent: '#3fa2ff', ink: '#041427', paper: '#101a2e' },
+    { key: 'eye', name: '护眼色', desc: '豆沙绿 · 浅色', bg: '#cfe6d2', accent: '#2f8a58', ink: '#f1fff6', paper: '#e6f3e7' },
+    { key: 'pink', name: '少女粉', desc: '玫粉 · 浅色', bg: '#fff4f8', accent: '#ff4f8f', ink: '#41001a', paper: '#ffffff' },
+    { key: 'day', name: '日光色', desc: '暖白 · 浅色', bg: '#f7f3ea', accent: '#e88500', ink: '#ffffff', paper: '#ffffff' },
+    { key: 'night', name: '夜光色', desc: '夜光紫 · 纯黑', bg: '#000000', accent: '#c084fc', ink: '#1b0630', paper: '#0a0b12' }
+  ];
+  function themeMeta(k) {
+    for (let i = 0; i < THEMES.length; i++) if (THEMES[i].key === k) return THEMES[i];
+    return THEMES[0];
+  }
+  function currentTheme() {
+    const k = document.documentElement.getAttribute('data-theme');
+    return THEMES.some(function (t) { return t.key === k; }) ? k : 'vitality';
+  }
+  function applyTheme(k) {
+    const t = themeMeta(k);
+    if (t.key === 'vitality') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t.key);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t.bg);
+    try { localStorage.setItem(THEME_KEY, t.key); } catch (err) { /* 存储不可用时本次会话生效 */ }
+    return t;
+  }
+  function readSavedTheme() {
+    try {
+      const k = localStorage.getItem(THEME_KEY);
+      return THEMES.some(function (t) { return t.key === k; }) ? k : 'vitality';
+    } catch (err) { return 'vitality'; }
+  }
 
   function loadState() {
     try {
@@ -437,6 +474,26 @@
     set('seekbackward', () => playerJumpStep(-1));
     set('seekforward', () => playerJumpStep(1));
   }
+  function themeCardHTML() {
+    const cur = currentTheme();
+    const curT = themeMeta(cur);
+    const opts = THEMES.map(function (t) {
+      const on = t.key === cur;
+      return '<button type="button" class="theme-opt' + (on ? ' active' : '') + '" data-action="theme-pick" data-theme-key="' + t.key + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
+        ' style="--th-bg:' + t.bg + ';--th-paper:' + t.paper + ';--th-accent:' + t.accent + ';--th-ink:' + t.ink + '">' +
+        '<span class="to-swatch" aria-hidden="true"><i class="sw-bg"></i><i class="sw-paper"></i><i class="sw-accent"></i><i class="sw-ink"></i></span>' +
+        '<span class="to-main"><b class="to-name">' + t.name + '</b><span class="to-desc">' + t.desc + '</span></span>' +
+        '<em class="to-cur">' + (on ? '正在用' : '切换') + '</em></button>';
+    }).join('');
+    return '<div class="card install-card theme-card">' +
+      '<span class="ic-badge">' + icon('palette') + '</span>' +
+      '<div class="ic-main"><b>配色模板 · 六套换着用</b>' +
+      '<p>点一下就能换整套界面的配色（背景、卡片、按钮、标题与仪表），选择会自动记住。动作示范里的训练舞台始终是深色，不影响看清动作。</p>' +
+      '<div class="theme-grid">' + opts + '</div>' +
+      '<p class="mv-hint">当前模板：' + curT.name + ' · ' + curT.desc + '</p>' +
+      '</div></div>';
+  }
+
   function musicCardHTML() {
     const styleChips = MUSIC_STYLE_OPTS.map((s) => '<button class="chip' + (MUSIC.style === s.key ? ' active' : '') + '" data-action="music-style" data-val="' + s.key + '">' + s.label + '</button>').join('');
     const curName = MUSIC.style && window.FitMusic ? window.FitMusic.styleName(MUSIC.style) : '自动（随课程主题）';
@@ -1952,6 +2009,7 @@
       '<div class="goal-box"><span class="gb-label">每周目标</span><div class="chips">' + goalChips + '</div></div></div>' +
       installCardHTML() +
       hapticsCardHTML() +
+      themeCardHTML() +
       musicCardHTML() +
       voiceCardHTML() +
       updateCardHTML() +
@@ -4863,6 +4921,14 @@
         toast('讲解方式：' + lectureMeta(state.lectureMode).name);
         break;
       }
+      case 'theme-pick': {
+        const tk = el.dataset.themeKey;
+        if (!THEMES.some(function (t) { return t.key === tk; })) break;
+        const tt = applyTheme(tk);
+        renderView();
+        toast('已切换配色：' + tt.name + ' · ' + tt.desc);
+        break;
+      }
       case 'equip-pick': {
         const k = el.dataset.equip;
         if (!EQUIP.some(function (e) { return e.key === k; })) break;
@@ -5234,6 +5300,7 @@
 
   /* ================= 启动 ================= */
   loadState();
+  applyTheme(readSavedTheme());   /* 首屏已由 index.html 内联脚本套用，这里补一次并同步浏览器地址栏颜色 */
   cleanBustParam();
   initPWA();
   applyHash();
