@@ -61,6 +61,28 @@ const blogState = (page) => page.evaluate(() => ({
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await page.waitForFunction(() => window.FitCloud && window.FitCloud.enabled === true, { timeout: 30000 });
 
+  /* ---------- 0) 首页：使用方式选择卡（游客模式 / 用户登录） ---------- */
+  await page.waitForFunction(() => /is-choose/.test((document.querySelector('#home-mode') || {}).className || ''), { timeout: 30000 });
+  const home0 = await page.evaluate(() => {
+    const m = document.querySelector('#home-mode');
+    return {
+      opts: m.querySelectorAll('.hm-opt').length,
+      guest: !!m.querySelector('[data-action="home-guest"]'),
+      login: !!m.querySelector('[data-action="cloud-open-login"]'),
+      hero: Array.from(document.querySelectorAll('.hero-actions .btn')).map((b) => b.textContent.trim()),
+    };
+  });
+  ok(home0.opts === 2 && home0.guest && home0.login, '线上首页：未登录首屏显示「游客模式 / 用户登录」两张选择卡', home0);
+  ok(home0.hero.length === 3 && /登录 \/ 注册/.test(home0.hero[2]), '线上首页：hero 按钮扩展为 3 颗（第三颗为登录 / 注册）', home0.hero);
+  await page.evaluate(() => document.querySelector('#home-mode [data-action="home-guest"]').click());
+  await page.waitForFunction(() => /is-guest/.test((document.querySelector('#home-mode') || {}).className || ''), { timeout: 8000 });
+  const homeGuest = await page.evaluate(() => ({
+    txt: document.querySelector('#home-mode').textContent.replace(/\s+/g, ' ').slice(0, 40),
+    stored: (JSON.parse(localStorage.getItem('fitfree.v1') || '{}')).guestMode,
+    sheet: !!document.querySelector('#cloud-target'),
+  }));
+  ok(/游客模式 · 使用中/.test(homeGuest.txt) && homeGuest.stored === true && !homeGuest.sheet, '线上首页：点「以游客模式开始」→ 游客状态条 + guestMode 写入本地存档', homeGuest);
+
   /* ---------- 1) 游客模式（未登录） ---------- */
   await page.evaluate(() => document.querySelector('[data-action="nav"][data-view="me"]').click());
   await page.waitForSelector('#blog-card');
