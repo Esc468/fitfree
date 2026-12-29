@@ -31,11 +31,14 @@ const dry = has('--dry-run');
 const syncOnly = has('--sync');
 const level = has('--major') ? 'major' : has('--minor') ? 'minor' : 'patch';
 
-const git = (args, inherit) => execFileSync('git', args, {
-  cwd: ROOT,
-  encoding: 'utf8',
-  stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
-}).trim();
+const git = (args, inherit) => {
+  const out = execFileSync('git', args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+  });
+  return inherit ? '' : String(out || '').trim();
+};
 
 const SHIPPED = /^(index\.html$|manifest\.webmanifest$|css\/|js\/|icons\/)/;
 const p = (f) => path.join(ROOT, f);
@@ -84,25 +87,27 @@ if (shipped.length && !syncOnly) {
   const dateStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
   const msg = note || ('v' + nextVer + ' 更新');
 
-  write('js/app.js', appSrc.replace(/const APP_VERSION = '[^']+';/, `const APP_VERSION = '${nextVer}';`));
+  if (!dry) {
+    write('js/app.js', appSrc.replace(/const APP_VERSION = '[^']+';/, `const APP_VERSION = '${nextVer}';`));
 
-  const s = swSrc
-    .replace(/const CACHE = 'fitfree-shell-v\d+';/, `const CACHE = '${nextCache}';`)
-    .replace(/const VERSION = '[^']+';/, `const VERSION = '${nextVer}';`);
-  write('sw.js', s);
+    const s = swSrc
+      .replace(/const CACHE = 'fitfree-shell-v\d+';/, `const CACHE = '${nextCache}';`)
+      .replace(/const VERSION = '[^']+';/, `const VERSION = '${nextVer}';`);
+    write('sw.js', s);
 
-  const nextMeta = {
-    version: nextVer,
-    build: dateStr,
-    cache: nextCache,
-    notes: [msg, ...(Array.isArray(meta.notes) ? meta.notes : [])].slice(0, 4),
-  };
-  write('version.json', JSON.stringify(nextMeta, null, 2) + '\n');
+    const nextMeta = {
+      version: nextVer,
+      build: dateStr,
+      cache: nextCache,
+      notes: [msg, ...(Array.isArray(meta.notes) ? meta.notes : [])].slice(0, 4),
+    };
+    write('version.json', JSON.stringify(nextMeta, null, 2) + '\n');
 
-  /* README 里的版本 / 缓存引用一并替换，避免文档与代码对不上 */
-  let r = read('README.md');
-  r = r.split(curVer).join(nextVer).split(curCache).join(nextCache);
-  write('README.md', r);
+    /* README 里的版本 / 缓存引用一并替换，避免文档与代码对不上 */
+    let r = read('README.md');
+    r = r.split(curVer).join(nextVer).split(curCache).join(nextCache);
+    write('README.md', r);
+  }
 
   console.log(`↑ 版本 ${curVer} → ${nextVer}，缓存 ${curCache} → ${nextCache}`);
   console.log(`  更新说明（手机端推送取第 1 条）：${msg}`);
