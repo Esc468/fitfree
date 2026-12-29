@@ -418,7 +418,7 @@ function waitPort(url, tries) {
     const root = document.querySelector('#sheet-root');
     return { card: !!root.querySelector('.demo-card'), angles: root.querySelectorAll('.dd-angle').length, views: root.querySelectorAll('.demo-view').length };
   });
-  check('更新后新功能完整（详情页多角度讲解 7 视角）', e3.card && e3.angles === 7 && e3.views === 7, e3);
+  check('更新后新功能完整（详情页多角度讲解 9 视角）', e3.card && e3.angles === 9 && e3.views === 9, e3);
   check('E 流程无控制台错误', errE.length === 0, errE.slice(0, 3));
   await ctxE.close();
 
