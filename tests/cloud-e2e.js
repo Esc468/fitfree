@@ -1,4 +1,4 @@
-/* 自在练 FitFree v2.8.0 云服务端到端验证（正式发布域名 + 真实邮箱验证码 + 真实大模型） */
+/* 自在练 FitFree v2.9.0 云服务端到端验证（正式发布域名 + 真实邮箱验证码 + 真实大模型） */
 const puppeteer = require('puppeteer-core');
 const https = require('https');
 const fs = require('fs');
@@ -75,7 +75,7 @@ async function uiLogin(page, mb) {
   });
   ok(env.keys.indexOf('getSession') > -1 && env.keys.indexOf('askAI') > -1 && env.keys.indexOf('pushRecords') > -1, '接入层导出 Auth/Database/LLM 能力', env.keys.length);
   ok(Array.isArray(env.models) && env.models.length > 0, '云端模型列表可读（运行时取 model id）', env.models);
-  ok(/v2\.8\.0/.test(env.version), '线上版本为 2.8.0', env.version.trim().slice(0, 60));
+  ok(/v2\.9\.0/.test(env.version), '线上版本为 2.9.0', env.version.trim().slice(0, 60));
 
   /* --- 我的页：云同步卡与登录面板 --- */
   await page.evaluate(() => document.querySelector('[data-action="nav"][data-view="me"]').click());
@@ -91,7 +91,7 @@ async function uiLogin(page, mb) {
     wx: !!document.querySelector('[data-action="cloud-wechat-login"]'),
     code: !!document.querySelector('#cloud-code')
   }));
-  ok(sheet.seg === 2 && sheet.wx && sheet.code, '登录面板含邮箱/手机切换、验证码输入与微信登录', sheet);
+  ok(sheet.seg === 3 && sheet.wx && sheet.code, '登录面板含邮箱/手机/QQ 切换、验证码输入与微信登录', sheet);
   /* 未发送验证码就提交：应提示先获取，且不发认证请求 */
   await fillInput(page, '#cloud-code', '123456');
   await page.evaluate(() => document.querySelector('[data-action="cloud-verify"]').click());

@@ -25,6 +25,8 @@
   var PROFILE_TABLE = 'fitfree_profiles';
   var RECORD_TABLE = 'fitfree_records';
   var LOG_TABLE = 'fitfree_body_logs';
+  var ACCESS_TABLE = 'fitfree_access_requests';
+  var ACCESS_COLS = 'id, name, channel, contact, note, status, source, created_at, reviewed_at';
   var PROFILE_COLS = 'id, sex, age, height, weight, activity, goal, weekly_goal, diet_goal, quiz, records_cleared_at, updated_at';
   var RECORD_COLS = 'local_id, name, minutes, kcal, work_sec, elapsed_sec, done_at';
   var LOG_COLS = 'log_date, weight, body_fat, waist, hip, chest, arm, thigh, energy, note, updated_at';
@@ -155,7 +157,7 @@
     return { kind: err.kind || 'unknown', code: code, message: text };
   }
 
-  /* ---------------- 账号（Auth）：会话 / 验证码 / 微信登录 / 退出 ---------------- */
+  /* ---------------- 账号（Auth）：会话 / 验证码（邮箱·手机·QQ 邮箱）/ 微信登录 / 退出 ---------------- */
   function sessionInfo(session) {
     if (!session || !session.user || !session.user.id) return null;
     var u = session.user;
@@ -296,6 +298,91 @@
     }).catch(function (err) {
       return { handled: true, ok: false, error: authError(err) };
     });
+  }
+
+  /* ---------------- 账号申请与后台审核（fitfree_access_requests / fitfree_admins） ---------------- */
+  function rpcData(name, params) {
+    return db().then(function (d) {
+      return d.rpc(name, params || {});
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      var data = r ? r.data : null;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { /* keep string */ } }
+      if (Array.isArray(data) && data.length === 1 && data[0] && typeof data[0] === 'object' && !Array.isArray(data[0])) data = data[0];
+      if (data && data.ok === false) {
+        var code = String(data.error || '');
+        if (code === 'forbidden') throw { kind: 'forbidden', code: code, message: '当前账号没有管理权限，请先输入管理口令' };
+        if (code === 'bad_code') throw { kind: 'bad_code', code: code, message: '管理口令不正确，请核对后再试' };
+        if (code === 'login_required') throw { kind: 'unauthenticated', code: code, message: '请先登录账号' };
+        throw { kind: 'unknown', code: code, message: '操作没有成功，请稍后重试' };
+      }
+      return data || {};
+    }).catch(function (err) { throw explainError(err); });
+  }
+
+  /* 当前账号的审核状态：{ ok, mode: 是否开启审核, status: pending/approved/rejected/'' , admin, id } */
+  function myAccess() {
+    if (!ENABLED) return Promise.resolve(fail({ kind: 'unavailable', code: 'local', message: '当前是本地离线版，云端账号不可用' }));
+    return rpcData('fitfree_my_access').then(function (d) {
+      if (d.ok !== true) return fail({ kind: 'unknown', code: 'no_data', message: '读取账号状态失败，请稍后重试' });
+      return { ok: true, mode: d.mode === true, status: String(d.status || ''), admin: d.admin === true, id: Number(d.id) || 0 };
+    }).catch(function (err) { return fail(err); });
+  }
+
+  /* 登录后登记 / 认领申请：开启审核时新账号进入 pending；关闭审核时直接 approved */
+  function requestAccess(info) {
+    if (!ENABLED) return Promise.resolve(fail({ kind: 'unavailable', code: 'local', message: '当前是本地离线版，云端账号不可用' }));
+    var i = info || {};
+    return rpcData('fitfree_request_access', {
+      p_name: String(i.name || ''), p_contact: String(i.contact || ''),
+      p_channel: String(i.channel || ''), p_note: String(i.note || '')
+    }).then(function (d) {
+      if (d.ok !== true) return fail({ kind: 'unknown', code: 'no_data', message: '提交账号申请失败，请稍后重试' });
+      return { ok: true, mode: d.mode === true, status: String(d.status || ''), admin: d.admin === true, id: Number(d.id) || 0 };
+    }).catch(function (err) { return fail(err); });
+  }
+
+  /* 未登录时提交开通申请（匿名可写，仅允许 pending 状态） */
+  function submitApplication(info) {
+    if (!ENABLED) return Promise.resolve(fail({ kind: 'unavailable', code: 'local', message: '当前是本地离线版，暂不能提交申请' }));
+    var i = info || {};
+    var row = {
+      name: String(i.name || '').slice(0, 60), channel: String(i.channel || 'phone').slice(0, 20),
+      contact: String(i.contact || '').trim().slice(0, 120), note: String(i.note || '').slice(0, 300),
+      status: 'pending', source: 'apply'
+    };
+    return db().then(function (d) {
+      return d.from(ACCESS_TABLE).insert([row]);
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      return { ok: true };
+    }).catch(function (err) { return fail(explainError(err)); });
+  }
+
+  /* 管理后台：输入管理口令成为管理员（口令只存服务端设置表，前端不内置） */
+  function claimAdmin(code) {
+    if (!ENABLED) return Promise.resolve(fail({ kind: 'unavailable', code: 'local', message: '当前是本地离线版，云端账号不可用' }));
+    return rpcData('fitfree_admin_claim', { p_code: String(code || '').trim() }).then(function () { return { ok: true }; }).catch(function (err) { return fail(err); });
+  }
+
+  function listRequests() {
+    if (!ENABLED) return Promise.resolve(fail({ kind: 'unavailable', code: 'local', message: '当前是本地离线版，云端账号不可用' }));
+    return db().then(function (d) {
+      return d.from(ACCESS_TABLE).select(ACCESS_COLS + ', owner_id').order('created_at', { ascending: false }).limit(100);
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      return { ok: true, rows: Array.isArray(r && r.data) ? r.data : [] };
+    }).catch(function (err) { return fail(explainError(err)); });
+  }
+
+  function reviewRequest(id, status) {
+    if (!ENABLED) return Promise.resolve(fail({ kind: 'unavailable', code: 'local', message: '当前是本地离线版，云端账号不可用' }));
+    return rpcData('fitfree_admin_review', { p_id: Number(id) || 0, p_status: String(status || '') }).then(function () { return { ok: true }; }).catch(function (err) { return fail(err); });
+  }
+
+  function setReviewMode(on) {
+    if (!ENABLED) return Promise.resolve(fail({ kind: 'unavailable', code: 'local', message: '当前是本地离线版，云端账号不可用' }));
+    return rpcData('fitfree_admin_set_review', { p_on: on === true }).then(function (d) { return { ok: true, mode: d.mode === true }; }).catch(function (err) { return fail(err); });
   }
 
   function signOut() {
@@ -529,6 +616,14 @@
     clearAuthParams: clearAuthParams,
     redirectTarget: redirectTarget,
     signOut: signOut,
+    /* 账号申请 / 管理后台 */
+    myAccess: myAccess,
+    requestAccess: requestAccess,
+    submitApplication: submitApplication,
+    claimAdmin: claimAdmin,
+    listRequests: listRequests,
+    reviewRequest: reviewRequest,
+    setReviewMode: setReviewMode,
     /* 数据 */
     pullProfile: pullProfile,
     pullRecords: pullRecords,

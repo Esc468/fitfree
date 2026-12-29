@@ -127,21 +127,25 @@
   /* ---------------- 多角度视角 ----------------
      side   侧视：原图（x 为前后、y 为上下）
      front  正面：绕身体竖轴转 62°，躯干转向前方、左右肢体分开，看两侧是否对称
+     back   后侧：绕身体竖轴转 145°，从背后斜看肩胛、腰背与臀部发力
      iso    斜侧：绕身体竖轴转 34°，近侧肢体向前、远侧向后分开，看动作线条
      low    仰视：从下往上看（俯仰 -30°），看脚尖膝盖是否同向、髋有没有掉
+     high   斜俯：高位俯拍 24° 并轻微侧转，看整体轮廓、重心与身体中线
      top    俯视：绕身体横轴俯拍 46°，只看地面动作（身体是否一条直线、骨盆是否翻转）
      close  特写：镜头推近并跟随发力区，看主动肌收缩与拉伸
      mirror 对侧：整个舞台水平镜像，看另一侧肢体 */
   const VIEWS = {
     side:   { name: '侧视', tip: '侧面看：动作轨迹、关节角度、身体是否成一条直线' },
     front:  { name: '正面', tip: '转到正面：左右是否对称、双肩双髋是否水平、膝盖有没有内扣' },
+    back:   { name: '后侧', tip: '转到后侧 145°：从背后看肩胛是否后收下沉、腰背有没有代偿、臀部有没有夹紧' },
     iso:    { name: '斜侧', tip: '转 34° 斜看：轮廓更立体，看躯干有没有歪、手肘有没有外翻' },
     low:    { name: '仰视', tip: '从下往上看：脚尖与膝盖是否同向、脚跟有没有离地、髋有没有塌' },
+    high:   { name: '斜俯', tip: '高位斜俯 24°：从斜上方看整体轮廓、重心落点与身体中线是否对齐' },
     top:    { name: '俯视', tip: '从上方俯看：地面动作看身体是否一条线、肩膀与骨盆有没有扭转' },
     close:  { name: '特写', tip: '镜头推近发力区：盯住主动肌，看它在哪一拍最胀、哪一拍被拉长' },
     mirror: { name: '对侧', tip: '镜像到另一侧：换边动作看另一侧是否同样稳、幅度是否一致' }
   };
-  const VIEW_ORDER = ['side', 'front', 'iso', 'low', 'top', 'close', 'mirror'];
+  const VIEW_ORDER = ['side', 'front', 'back', 'iso', 'low', 'high', 'top', 'close', 'mirror'];
   /* 身体接近水平 / 贴地的动作才提供俯视视角 */
   /* 允许俯视（从上方看）的贴地动作：与 anim-detail.js 里带 views.top 的动作一一对应 */
   const TOP_OK = ['pushup-knee', 'pushup-standard', 'pushup-wide', 'pushup-diamond', 'plank', 'side-plank', 'dead-bug', 'crunch',
@@ -152,7 +156,9 @@
   /* 各视角的相机角度：yaw 绕竖轴（左右转），pit 绕横轴（俯仰，负值=仰视） */
   const VIEW_CAM = {
     front: { yaw: 62, pit: 0 },
+    back: { yaw: 145, pit: 0 },
     iso: { yaw: 34, pit: 0 },
+    high: { yaw: 18, pit: 24 },
     close: { yaw: 24, pit: 0 },
     low: { yaw: 0, pit: -30 },
     top: { yaw: 0, pit: 46 }
@@ -349,6 +355,10 @@
         '<g class="fig-shoe near" data-ref="shoeN"><path d="M-10 -4H3A6 6 0 0 1 9 1V4H-9A2 2 0 0 1 -11 2Z"/><path class="fig-sole" d="M-11 4H9"/></g>' +
         '<rect class="fig-shorts" data-ref="shorts" x="-10" y="-8" width="20" height="16" rx="6"/>' +
         '<path class="fig-shorts-line" data-ref="shortsLine" d="M-8 6H8"/>' +
+        (sp.gear === 'dumbbell'
+          ? '<g class="demo-db far" data-ref="dbF"><rect class="db-bar" x="-1.7" y="-8" width="3.4" height="16" rx="1.2"/><rect class="db-plate" x="-6" y="-10.5" width="12" height="4.6" rx="1.4"/><rect class="db-plate" x="-6" y="5.9" width="12" height="4.6" rx="1.4"/></g>' +
+            '<g class="demo-db" data-ref="dbN"><rect class="db-bar" x="-1.7" y="-8" width="3.4" height="16" rx="1.2"/><rect class="db-plate" x="-6" y="-10.5" width="12" height="4.6" rx="1.4"/><rect class="db-plate" x="-6" y="5.9" width="12" height="4.6" rx="1.4"/></g>'
+          : '') +
       '</g>' +
       '<circle class="fig-head-halo" data-ref="headHalo" cx="0" cy="0" r="19" fill="url(#' + gHalo + ')"/>' +
       '<circle class="demo-head" data-ref="head" cx="0" cy="0" r="' + B.headR + '" fill="url(#' + gHead + ')"/>' +
@@ -491,6 +501,14 @@
     node.setAttribute('transform', 'translate(' + fx(T[0]) + ' ' + fx(T[1]) + ') rotate(' + fx(a) + ')');
   }
 
+  /* 哑铃器械：跟随手掌位置，握把与手臂方向垂直 */
+  function placeDb(node, arm) {
+    if (!node || !arm) return;
+    const W = arm[2], T = arm[3];
+    const deg = Math.atan2(T[1] - W[1], T[0] - W[0]) * 180 / Math.PI;
+    node.setAttribute('transform', 'translate(' + fx(T[0]) + ' ' + fx(T[1]) + ') rotate(' + fx(deg) + ')');
+  }
+
   function paint(inst, force) {
     const st = stateAt(inst.frames, inst.t);
     const v = lerpPose(st.from, st.to, st.k);
@@ -560,6 +578,8 @@
     /* 运动鞋随脚尖方向旋转；短裤贴合髋部朝向 */
     setShoe(r.shoeN, q.legN);
     setShoe(r.shoeF, q.legF);
+    placeDb(r.dbN, q.armN);
+    placeDb(r.dbF, q.armF);
     if (r.shorts) {
       const a = Math.atan2(q.S[1] - q.P[1], q.S[0] - q.P[0]) * 180 / Math.PI;
       const tr = 'translate(' + fx(q.P[0]) + ' ' + fx(q.P[1]) + ') rotate(' + fx(a) + ')';

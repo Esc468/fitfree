@@ -1925,3 +1925,49 @@ body { touch-action: manipulation; overscroll-behavior-y: none; }
   .home-mode .hm-actions .btn, .home-mode .hm-opt-main .btn { flex: 1 1 auto; }
   .home-mode .hm-hint { flex: 1 1 100%; }
 }
+
+/* ============================================================
+   v2.9.0：QQ 登录 / 账号申请与管理后台 / 哑铃器械 / 新增视角
+   ============================================================ */
+.cloud-login .cl-extra { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
+.cloud-login .cl-extra i { font-style: normal; opacity: .6; }
+.link-btn { background: none; border: 0; padding: 2px 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:hover { opacity: .82; }
+.link-btn[disabled] { opacity: .5; cursor: default; }
+
+.access-card .ic-main p { margin-bottom: 4px; }
+.access-card .up-actions { margin-top: 10px; }
+
+/* 管理后台 */
+.admin-sheet .adm-mode, .cloud-login .adm-mode { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 12px; }
+.adm-mode b { display: block; font-size: 13.5px; font-weight: 800; }
+.adm-mode p { font-size: 11.5px; color: var(--muted); line-height: 1.65; margin-top: 4px; }
+.adm-mode .btn { flex: 0 0 auto; white-space: nowrap; }
+.cloud-login .adm-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; font-size: 12.5px; font-weight: 800; color: var(--muted); }
+.cloud-login .adm-list { display: flex; flex-direction: column; gap: 8px; }
+.cloud-login .adm-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
+.cloud-login .adm-row.is-approved { border-color: rgba(201, 255, 61, .26); }
+.cloud-login .adm-row.is-rejected { opacity: .72; }
+.cloud-login .adm-main { flex: 1; min-width: 0; }
+.cloud-login .adm-main b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; font-weight: 800; }
+.cloud-login .adm-main p { font-size: 11.5px; color: var(--muted); line-height: 1.6; margin-top: 3px; word-break: break-all; }
+.cloud-login .adm-main p.adm-note { color: var(--dim); }
+.cloud-login .adm-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(255, 176, 32, .16); color: var(--warn); }
+.cloud-login .adm-badge.approved { background: var(--accent-soft); color: var(--accent); }
+.cloud-login .adm-badge.rejected { background: rgba(255, 90, 90, .14); color: var(--danger); }
+.cloud-login .adm-acts { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.cloud-login .adm-acts .btn { padding: 5px 12px; font-size: 12px; }
+
+/* 哑铃器械（跟随手部） */
+.demo-svg .demo-db .db-bar { fill: #8ea3ad; }
+.demo-svg .demo-db .db-plate { fill: #4c6470; stroke: rgba(255, 255, 255, .35); stroke-width: .6; }
+.demo-svg .demo-db.far { opacity: .62; }
+
+@media (max-width: 420px) {
+  .cloud-login .adm-row { flex-direction: column; }
+  .cloud-login .adm-acts { flex-direction: row; width: 100%; }
+  .cloud-login .adm-acts .btn { flex: 1; }
+}
+
+/* v2.9.0 · 训练音乐：媒体控制说明 */
+.music-card .music-ctl-hint { margin-top: 4px; font-size: 12px; line-height: 1.55; opacity: .82; }

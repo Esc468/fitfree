@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     has: window.FitAnim && window.FitAnim.has('pushup-standard'),
     sw: !!navigator.serviceWorker
   }));
-  check('引擎与 49 个示范数据已加载', base.anim && base.count === 49 && base.has, JSON.stringify(base));
+  check('引擎与 55 个示范数据已加载', base.anim && base.count === 55 && base.has, JSON.stringify(base));
 
   /* ---- 动作详情弹层 ---- */
   await page.goto(BASE + '#ex/pushup-standard', { waitUntil: 'networkidle2' });

@@ -26,7 +26,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('  PASS ' + n + (d ? '  ' +
     overflow: document.documentElement.scrollWidth - window.innerWidth
   }));
   ck('离线 file:// 首页正常渲染', home.hero && home.viewLen > 10000, JSON.stringify(home));
-  ck('49 个动作示范数据就位', home.specs === 49, 'specs=' + home.specs);
+  ck('55 个动作示范数据就位', home.specs === 55, 'specs=' + home.specs);
   ck('离线副本无外链统计请求', home.analytics === 0, 'analytics=' + home.analytics);
   ck('APK 返回键桥可用', home.back === 'function' && home.anim === 'object', home.back + '/' + home.anim);
   ck('无横向溢出', home.overflow <= 1, 'overflow=' + home.overflow);

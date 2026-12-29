@@ -1,4 +1,4 @@
-/* 遍历 49 个动作，验证每个示范都能渲染 + SW 预缓存清单 */
+/* 遍历 55 个动作，验证每个示范都能渲染 + SW 预缓存清单 */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
 const BASE = 'http://127.0.0.1:8089/index.html';

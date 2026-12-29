@@ -101,11 +101,11 @@ function stubTTS() {
       viewOrder: window.FitAnim.viewOrder.slice()
     };
   }, OFFICE_IDS);
-  check('数据：49 个动作 / 9 套课程 / 49 条示范 / 49 条发力详解', data.ex === 49 && data.plans === 9 && data.anim === 49 && data.detail === 49 && data.exMinusAnim.length === 0, { ex: data.ex, plans: data.plans, anim: data.anim, detail: data.detail, missing: data.exMinusAnim });
+  check('数据：55 个动作 / 9 套课程 / 55 条示范 / 55 条发力详解', data.ex === 55 && data.plans === 9 && data.anim === 55 && data.detail === 55 && data.exMinusAnim.length === 0, { ex: data.ex, plans: data.plans, anim: data.anim, detail: data.detail, missing: data.exMinusAnim });
   check('办公室 8 个动作全部有示范（4 段步骤）+ 办公椅场景 + 详解', data.office.every(Boolean) && data.bad.length === 0, { bad: data.bad, names: data.office.map((o) => o && o.name) });
-  check('俯视视角只给贴地动作，且全部有俯视讲解', data.topCount >= 16 && data.topCount < 49 && data.topBad.length === 0, { topCount: data.topCount, topBad: data.topBad });
+  check('俯视视角只给贴地动作，且全部有俯视讲解', data.topCount >= 16 && data.topCount < 55 && data.topBad.length === 0, { topCount: data.topCount, topBad: data.topBad });
   check('办公室课程：8 动作 + 7 次休息 / 合计约 6–7 分钟', data.plan && data.plan.planEx === 8 && data.plan.planRest === 7 && data.plan.planSec >= 300 && data.plan.planSec <= 420, data.plan);
-  check('视角顺序常量：侧/正/斜/仰/俯/特写/对侧', data.viewOrder.join() === 'side,front,iso,low,top,close,mirror', data.viewOrder);
+  check('视角顺序常量：侧/正/后/斜/仰/斜俯/俯/特写/对侧', data.viewOrder.join() === 'side,front,back,iso,low,high,top,close,mirror', data.viewOrder);
 
   const home = await p.evaluate(() => {
     const box = document.querySelector('.home-office');
@@ -141,8 +141,8 @@ function stubTTS() {
       vb: (root.querySelector('.demo-svg') || {}).getAttribute ? root.querySelector('.demo-svg').getAttribute('viewBox') : ''
     };
   });
-  check('详情页：示范 7 视角按钮 + 讲解 7 视角（含正面/仰视/特写）', panel.card && panel.views.join() === 'side,front,iso,low,top,close,mirror' && panel.angles.join() === 'side,front,iso,low,top,close,mirror', { views: panel.views, angles: panel.angles });
-  check('每个视角都有讲解文字，特写按主动肌 + 峰值自动生成', panel.angleTexts.every((t) => t && t.length >= 8) && /特写盯住 胸大肌/.test(panel.angleTexts[5] || ''), panel.angleTexts.map((t) => t.slice(0, 16)));
+  check('详情页：示范与讲解均为 9 视角（新增后侧/斜俯）', panel.card && panel.views.join() === 'side,front,back,iso,low,high,top,close,mirror' && panel.angles.join() === 'side,front,back,iso,low,high,top,close,mirror', { views: panel.views, angles: panel.angles });
+  check('每个视角都有讲解文字，特写按主动肌 + 峰值自动生成', panel.angleTexts.every((t) => t && t.length >= 8) && panel.angleTexts.some((t) => /特写盯住 胸大肌/.test(t)), panel.angleTexts.map((t) => t.slice(0, 16)));
   check('详情页：有语音讲解按钮与示范卡朗读开关', panel.audio && /听语音讲解/.test(panel.audioText) && panel.voiceBtn, { audioText: panel.audioText });
 
   async function clickAngleOn(view) {
@@ -199,7 +199,7 @@ function stubTTS() {
       angles: Array.prototype.slice.call(root.querySelectorAll('.dd-angle')).map((b) => b.dataset.view).join(',')
     };
   });
-  check('站姿动作（深蹲）：6 视角，无俯视', sq.id === 'squat-bw' && sq.views === 'side,front,iso,low,close,mirror' && sq.angles === 'side,front,iso,low,close,mirror', sq);
+  check('站姿动作（深蹲）：8 视角（无俯视），讲解同步 8 视角', sq.id === 'squat-bw' && sq.views === 'side,front,back,iso,low,high,close,mirror' && sq.angles === 'side,front,back,iso,low,high,close,mirror', sq);
 
   /* 办公室动作：办公椅场景渲染 */
   await openSheet('#ex/seated-toe-raise');
@@ -215,7 +215,7 @@ function stubTTS() {
     };
   });
   check('办公室动作（坐姿抬脚尖）：办公椅场景 + 发力区标签 + 字幕正常', seat.id === 'seated-toe-raise' && seat.sceneProps >= 1 && /发力区 · 胫骨前肌|发力区 · /.test(seat.focus) && seat.label.length >= 2, seat);
-  check('坐姿动作：6 视角（无俯视），讲解同步', seat.views === 'side,front,iso,low,close,mirror' && seat.angles === 'side,front,iso,low,close,mirror', { views: seat.views, angles: seat.angles });
+  check('坐姿动作：8 视角（无俯视），讲解同步 8 视角', seat.views === 'side,front,back,iso,low,high,close,mirror' && seat.angles === 'side,front,back,iso,low,high,close,mirror', { views: seat.views, angles: seat.angles });
 
   /* ================= C. 语音讲解（stub TTS） ================= */
   await openSheet('#ex/pushup-standard');
@@ -323,7 +323,7 @@ function stubTTS() {
     };
   });
   check('「我的」：新增语音卡（音色 / 语速 / 字幕跟读 / 试听）', me.vc && me.picks.join() === 'Huihui,Yunxi,Xiaoxiao · 在线' && me.activePick === 'Huihui' && me.rates.join() === '慢,适中,快' && me.activeRate === '适中' && me.testBtn && /已关闭/.test(me.readBtn), me);
-  check('「我的」：音乐卡新增风格自选（自动/律动/电子/清冷/舒缓）', me.mc && me.styles.join() === '自动*,律动,电子,清冷,舒缓' && /当前：自动（随课程主题）/.test(me.musicText), { styles: me.styles });
+  check('「我的」：音乐卡新增风格自选（自动/律动/电子/燃脂/力量/清冷/舒缓）', me.mc && me.styles.join() === '自动*,律动,电子,燃脂,力量,清冷,舒缓' && /当前：自动（随课程主题）/.test(me.musicText), { styles: me.styles });
 
   /* 选音色 → Yunxi */
   await p.evaluate(() => {
@@ -340,7 +340,7 @@ function stubTTS() {
       last: window.__tts.spoken[window.__tts.spoken.length - 1]
     };
   });
-  check('选音色 Yunxi → 持久化 + 高亮切换 + 用新音色试听', pick.ls.name === 'Microsoft Yunxi - Chinese (Simplified)' && pick.active === 'Yunxi' && pick.pick === 'Microsoft Yunxi - Chinese (Simplified)' && pick.last.voice === 'Microsoft Yunxi - Chinese (Simplified)' && /现在由Yunxi为你讲解动作/.test(pick.last.text), pick);
+  check('选音色 Yunxi → 持久化 + 高亮切换 + 用新音色试听（只讲中文，不念英文音色名）', pick.ls.name === 'Microsoft Yunxi - Chinese (Simplified)' && pick.active === 'Yunxi' && pick.pick === 'Microsoft Yunxi - Chinese (Simplified)' && pick.last.voice === 'Microsoft Yunxi - Chinese (Simplified)' && /已切换语音教练/.test(pick.last.text) && /全程只用中文/.test(pick.last.text) && !/[A-Za-z]/.test(pick.last.text), pick);
 
   /* 选语速 → 快 */
   await p.evaluate(() => { document.querySelector('#view .voice-card [data-action="voice-rate"][data-val="1.25"]').click(); });
@@ -391,7 +391,7 @@ function stubTTS() {
       styles: window.FitMusic.styles().map((s) => s.key).join(',')
     };
   });
-  check('音乐风格选「舒缓」→ 持久化 + 当前风格显示 + 引擎支持 4 种风格', ms1.ls === 'chill' && ms1.active === '舒缓' && /当前：舒缓/.test(ms1.text) && ms1.has && ms1.name === '舒缓' && ms1.styles === 'pulse,drive,cool,chill', ms1);
+  check('音乐风格选「舒缓」→ 持久化 + 当前风格显示 + 引擎支持 6 种风格', ms1.ls === 'chill' && ms1.active === '舒缓' && /当前：舒缓/.test(ms1.text) && ms1.has && ms1.name === '舒缓' && ms1.styles === 'pulse,drive,burn,power,cool,chill', ms1);
   await p.screenshot({ path: path.join(SHOTS, 'v23-me-voice-music.png') });
 
   /* ================= D. 办公室课程跟练 + 音乐风格生效 + 休息语音 ================= */
@@ -505,7 +505,7 @@ function stubTTS() {
       overflowEls: Array.prototype.slice.call(root.querySelectorAll('*')).filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).length
     };
   });
-  check('移动端 390：办公室动作详情（6 视角 + 语音讲解按钮）不溢出', mEx.card && mEx.views === 'side,front,iso,low,close,mirror' && mEx.angles === 6 && mEx.audio && mEx.doc <= mEx.win && mEx.overflowEls === 0, mEx);
+  check('移动端 390：办公室动作详情（8 视角 + 语音讲解按钮）不溢出', mEx.card && mEx.views === 'side,front,back,iso,low,high,close,mirror' && mEx.angles === 8 && mEx.audio && mEx.doc <= mEx.win && mEx.overflowEls === 0, mEx);
   await pm.screenshot({ path: path.join(SHOTS, 'v23-m-seat-sheet.png') });
   await pm.evaluate(() => { document.querySelector('#sheet-root .dd-angle[data-view="close"]').click(); });
   await sleep(500);
@@ -535,7 +535,7 @@ function stubTTS() {
       sw: document.documentElement.scrollWidth, iw: window.innerWidth
     };
   });
-  check('移动端 390：「我的」语音卡 + 音乐风格卡不溢出', mMe.vc && mMe.mc && mMe.vcRight <= 391 && mMe.max <= 391 && mMe.sw <= mMe.iw && mMe.rates === 3 && mMe.styles === 5, mMe);
+  check('移动端 390：「我的」语音卡 + 音乐风格卡不溢出', mMe.vc && mMe.mc && mMe.vcRight <= 391 && mMe.max <= 391 && mMe.sw <= mMe.iw && mMe.rates === 3 && mMe.styles === 7, mMe);
   await pm.evaluate(() => { document.querySelector('#view .voice-card').scrollIntoView({ block: 'center' }); });
   await sleep(300);
   await pm.screenshot({ path: path.join(SHOTS, 'v23-m-me-voice.png') });

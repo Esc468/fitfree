@@ -99,7 +99,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '2.8.0';
+  const APP_VERSION = '2.9.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -265,8 +265,8 @@
   const MUSIC_VOL = [0.45, 0.72, 1];
   const MUSIC_VOL_LABEL = ['轻', '中', '强'];
   const MUSIC_STYLE_OPTS = [
-    { key: '', label: '自动' }, { key: 'pulse', label: '律动' }, { key: 'drive', label: '电子' },
-    { key: 'cool', label: '清冷' }, { key: 'chill', label: '舒缓' }
+    { key: '', label: '自动' }, { key: 'pulse', label: '律动' }, { key: 'drive', label: '电子' }, { key: 'burn', label: '燃脂' },
+    { key: 'power', label: '力量' }, { key: 'cool', label: '清冷' }, { key: 'chill', label: '舒缓' }
   ];
   try {
     if (localStorage.getItem(STORE_KEY + ':music') === '0') MUSIC.on = false;
@@ -300,6 +300,7 @@
     if (!MUSIC.on || !p || p.finished) {
       if (F.state().on) F.stop();
       syncMusicBtn();
+      syncMediaSession();
       return;
     }
     const cur = p.queue[p.idx];
@@ -311,6 +312,7 @@
     /* 语音讲解随播放器暂停 / 继续（不打乱整段讲解以外的朗读） */
     if (window.FitVoice && p && !p.finished) { if (p.paused) window.FitVoice.pause(); else window.FitVoice.resume(); }
     syncMusicBtn();
+    syncMediaSession();
   }
   function syncMusicBtn() {
     const btn = $('#player-root .music-btn');
@@ -328,13 +330,105 @@
     if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
     toast(MUSIC.on ? '训练音乐已开启' : '训练音乐已关闭，只保留提示音');
   }
+
+  /* ---------- 媒体控制：手机锁屏 / 通知栏 / 耳机线控 / 电脑媒体键 / 键盘都能控制伴奏与跟练 ---------- */
+  function playerSetPaused(paused) {
+    const p = state.player;
+    if (!p || p.finished) return;
+    if (p.paused === paused) return;
+    p.paused = paused;
+    p.lastTick = performance.now();
+    if (window.FitAnim) window.FitAnim.setForcePaused(paused);
+    renderPlayerControls();
+    updatePlayerClock();
+    syncMusic();   /* 暂停 → 音乐淡出；继续 → 淡入并重新对齐节拍 */
+  }
+  /** 媒体「上一首 / 下一首」= 切换伴奏风格（律动 → 电子 → 燃脂 → 力量 → 清冷 → 舒缓） */
+  function cycleMusicStyle(dir) {
+    const F = window.FitMusic;
+    if (!F) return;
+    const list = F.styles().map((s) => s.key);
+    if (!list.length) return;
+    const cur = MUSIC.style && F.hasStyle(MUSIC.style) ? MUSIC.style : musicStyle(state.player ? state.player.theme : 'lime');
+    let idx = list.indexOf(cur);
+    if (idx < 0) idx = 0;
+    idx = (idx + dir + list.length) % list.length;
+    MUSIC.style = list[idx];
+    try { localStorage.setItem(STORE_KEY + ':musicStyle', MUSIC.style); } catch (err) { /* ignore */ }
+    if (!MUSIC.on && state.player && !state.player.finished) MUSIC.on = true;
+    syncMusic();
+    if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
+    toast('伴奏风格：' + F.styleName(MUSIC.style));
+  }
+  /** 媒体「快进 / 快退」= 跟练跳到下一个 / 回到上一个环节 */
+  function playerJumpStep(dir) {
+    const p = state.player;
+    if (!p || p.finished) return;
+    if (dir > 0) { advancePlayer(); return; }
+    if (p.idx <= 0) { p.remaining = p.queue[0].sec; p.beeped = -1; }
+    else { p.idx--; p.remaining = p.queue[p.idx].sec; p.beeped = -1; }
+    p.paused = false;
+    if (window.FitAnim) window.FitAnim.setForcePaused(false);
+    renderPlayerStage();
+    renderPlayerControls();
+    updatePlayerClock();
+    mountDemos($('#player-root'));
+    syncMusic();
+    toast('已回到上一环节');
+  }
+  function syncMediaSession() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const p = state.player;
+    const F = window.FitMusic;
+    try {
+      const ms = navigator.mediaSession;
+      if (!p || p.finished || !MUSIC.on) { ms.playbackState = 'none'; return; }
+      const cur = p.queue[p.idx] || {};
+      const styleKey = musicStyle(p.theme);
+      const styleName = F ? F.styleName(styleKey) : '律动';
+      const isRest = cur.type === 'rest';
+      const meta = window.MediaMetadata;
+      if (typeof meta === 'function') {
+        ms.metadata = new meta({
+          title: (cur.name || p.title) + (isRest ? '（休息）' : '') + ' · ' + styleName + '伴奏',
+          artist: '自在练 FitFree · ' + p.title,
+          album: isRest ? '训练伴奏 · 休息拍' : '训练伴奏 · ' + styleName,
+          artwork: [
+            { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }
+          ]
+        });
+      }
+      ms.playbackState = p.paused ? 'paused' : 'playing';
+      if (typeof ms.setPositionState === 'function') {
+        const total = p.queue.reduce((a, c) => a + (c.sec || 0), 0);
+        const done = p.queue.slice(0, p.idx).reduce((a, c) => a + (c.sec || 0), 0) + Math.max(0, (cur.sec || 0) - p.remaining);
+        if (total > 0) ms.setPositionState({ duration: total, playbackRate: 1, position: Math.min(total, Math.max(0, done)) });
+      }
+    } catch (err) { /* 不支持则忽略 */ }
+  }
+  function initMediaSession() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    const set = (name, fn) => {
+      try { ms.setActionHandler(name, function () { try { fn(); } catch (err) { /* ignore */ } }); } catch (err) { /* 该动作不支持 */ }
+    };
+    set('play', () => { if (state.player && !state.player.finished) playerSetPaused(false); else if (!MUSIC.on) setMusic(true); });
+    set('pause', () => playerSetPaused(true));
+    set('stop', () => playerSetPaused(true));
+    set('previoustrack', () => cycleMusicStyle(-1));
+    set('nexttrack', () => cycleMusicStyle(1));
+    set('seekbackward', () => playerJumpStep(-1));
+    set('seekforward', () => playerJumpStep(1));
+  }
   function musicCardHTML() {
     const styleChips = MUSIC_STYLE_OPTS.map((s) => '<button class="chip' + (MUSIC.style === s.key ? ' active' : '') + '" data-action="music-style" data-val="' + s.key + '">' + s.label + '</button>').join('');
     const curName = MUSIC.style && window.FitMusic ? window.FitMusic.styleName(MUSIC.style) : '自动（随课程主题）';
     return '<div class="card install-card music-card">' +
       '<span class="ic-badge">' + icon('music') + '</span>' +
       '<div class="ic-main"><b>训练音乐 · 节奏跟着动作走</b>' +
-      '<p>跟练时自动配乐：BPM 按当前动作的节奏对齐（例如「下放 2 秒 · 推起 1 秒」约 120 BPM），休息环节自动放慢并加铺底。音乐风格可以自选，也可以交给课程主题自动切换。当前：' + esc(curName) + '。</p>' +
+      '<p>跟练时自动配乐：BPM 按当前动作的节奏对齐（例如「下放 2 秒 · 推起 1 秒」约 120 BPM），休息环节自动放慢并加铺底。六种风格可自选，也可交给课程主题自动切换（HIIT 用燃脂拍、哑铃抗阻用力量拍）。当前：' + esc(curName) + '。</p>' +
+      '<p class="music-ctl-hint">控制方式：手机锁屏 / 通知栏的媒体卡片、耳机线控、电脑媒体键都能播放·暂停、切风格（上一首 / 下一首）、跳环节（快进 / 快退）；电脑上跟练时也可按空格暂停、M 开关音乐、[ 和 ] 换风格。</p>' +
       '<div class="music-row"><span class="mv-label">风格</span><div class="chips">' + styleChips + '</div></div>' +
       '<div class="music-row"><span class="mv-label">开关</span><button class="btn btn-sm ' + (MUSIC.on ? 'btn-ghost' : 'btn-primary') + '" data-action="music-toggle">' + (MUSIC.on ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
       '<span class="music-vol"><span class="mv-label">音量</span>' +
@@ -344,7 +438,7 @@
 
   /* ================= 语音讲解（js/voice.js 系统 TTS；开关 / 音色 / 语速存本机） ================= */
   const VOICE_RATES = [0.9, 1.05, 1.25];
-  const ANGLE_NAME = { side: '侧视', front: '正面', iso: '斜侧', low: '仰视', top: '俯视', close: '特写', mirror: '对侧' };
+  const ANGLE_NAME = { side: '侧视', front: '正面', back: '后侧', iso: '斜侧', low: '仰视', high: '斜俯', top: '俯视', close: '特写', mirror: '对侧' };
   let SPEAK_DETAIL = null;   /* 正在整段朗读的动作讲解：{ exId, panel, btn } */
 
   function voiceAvailable() { return !!(window.FitVoice && window.FitVoice.available()); }
@@ -587,10 +681,10 @@
         '<div class="dm-bar"><i style="width:' + clamp(m.pct, 0, 100) + '%"></i></div>' +
         '<p class="dm-note">' + esc(m.note) + '</p></li>';
     }).join('');
-    /* 多角度：侧视 / 正面 / 斜侧 / 仰视 / 俯视（仅贴地动作）/ 特写（跟随发力区）/ 对侧 */
+    /* 多角度：侧视 / 正面 / 后侧 / 斜侧 / 仰视 / 斜俯 / 俯视（仅贴地动作）/ 特写（跟随发力区）/ 对侧 */
     const angleList = [
-      { key: 'side', name: '侧视' }, { key: 'front', name: '正面' }, { key: 'iso', name: '斜侧' },
-      { key: 'low', name: '仰视' }, { key: 'top', name: '俯视' }, { key: 'close', name: '特写' }, { key: 'mirror', name: '对侧' }
+      { key: 'side', name: '侧视' }, { key: 'front', name: '正面' }, { key: 'back', name: '后侧' }, { key: 'iso', name: '斜侧' },
+      { key: 'low', name: '仰视' }, { key: 'high', name: '斜俯' }, { key: 'top', name: '俯视' }, { key: 'close', name: '特写' }, { key: 'mirror', name: '对侧' }
     ].filter((a) => a.key === 'close' || d.views[a.key]);
     const angles = angleList.map((a) =>
       '<button type="button" class="dd-angle" data-action="demo-angle" data-view="' + a.key + '">' +
@@ -954,6 +1048,8 @@
     else if (top.type === 'plan' && planMap[top.id]) root.innerHTML = planSheetHTML(planMap[top.id]);
     else if (top.type === 'install') root.innerHTML = installGuideSheetHTML();
     else if (top.type === 'login') root.innerHTML = loginSheetHTML();
+    else if (top.type === 'apply') root.innerHTML = applySheetHTML();
+    else if (top.type === 'admin') root.innerHTML = adminSheetHTML();
     else if (top.type === 'bodylog') root.innerHTML = bodyLogSheetHTML();
     else if (top.type === 'trend') root.innerHTML = trendSheetHTML();
     else { state.sheetStack.pop(); root.innerHTML = ''; }
@@ -1456,6 +1552,7 @@
       voiceCardHTML() +
       updateCardHTML() +
       cloudCardHTML() +
+      accessCardHTML() +
       bodyLogCardHTML() +
       '<div class="profile-stats">' +
       '<div class="ps-item"><div class="ps-val">' + total + '<small>次</small></div><div class="ps-label">累计训练</div></div>' +
@@ -1649,6 +1746,8 @@
       lastTick: performance.now(), beeped: -1, finished: false, timer: null
     };
     state.lastSession = o.meta;
+    /* 进入全屏跟练：把焦点从「开始跟练」按钮上挪开，空格 / 媒体键才会作用于播放器 */
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) { /* ignore */ }
     renderPlayer();
     requestWake();   /* 手机跟练全程不熄屏 */
     buzz(28);
@@ -2756,10 +2855,16 @@
     syncing: false, pushingProfile: false, logoutBusy: false, bound: false,
     lastSync: 0, error: '', pending: false,
     login: {
-      channel: 'email', email: '', phone: '', code: '', sent: false, sentTarget: '',
+      channel: 'email', email: '', phone: '', qq: '', code: '', sent: false, sentTarget: '',
       verificationId: '', isExistingUser: false, sending: false, verifying: false, wxBusy: false,
       cooldown: 0, timer: null, err: '', notice: ''
     },
+    /* 账号审核：open 开放注册 / approved 已通过 / pending 待审核 / rejected 已拒绝 */
+    access: { state: 'open', mode: false, admin: false, checked: false, loading: false, err: '' },
+    /* 未登录也能提交的「申请开通」表单 */
+    apply: { name: '', channel: 'phone', contact: '', note: '', busy: false, err: '', notice: '' },
+    /* 管理后台（输入管理口令成为管理员，审核申请、切换审核模式） */
+    admin: { code: '', busy: false, err: '', notice: '', rows: [], loading: false, mode: false },
     ai: { busy: false, text: '', err: '', kind: '', stopped: false, ctrl: null },
     /* 身体打卡（登录专属）：表单草稿、加载/保存状态 */
     logsLoading: false, logsErr: '', logSaving: false, logDeleting: '',
@@ -2862,6 +2967,12 @@
     const c = cloud();
     if (!CLOUD.on || !c) { if (manual) toast('当前是本地离线版，云端同步不可用'); return Promise.resolve(false); }
     if (!CLOUD.user) { if (manual) toast('请先登录后再同步'); return Promise.resolve(false); }
+    if (!CLOUD.access.checked) { return cloudCheckAccess().then(function () { return cloudSync(manual); }); }
+    if (accessBlocked()) {
+      if (manual) toast(accessStateText());
+      refreshCloudUI();
+      return Promise.resolve(false);
+    }
     if (CLOUD.syncing) { if (manual) toast('正在同步中，请稍候…'); return Promise.resolve(false); }
     if (cloudIsOffline()) {
       CLOUD.state = 'offline'; CLOUD.error = '当前没有网络，联网后会自动同步'; CLOUD.pending = true;
@@ -3070,13 +3181,15 @@
   function cloudResetLogin() {
     stopLoginCooldown();
     const L = CLOUD.login;
-    L.channel = 'email'; L.email = ''; L.phone = ''; L.code = '';
+    L.channel = 'email'; L.email = ''; L.phone = ''; L.qq = ''; L.code = '';
     L.sent = false; L.sentTarget = ''; L.verificationId = ''; L.isExistingUser = false;
     L.sending = false; L.verifying = false; L.wxBusy = false; L.err = ''; L.notice = '';
   }
   function cloudLoginTarget() {
     const L = CLOUD.login;
-    return (L.channel === 'phone' ? L.phone : L.email).trim();
+    if (L.channel === 'phone') return L.phone.trim();
+    if (L.channel === 'qq') return L.qq.trim() ? L.qq.trim() + '@qq.com' : '';   /* QQ 登录 = QQ 邮箱验证码 */
+    return L.email.trim();
   }
   function syncLoginUI() {
     const L = CLOUD.login;
@@ -3112,6 +3225,8 @@
     const target = cloudLoginTarget();
     if (ch === 'phone') {
       if (!/^1\d{10}$/.test(target)) { L.err = '请输入正确的 11 位手机号'; L.notice = ''; syncLoginUI(); return; }
+    } else if (ch === 'qq') {
+      if (!/^[1-9]\d{4,11}$/.test((L.qq || '').trim())) { L.err = '请输入正确的 QQ 号（5–12 位数字）'; L.notice = ''; syncLoginUI(); return; }
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(target)) {
       L.err = '请输入正确的邮箱地址'; L.notice = ''; syncLoginUI(); return;
     }
@@ -3177,7 +3292,8 @@
     L.sending = false; L.verifying = false; L.wxBusy = false; L.sent = false; L.sentTarget = '';
     L.verificationId = ''; L.isExistingUser = false; L.code = ''; L.err = ''; L.notice = '';
     CLOUD.user = session; CLOUD.ready = true; CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.pending = false;
-    if (CLOUD.ai.kind === 'login_required') { CLOUD.ai.err = ''; CLOUD.ai.kind = ''; }
+    CLOUD.access = { state: 'open', mode: false, admin: false, checked: false, loading: false, err: '' };
+    if (CLOUD.ai.kind === 'login_required' || CLOUD.ai.kind === 'pending_access') { CLOUD.ai.err = ''; CLOUD.ai.kind = ''; }
     closeSheet();
     refreshCloudUI();
     toast('登录成功，正在同步云端数据…');
@@ -3214,6 +3330,7 @@
       if (r && r.ok === false) { toast((r.error && r.error.message) || '退出失败，请稍后重试'); return; }
       clearTimeout(profilePushTimer);
       CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.pending = false; CLOUD.lastSync = 0; cloudDropLogs();
+      CLOUD.access = { state: 'open', mode: false, admin: false, checked: false, loading: false, err: '' };
       cloudSetProfileAt(0);   /* 下次登录时以云端档案为准，避免退出期间的旧本机状态覆盖云端 */
       toast('已退出登录，训练记录仍保存在本机');
       refreshCloudUI();
@@ -3247,6 +3364,7 @@
         if (evt === 'SIGNED_OUT') {
           if (CLOUD.user) {
             CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.pending = false; CLOUD.lastSync = 0; CLOUD.ready = true; cloudDropLogs();
+            CLOUD.access = { state: 'open', mode: false, admin: false, checked: false, loading: false, err: '' };
             refreshCloudUI();
           }
           return;
@@ -3255,7 +3373,7 @@
         const isNew = !CLOUD.user || CLOUD.user.id !== session.id;
         CLOUD.user = session; CLOUD.ready = true;
         if (isNew) {
-          CLOUD.state = 'idle'; CLOUD.error = ''; cloudSync(false);
+          CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.access = { state: 'open', mode: false, admin: false, checked: false, loading: false, err: '' }; cloudSync(false);
           /* 其它标签页 / 登录面板还没关时收到登录态：顺手收起登录面板，避免停在已登录的登录表单上 */
           const topSheet = state.sheetStack[state.sheetStack.length - 1];
           if (topSheet && topSheet.type === 'login') {
@@ -3276,6 +3394,7 @@
         CLOUD.ready = true;
         if (r && r.ok && r.session) {
           CLOUD.user = r.session; CLOUD.state = 'idle'; CLOUD.error = '';
+          CLOUD.access = { state: 'open', mode: false, admin: false, checked: false, loading: false, err: '' };
           refreshCloudUI();
           toast('登录成功，正在同步云端数据…');
           cloudSync(false);
@@ -3301,6 +3420,7 @@
       CLOUD.ready = true;
       if (r && r.ok) {
         CLOUD.user = r.session || null;
+        CLOUD.access = { state: 'open', mode: false, admin: false, checked: false, loading: false, err: '' };
         if (CLOUD.user) cloudSync(false);
         else if (CLOUD.state !== 'error') CLOUD.state = cloudIsOffline() ? 'offline' : 'idle';
       } else if (r && r.error) {
@@ -3351,8 +3471,21 @@
 
   function loginSheetHTML() {
     const L = CLOUD.login;
-    const isPhone = L.channel === 'phone';
-    const val = isPhone ? L.phone : L.email;
+    const ch = L.channel === 'phone' ? 'phone' : (L.channel === 'qq' ? 'qq' : 'email');
+    const isPhone = ch === 'phone', isQq = ch === 'qq';
+    const val = isQq ? L.qq : (isPhone ? L.phone : L.email);
+    const label = isQq ? 'QQ 号' : (isPhone ? '手机号' : '邮箱');
+    const type = (isPhone || isQq) ? 'tel' : 'email';
+    const mode = (isPhone || isQq) ? 'numeric' : 'email';
+    const max = isQq ? 12 : (isPhone ? 11 : 60);
+    const auto = (isPhone || isQq) ? 'tel' : 'email';
+    const ph = isQq ? 'QQ 号（如 123456789）' : (isPhone ? '11 位手机号' : 'name@example.com');
+    const chan = function (k, ico, txt) {
+      return '<button type="button" class="' + (ch === k ? 'active' : '') + '" data-action="cloud-login-channel" data-ch="' + k + '">' + icon(ico) + txt + '</button>';
+    };
+    const note = isQq
+      ? '<p class="cl-note">QQ 登录通过你的 QQ 号对应的 QQ 邮箱（QQ 号@qq.com）接收验证码，请确认已在 QQ 邮箱中开通并绑定；未开通 QQ 邮箱请改用手机号或邮箱登录。</p>'
+      : '<p class="cl-note">未注册的邮箱或手机号会自动创建账号，验证码 5 分钟内有效。登录即表示你同意仅将上述数据用于云端同步与 AI 饮食建议。</p>';
     return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
       '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="登录以开启云端同步">' +
       '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
@@ -3361,10 +3494,9 @@
       '<h2>登录，换手机也不丢记录</h2>' +
       '<p class="cl-sub">登录后，训练记录、身体数据、小测作答与饮食偏好会保存到只属于你的云端档案；换一台设备登录同一账号即可恢复。</p>' +
       '<div class="seg cl-seg" role="group" aria-label="选择登录方式">' +
-      '<button type="button" class="' + (isPhone ? '' : 'active') + '" data-action="cloud-login-channel" data-ch="email">' + icon('mail') + '邮箱验证码</button>' +
-      '<button type="button" class="' + (isPhone ? 'active' : '') + '" data-action="cloud-login-channel" data-ch="phone">' + icon('phone') + '手机号验证码</button></div>' +
-      '<div class="field"><label for="cloud-target">' + (isPhone ? '手机号' : '邮箱') + '</label>' +
-      '<input class="input" id="cloud-target" type="' + (isPhone ? 'tel' : 'email') + '" inputmode="' + (isPhone ? 'numeric' : 'email') + '" maxlength="' + (isPhone ? '11' : '60') + '" autocomplete="' + (isPhone ? 'tel' : 'email') + '" placeholder="' + (isPhone ? '11 位手机号' : 'name@example.com') + '" value="' + esc(val) + '"></div>' +
+      chan('email', 'mail', '邮箱') + chan('phone', 'phone', '手机号') + chan('qq', 'chat', 'QQ 登录') + '</div>' +
+      '<div class="field"><label for="cloud-target">' + label + '</label>' +
+      '<input class="input" id="cloud-target" type="' + type + '" inputmode="' + mode + '" maxlength="' + max + '" autocomplete="' + auto + '" placeholder="' + ph + '" value="' + esc(val) + '"></div>' +
       '<button class="btn btn-ghost btn-block cl-send" id="cloud-send-btn" data-action="cloud-send-code">' + (L.sent ? '重新获取验证码' : '获取验证码') + '</button>' +
       '<div class="field"><label for="cloud-code">验证码</label>' +
       '<input class="input" id="cloud-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="输入 6 位验证码" value="' + esc(L.code) + '"></div>' +
@@ -3372,8 +3504,250 @@
       '<button class="btn btn-primary btn-block cl-verify" id="cloud-verify-btn" data-action="cloud-verify">' + icon('login') + '登录 / 注册</button>' +
       '<div class="cloud-or"><span>或</span></div>' +
       '<button class="btn btn-ghost btn-block cl-wx" id="cloud-wx-btn" data-action="cloud-wechat-login">' + icon('chat') + '微信登录</button>' +
-      '<p class="cl-note">未注册的邮箱或手机号会自动创建账号，验证码 5 分钟内有效。登录即表示你同意仅将上述数据用于云端同步与 AI 饮食建议。</p>' +
+      note +
+      '<div class="cl-extra"><button type="button" class="link-btn" data-action="access-open-apply">没有账号？申请开通</button><i>·</i><button type="button" class="link-btn" data-action="access-open-admin">管理后台</button></div>' +
       '</div></div></div></div>';
+  }
+
+  /* ---------- 账号申请、审核状态与管理后台 ---------- */
+  function atTopSheet(type) {
+    const top = state.sheetStack[state.sheetStack.length - 1];
+    return !!(top && top.type === type);
+  }
+  function accessBlocked() {
+    const A = CLOUD.access;
+    return !!(CLOUD.user && A.checked && A.mode && (A.state === 'pending' || A.state === 'rejected'));
+  }
+  function accessStateText() {
+    const A = CLOUD.access;
+    if (A.state === 'pending') return '账号申请已提交，等待后台审核通过后即可开启云端同步';
+    if (A.state === 'rejected') return '账号申请未通过，可重新提交申请或联系管理员';
+    return '';
+  }
+  function cloudContactOf(u) { return (u && (u.email || u.phone)) || ''; }
+  function cloudChannelOf(u) {
+    if (u && u.email) return 'email';
+    if (u && u.phone) return 'phone';
+    if (u && u.name) return 'wechat';
+    return '';
+  }
+  function accessApply(r) {
+    const A = CLOUD.access;
+    A.mode = !!(r && r.mode); A.admin = !!(r && r.admin);
+    if (A.admin) { A.state = 'approved'; return; }
+    if (!A.mode) { A.state = 'open'; return; }
+    const st = (r && r.status) || '';
+    A.state = st === 'approved' ? 'approved' : (st === 'rejected' ? 'rejected' : 'pending');
+  }
+  /* 登录后核对审核状态：开放注册 → open；开启审核 → 首次自动登记为 pending，管理员或已通过的申请 → approved */
+  function cloudCheckAccess() {
+    const c = cloud(); const A = CLOUD.access;
+    if (!CLOUD.on || !c || !CLOUD.user || typeof c.myAccess !== 'function') { A.state = 'open'; A.checked = true; return Promise.resolve(false); }
+    A.loading = true;
+    return c.myAccess().then(function (r) {
+      A.loading = false; A.checked = true;
+      if (!r || !r.ok) { A.err = (r && r.error && r.error.message) || ''; A.state = 'open'; A.mode = false; return false; }
+      A.err = '';
+      if (!r.admin && r.mode && !r.status && typeof c.requestAccess === 'function') {
+        return c.requestAccess({ name: cloudUserName(), contact: cloudContactOf(CLOUD.user), channel: cloudChannelOf(CLOUD.user), note: '' }).then(function (rr) {
+          if (rr && rr.ok) { accessApply(rr); return true; }
+          A.mode = r.mode; A.admin = r.admin; A.state = 'pending'; return true;
+        });
+      }
+      accessApply(r);
+      return true;
+    }).catch(function () { A.loading = false; A.checked = true; A.state = 'open'; return false; }).then(function (ok) {
+      refreshCloudUI();
+      return ok;
+    });
+  }
+  function applyReset() {
+    CLOUD.apply = { name: '', channel: 'phone', contact: '', note: '', busy: false, err: '', notice: '' };
+  }
+  function applySubmit() {
+    const A = CLOUD.apply; const c = cloud();
+    if (A.busy) return;
+    if (!CLOUD.on || !c || typeof c.submitApplication !== 'function') { A.err = '当前是本地离线版，暂不能提交申请'; renderSheet(); return; }
+    const name = String(A.name || '').trim();
+    const contact = String(A.contact || '').trim();
+    if (!name) { A.err = '请填写称呼'; renderSheet(); return; }
+    let ok = !!contact;
+    if (A.channel === 'phone') ok = /^1\d{10}$/.test(contact);
+    else if (A.channel === 'email') ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact);
+    else if (A.channel === 'qq') ok = /^[1-9]\d{4,11}$/.test(contact);
+    if (!ok) { A.err = '请填写正确的' + ({ phone: ' 11 位手机号', email: '邮箱地址', qq: ' QQ 号', wechat: '微信号' }[A.channel] || '联系方式'); renderSheet(); return; }
+    if (cloudIsOffline()) { A.err = '当前没有网络，请检查网络后重试'; renderSheet(); return; }
+    A.busy = true; A.err = ''; A.notice = '';
+    renderSheet();
+    c.submitApplication({ name: name, channel: A.channel, contact: contact, note: A.note }).then(function (r) {
+      A.busy = false;
+      if (r && r.ok) {
+        A.notice = '申请已提交，请等待后台审核；通过后用该方式登录即可。';
+        A.name = ''; A.contact = ''; A.note = '';
+      } else A.err = (r && r.error && r.error.message) || '提交失败，请稍后重试';
+      if (atTopSheet('apply')) renderSheet();
+    }).catch(function () { A.busy = false; A.err = '提交失败，请稍后重试'; if (atTopSheet('apply')) renderSheet(); });
+  }
+  function adminReset() {
+    CLOUD.admin = { code: '', busy: false, err: '', notice: '', rows: [], loading: false, mode: CLOUD.access.mode };
+  }
+  function adminLoad() {
+    const c = cloud(); const A = CLOUD.admin;
+    if (!CLOUD.on || !c || !CLOUD.user || typeof c.listRequests !== 'function') { A.loading = false; if (atTopSheet('admin')) renderSheet(); return; }
+    A.loading = true; A.err = '';
+    const p0 = typeof c.myAccess === 'function' ? c.myAccess() : Promise.resolve(null);
+    p0.then(function (r) {
+      if (r && r.ok) {
+        CLOUD.access.admin = r.admin === true; CLOUD.access.mode = r.mode === true; A.mode = r.mode === true;
+        if (r.admin && CLOUD.access.checked) CLOUD.access.state = 'approved';
+      }
+      if (!CLOUD.access.admin) { A.rows = []; A.loading = false; if (atTopSheet('admin')) renderSheet(); return null; }
+      return c.listRequests().then(function (lr) {
+        A.loading = false;
+        if (lr && lr.ok) A.rows = lr.rows || []; else A.err = (lr && lr.error && lr.error.message) || '加载申请列表失败';
+        if (atTopSheet('admin')) renderSheet();
+      });
+    }).catch(function () { A.loading = false; if (atTopSheet('admin')) renderSheet(); });
+  }
+  function adminClaim() {
+    const c = cloud(); const A = CLOUD.admin;
+    if (A.busy) return;
+    if (!CLOUD.on || !c || !CLOUD.user || typeof c.claimAdmin !== 'function') { A.err = CLOUD.user ? '当前是本地离线版，云端账号不可用' : '请先登录账号，再输入管理口令'; renderSheet(); return; }
+    if (!String(A.code || '').trim()) { A.err = '请输入管理口令'; renderSheet(); return; }
+    A.busy = true; A.err = ''; A.notice = '';
+    renderSheet();
+    c.claimAdmin(A.code).then(function (r) {
+      A.busy = false;
+      if (r && r.ok) {
+        CLOUD.access.admin = true; CLOUD.access.state = 'approved'; A.notice = '口令正确，你已成为管理员'; A.code = '';
+        refreshCloudUI(); adminLoad();
+      } else A.err = (r && r.error && r.error.message) || '验证失败，请稍后重试';
+      if (atTopSheet('admin')) renderSheet();
+    }).catch(function () { A.busy = false; A.err = '验证失败，请稍后重试'; if (atTopSheet('admin')) renderSheet(); });
+  }
+  function adminReview(id, status) {
+    const c = cloud(); const A = CLOUD.admin;
+    if (A.busy || !c || typeof c.reviewRequest !== 'function') return;
+    A.busy = true; A.err = ''; A.notice = '';
+    renderSheet();
+    c.reviewRequest(id, status).then(function (r) {
+      A.busy = false;
+      if (r && r.ok) { A.notice = status === 'approved' ? '已通过申请' : (status === 'rejected' ? '已拒绝申请' : '已改回待审核'); adminLoad(); }
+      else A.err = (r && r.error && r.error.message) || '操作失败，请稍后重试';
+      if (atTopSheet('admin')) renderSheet();
+    }).catch(function () { A.busy = false; A.err = '操作失败，请稍后重试'; if (atTopSheet('admin')) renderSheet(); });
+  }
+  function adminSetMode(on) {
+    const c = cloud(); const A = CLOUD.admin;
+    if (A.busy || !c || typeof c.setReviewMode !== 'function') return;
+    A.busy = true; A.err = ''; A.notice = '';
+    renderSheet();
+    c.setReviewMode(on).then(function (r) {
+      A.busy = false;
+      if (r && r.ok) {
+        A.mode = r.mode === true; CLOUD.access.mode = r.mode === true;
+        A.notice = r.mode ? '已开启审核：新账号登录后需后台通过才能开启云端同步' : '已关闭审核：新账号登录后可直接使用云端同步';
+        if (!r.mode && CLOUD.access.state === 'pending') CLOUD.access.state = 'open';
+        refreshCloudUI();
+      } else A.err = (r && r.error && r.error.message) || '操作失败，请稍后重试';
+      if (atTopSheet('admin')) renderSheet();
+    }).catch(function () { A.busy = false; A.err = '操作失败，请稍后重试'; if (atTopSheet('admin')) renderSheet(); });
+  }
+  function applySheetHTML() {
+    const A = CLOUD.apply;
+    const chs = [['phone', '手机号'], ['email', '邮箱'], ['qq', 'QQ 号'], ['wechat', '微信号']];
+    const seg = chs.map(function (c) { return '<button type="button" class="' + (A.channel === c[0] ? 'active' : '') + '" data-action="apply-channel" data-ch="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+    const label = { phone: '手机号', email: '邮箱', qq: 'QQ 号', wechat: '微信号' }[A.channel] || '联系方式';
+    const ph = { phone: '11 位手机号', email: 'name@example.com', qq: 'QQ 号（如 123456789）', wechat: '微信号' }[A.channel] || '';
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="申请开通账号">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">申请开通账号</span><span class="pill accent">' + icon('user') + '账号申请</span></div>' +
+      '<div class="sheet-scroll"><div class="cloud-login">' +
+      '<h2>申请开通账号</h2>' +
+      '<p class="cl-sub">填写你准备用来登录的联系方式，提交后由后台审核。通过后用同一方式（手机号 / 邮箱验证码 / QQ 邮箱 / 微信）登录即可开启云端同步。</p>' +
+      '<div class="field"><label for="apply-name">称呼</label>' +
+      '<input class="input" id="apply-name" type="text" maxlength="30" placeholder="怎么称呼你（如：小练）" value="' + esc(A.name) + '"></div>' +
+      '<div class="seg cl-seg" role="group" aria-label="选择开通方式">' + seg + '</div>' +
+      '<div class="field"><label for="apply-contact">' + label + '</label>' +
+      '<input class="input" id="apply-contact" type="text" maxlength="80" placeholder="' + ph + '" value="' + esc(A.contact) + '"></div>' +
+      '<div class="field"><label for="apply-note">申请说明（选填）</label>' +
+      '<input class="input" id="apply-note" type="text" maxlength="200" placeholder="例如：想同步手机和电脑的训练记录" value="' + esc(A.note) + '"></div>' +
+      '<div class="cl-msg' + (A.err ? ' err' : (A.notice ? ' ok' : '')) + '" role="status" aria-live="polite">' + esc(A.err || A.notice || '') + '</div>' +
+      '<button class="btn btn-primary btn-block" data-action="apply-submit"' + (A.busy ? ' disabled' : '') + '>' + icon('check') + (A.busy ? '提交中…' : '提交申请') + '</button>' +
+      '<p class="cl-note">仅收集你填写的称呼与联系方式用于账号开通审核，不会用于其它用途。提交申请不会自动开通账号，需管理员在管理后台通过。</p>' +
+      '</div></div></div></div>';
+  }
+  function adminSheetHTML() {
+    const A = CLOUD.admin;
+    let body;
+    if (!CLOUD.on) {
+      body = '<p class="cl-sub">当前是本地离线版，管理后台需从线上地址打开并登录后使用。</p>';
+    } else if (!CLOUD.user) {
+      body = '<p class="cl-sub">管理后台需要先登录一个账号（管理员凭口令绑定到当前账号）。</p>' +
+        '<button class="btn btn-primary btn-block" data-action="cloud-open-login">' + icon('login') + '先去登录</button>';
+    } else if (!CLOUD.access.admin) {
+      body = '<p class="cl-sub">首次使用请输入管理口令，口令正确即把当前账号设为管理员，可审核账号申请、切换审核模式。</p>' +
+        '<div class="field"><label for="admin-code">管理口令</label>' +
+        '<input class="input" id="admin-code" type="text" maxlength="60" autocomplete="off" placeholder="输入管理口令" value="' + esc(A.code) + '"></div>' +
+        '<div class="cl-msg' + (A.err ? ' err' : (A.notice ? ' ok' : '')) + '" role="status" aria-live="polite">' + esc(A.err || A.notice || '') + '</div>' +
+        '<button class="btn btn-primary btn-block" data-action="admin-claim"' + (A.busy ? ' disabled' : '') + '>' + icon('shield') + (A.busy ? '验证中…' : '验证并成为管理员') + '</button>' +
+        '<p class="cl-note">管理口令只保存在云服务设置表里，不写在前端代码里；重置口令需在云服务数据库中修改 fitfree_settings.admin_code。</p>';
+    } else {
+      const rows = A.rows || [];
+      const statusLabel = { pending: '待审核', approved: '已通过', rejected: '已拒绝' };
+      const chLabel = { phone: '手机号', email: '邮箱', qq: 'QQ 号', wechat: '微信号' };
+      const srcLabel = { apply: '申请表单', signup: '登录登记' };
+      const items = rows.length ? rows.map(function (r) {
+        const st = String(r.status || 'pending');
+        const dt = r.created_at ? String(r.created_at).slice(0, 16).replace('T', ' ') : '';
+        return '<div class="adm-row is-' + esc(st) + '">' +
+          '<div class="adm-main"><b>' + esc(r.name || '未填写称呼') + '<span class="adm-badge ' + esc(st) + '">' + (statusLabel[st] || st) + '</span></b>' +
+          '<p>' + (chLabel[r.channel] || esc(r.channel || '方式')) + '：' + esc(r.contact || '—') + ' · ' + (srcLabel[r.source] || '申请') + (dt ? ' · ' + dt : '') + '</p>' +
+          (r.note ? '<p class="adm-note">' + esc(r.note) + '</p>' : '') + '</div>' +
+          '<div class="adm-acts">' +
+          (st !== 'approved' ? '<button class="btn btn-primary btn-sm" data-action="admin-review" data-id="' + esc(r.id) + '" data-status="approved"' + (A.busy ? ' disabled' : '') + '>通过</button>' : '') +
+          (st !== 'rejected' ? '<button class="btn btn-ghost btn-sm" data-action="admin-review" data-id="' + esc(r.id) + '" data-status="rejected"' + (A.busy ? ' disabled' : '') + '>拒绝</button>' : '') +
+          '</div></div>';
+      }).join('') : '<div class="empty"><b>暂无申请记录</b>线下提交的申请与开启审核后的新账号登记会出现在这里</div>';
+      body = '<div class="adm-mode"><div><b>注册审核：' + (A.mode ? '已开启（新账号需后台通过）' : '已关闭（开放注册）') + '</b>' +
+        '<p>' + (A.mode ? '新账号登录后自动登记为「待审核」，通过前不能云端同步与用 AI 建议。' : '任何验证码/微信登录的账号都可直接使用云端同步。开启后新账号需通过审核。') + '</p></div>' +
+        '<button class="btn ' + (A.mode ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-action="admin-mode" data-on="' + (A.mode ? '0' : '1') + '"' + (A.busy ? ' disabled' : '') + '>' + (A.mode ? '关闭审核' : '开启审核') + '</button></div>' +
+        '<div class="cl-msg' + (A.err ? ' err' : (A.notice ? ' ok' : '')) + '" role="status" aria-live="polite">' + esc(A.err || A.notice || '') + '</div>' +
+        '<div class="adm-head"><span>账号申请（' + rows.length + '）</span><button class="link-btn" data-action="admin-refresh">' + (A.loading ? '刷新中…' : '刷新') + '</button></div>' +
+        '<div class="adm-list">' + items + '</div>';
+    }
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="账号申请管理后台">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">管理后台</span><span class="pill accent">' + icon('shield') + '审核</span></div>' +
+      '<div class="sheet-scroll"><div class="cloud-login">' +
+      '<h2>账号申请管理</h2>' + body +
+      '</div></div></div></div>';
+  }
+
+  function accessCardHTML() {
+    const A = CLOUD.access;
+    let status = '', actions = '', done = false;
+    if (!CLOUD.on) {
+      status = '当前是本地离线版；账号申请与后台审核在线上版使用，本地模式照常可用。';
+    } else if (!CLOUD.user) {
+      status = '还没有账号？可以提交开通申请，后台审核通过后用对应的手机号 / 邮箱 / QQ 邮箱 / 微信登录。也可以先用游客模式，全部功能直接用。';
+      actions = '<div class="up-actions"><button class="btn btn-primary btn-sm" data-action="access-open-apply">申请开通</button><button class="btn btn-ghost btn-sm" data-action="access-open-admin">管理后台</button></div>';
+    } else if (accessBlocked()) {
+      const pending = A.state === 'pending';
+      status = pending ? '账号申请已提交，等待后台审核通过；通过后即可开启云端同步与 AI 饮食建议（本地跟练、记录照常可用）。' : '申请未通过，可重新提交申请或联系管理员。';
+      actions = '<div class="up-actions"><button class="btn btn-primary btn-sm" data-action="access-refresh"' + (A.loading ? ' disabled' : '') + '>' + (A.loading ? '查询中…' : '刷新审核状态') + '</button><button class="btn btn-ghost btn-sm" data-action="access-open-admin">管理后台</button></div>';
+    } else if (A.checked) {
+      done = true;
+      status = (A.admin ? '你是管理员，可在管理后台审核账号申请。' : '已通过 / 可直接使用云端功能。') + '当前注册模式：' + (A.mode ? '开启审核（新账号需后台通过）' : '开放注册') + '。';
+      actions = '<div class="up-actions"><button class="btn btn-ghost btn-sm" data-action="access-open-admin">管理后台' + (A.admin ? '（管理员）' : '') + '</button></div>';
+    } else {
+      status = '正在读取账号审核状态…';
+    }
+    return '<div class="card install-card access-card" id="access-card">' +
+      '<span class="ic-badge' + (done ? ' done' : '') + '">' + icon('shield') + '</span>' +
+      '<div class="ic-main"><b>账号申请与后台审核</b><p>' + esc(status) + '</p>' + actions + '</div></div>';
   }
 
   /* ---------- 饮食页：AI 饮食建议（云端大模型流式生成） ---------- */
@@ -3409,6 +3783,7 @@
     const c = cloud(); const A = CLOUD.ai;
     if (A.busy) return;
     if (!CLOUD.on || !c) { toast('当前是本地离线版，AI 饮食建议不可用'); return; }
+    if (accessBlocked()) { A.err = accessStateText(); A.kind = 'pending_access'; A.stopped = false; cloudAiPatch(); return; }
     if (cloudIsOffline()) { A.err = '当前没有网络，联网后再试'; A.kind = 'network'; A.stopped = false; cloudAiPatch(); return; }
     const D = dietData();
     const goalKey = dietGoalKey();
@@ -3999,12 +4374,7 @@
       case 'player-toggle': {
         const p = state.player;
         if (!p || p.finished) break;
-        p.paused = !p.paused;
-        p.lastTick = performance.now();
-        if (window.FitAnim) window.FitAnim.setForcePaused(p.paused);
-        renderPlayerControls();
-        updatePlayerClock();
-        syncMusic();   /* 暂停 → 音乐淡出；继续 → 淡入并重新对齐节拍 */
+        playerSetPaused(!p.paused);
         break;
       }
       case 'player-skip':
@@ -4053,7 +4423,8 @@
         renderView();
         const list = window.FitVoice.voices();
         const picked = list.filter((v) => v.name === nm)[0];
-        window.FitVoice.say('你好，现在由' + (picked ? picked.short : '默认') + '为你讲解动作。');
+        /* 只讲中文：朗读句里不带英文音色名（界面上的音色名仍会高亮切换） */
+        window.FitVoice.say('你好，已切换语音教练' + (picked ? '' : '（默认）') + '，接下来由我为你讲解动作，全程只用中文。');
         break;
       }
       case 'voice-rate': {
@@ -4141,7 +4512,7 @@
         pushSheet({ type: 'login' });
         break;
       case 'cloud-login-channel': {
-        const ch = el.dataset.ch === 'phone' ? 'phone' : 'email';
+        const ch = el.dataset.ch === 'phone' ? 'phone' : (el.dataset.ch === 'qq' ? 'qq' : 'email');
         const L = CLOUD.login;
         if (L.channel === ch) break;
         stopLoginCooldown();
@@ -4160,6 +4531,48 @@
       case 'cloud-wechat-login':
         cloudWechatLogin();
         break;
+      case 'access-open-apply':
+        if (!CLOUD.on) { toast('当前是本地离线版，申请开通需从线上地址打开'); break; }
+        applyReset();
+        pushSheet({ type: 'apply' });
+        break;
+      case 'access-open-admin':
+        adminReset();
+        pushSheet({ type: 'admin' });
+        adminLoad();
+        break;
+      case 'apply-channel': {
+        const ch = ['phone', 'email', 'qq', 'wechat'].indexOf(el.dataset.ch) > -1 ? el.dataset.ch : 'phone';
+        CLOUD.apply.channel = ch; CLOUD.apply.err = ''; CLOUD.apply.notice = '';
+        renderSheet();
+        break;
+      }
+      case 'apply-submit':
+        applySubmit();
+        break;
+      case 'admin-claim':
+        adminClaim();
+        break;
+      case 'admin-review':
+        adminReview(el.dataset.id, el.dataset.status);
+        break;
+      case 'admin-mode':
+        adminSetMode(el.dataset.on === '1');
+        break;
+      case 'admin-refresh':
+        adminLoad();
+        break;
+      case 'access-refresh': {
+        if (!CLOUD.user) break;
+        CLOUD.access.checked = false;
+        CLOUD.access.loading = true;
+        refreshCloudUI();
+        cloudCheckAccess().then(function () {
+          if (!accessBlocked() && CLOUD.user) { toast('审核已通过，正在同步云端数据…'); cloudSync(false); }
+          else if (accessBlocked()) toast(accessStateText());
+        });
+        break;
+      }
       case 'cloud-logout':
         cloudLogout();
         break;
@@ -4271,7 +4684,7 @@
     /* 登录面板：只更新内存里的输入值与错误提示，不整块重绘，避免输入框失焦 */
     if (t.id === 'cloud-target') {
       const L = CLOUD.login;
-      if (L.channel === 'phone') L.phone = t.value; else L.email = t.value;
+      if (L.channel === 'phone') L.phone = t.value; else if (L.channel === 'qq') L.qq = t.value; else L.email = t.value;
       if (L.err || L.notice) { L.err = ''; L.notice = ''; syncLoginUI(); }
       return;
     }
@@ -4280,6 +4693,11 @@
       L.code = t.value;
       if (L.err) { L.err = ''; syncLoginUI(); }
     }
+    /* 账号申请 / 管理后台表单：只更新草稿，不整块重绘 */
+    if (t.id === 'apply-name') { CLOUD.apply.name = t.value; return; }
+    if (t.id === 'apply-contact') { CLOUD.apply.contact = t.value; return; }
+    if (t.id === 'apply-note') { CLOUD.apply.note = t.value; return; }
+    if (t.id === 'admin-code') { CLOUD.admin.code = t.value; return; }
     /* 身体打卡表单：只更新草稿并清错误，不整块重绘，避免输入框失焦 */
     if (t.id === 'blog-weight' || t.id === 'blog-bodyfat' || t.id === 'blog-waist' || t.id === 'blog-hip' || t.id === 'blog-note') {
       const key = t.id === 'blog-weight' ? 'weight' : t.id === 'blog-bodyfat' ? 'bodyFat' : t.id === 'blog-waist' ? 'waist' : t.id === 'blog-hip' ? 'hip' : 'note';
@@ -4304,10 +4722,28 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') return;
-    if (state.modal) { state.modal = null; renderModal(); return; }
-    if (state.sheetStack.length) { popSheet(); return; }
-    if (state.player && state.player.finished) { exitPlayer(); }
+    /* 媒体键：任何时候都能控制（电脑键盘 / 蓝牙耳机） */
+    const mk = e.key || '';
+    if (mk === 'MediaPlayPause' || mk === 'MediaPlay') { if (state.player && !state.player.finished) { e.preventDefault(); if (mk === 'MediaPlay') playerSetPaused(false); else playerSetPaused(!state.player.paused); } return; }
+    if (mk === 'MediaTrackNext') { e.preventDefault(); cycleMusicStyle(1); return; }
+    if (mk === 'MediaTrackPrevious') { e.preventDefault(); cycleMusicStyle(-1); return; }
+    if (mk === 'MediaStop') { e.preventDefault(); playerSetPaused(true); return; }
+    if (e.key === 'Escape') {
+      if (state.modal) { state.modal = null; renderModal(); return; }
+      if (state.sheetStack.length) { popSheet(); return; }
+      if (state.player && state.player.finished) { exitPlayer(); }
+      return;
+    }
+    /* 跟练中的键盘快捷键（不在输入框里时生效；全屏播放器盖在详情页之上，所以不看 sheetStack） */
+    const p = state.player;
+    if (!p || p.finished || state.modal) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (e.code === 'Space' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); playerSetPaused(!p.paused); return; }
+    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); setMusic(!MUSIC.on); return; }
+    if (e.key === '[') { e.preventDefault(); cycleMusicStyle(-1); return; }
+    if (e.key === ']') { e.preventDefault(); cycleMusicStyle(1); return; }
   });
 
   /* ================= 深链：#body/back、#ex/pushup-standard、#plan/core、#knowledge/calc、#play/hiit ================= */
@@ -4349,6 +4785,7 @@
   initPWA();
   applyHash();
   renderAll();
+  initMediaSession();   /* 手机锁屏 / 通知栏 / 电脑媒体键控制伴奏 */
   initCloud();   /* 云服务：处理登录回调、恢复会话、已登录则自动合并同步 */
   runPendingPlay();
 })();

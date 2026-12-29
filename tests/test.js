@@ -57,12 +57,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(200);
   check('身体地图：点击臀部区域切换部位', (await text('.pp-name')) === '臀', await text('.pp-name'));
   check('身体地图：选中臀部后高亮 active', await count('.region.active[data-part="glutes"]') >= 2 && await count('.region.active') === await count('.region.active[data-part="glutes"]'), await count('.region.active'));
-  check('练哪里：臀部动作列表 18 个', await count('#ex-list .ex-card') === 18, await count('#ex-list .ex-card'));
+  check('练哪里：臀部动作列表 20 个', await count('#ex-list .ex-card') === 20, await count('#ex-list .ex-card'));
   // chip 切换腿部（应为正面）
   await page.click('.body-chips .chip[data-part="legs"]');
   await sleep(200);
   check('部位 chip：切到腿后正反面自动切正面', (await text('.seg button.active')) === '正面', await text('.seg button.active'));
-  check('练哪里：腿部动作列表 23 个', await count('#ex-list .ex-card') === 23, await count('#ex-list .ex-card'));
+  check('练哪里：腿部动作列表 25 个', await count('#ex-list .ex-card') === 25, await count('#ex-list .ex-card'));
   // 难度筛选
   await page.click('.diff-chip[data-diff="3"]');
   await sleep(120);
@@ -78,7 +78,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
   await page.keyboard.press('Backspace');
   await sleep(150);
-  check('搜索：清空后恢复当前部位列表', await count('#ex-list .ex-card') === 23, await count('#ex-list .ex-card'));
+  check('搜索：清空后恢复当前部位列表', await count('#ex-list .ex-card') === 25, await count('#ex-list .ex-card'));
 
   /* ---------- 3. 动作详情 ---------- */
   await page.click('#ex-list .ex-card');

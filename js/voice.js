@@ -97,11 +97,39 @@
     }
   }
 
+  /* 只讲中文：把讲解稿里的英文/字母缩写改写成中文读法，其余英文直接不读，避免冒出外语发音 */
+  function zhOnly(text) {
+    let s = String(text || '');
+    const shape = function (c) {
+      const map = { y: '分叉形', t: '丁字形', w: '双折角', v: '倒三角形', l: '直角形', x: '交叉形', i: '直条形' };
+      return map[String(c).toLowerCase()] || '字形';
+    };
+    /* 1) 连写的字母串：Y/T/W、Y→T→W、Y - T - W（后面可带「字母 / 字」）→ 分叉形、丁字形、双折角 */
+    s = s.replace(/[YTLWXIVytlwx]\s*(?:[\/→\-–—、·]\s*[YTLWXIVytlwx])+\s*(?:字母|字)?/g, function (m) {
+      return m.replace(/[YTLWXIVytlwx]/g, function (c) { return shape(c); })
+        .replace(/\s*[\/→\-–—、·]\s*/g, '、').replace(/\s*(?:字母|字)\s*$/, '');
+    });
+    /* 2) 单字母 + 「字 / 字母」：Y 字 → 分叉形 */
+    s = s.replace(/([YTLWXIVytlwx])\s*(?:字母|字)/g, function (m, c) { return shape(c); });
+    /* 3) 其余单独出现的 Y/T/W/L/X/I/V 也按字形读，避免读成孤零零的字母 */
+    s = s.replace(/(^|[^A-Za-z])([YTLWXIVytlwx])(?![A-Za-z])/g, function (m, p, c) { return p + shape(c); });
+    s = s.replace(/\bHIIT\b/gi, '高强度间歇').replace(/\bTabata\b/gi, '高强度间歇')
+      .replace(/\bAI\b/g, '智能').replace(/\bAPP\b/gi, '应用').replace(/\bOK\b/gi, '好')
+      .replace(/\bRM\b/g, '最大重复次数').replace(/\bRPE\b/gi, '用力程度').replace(/\bBMI\b/gi, '身体质量指数');
+    s = s.replace(/[A-Za-z]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/\s+([，。；、：！？])/g, '$1').trim();
+    return s;
+  }
+
   /* 朗读一段文字；opts: { interrupt, onstart, onend, onerror, rate } */
   function utter(text, opts) {
     opts = opts || {};
     const sy = synth();
+    text = zhOnly(text);
     if (!available() || !sy || !text) return false;
+    /* 只要中文：设备返回了语音列表但没有中文音色时，宁可不读，也不用外语语音念中文稿 */
+    let rawVoices = [];
+    try { rawVoices = sy.getVoices() || []; } catch (err) { rawVoices = []; }
+    if (rawVoices.length && !pickVoice()) return false;
     try {
       if (opts.interrupt) sy.cancel();
       const u = new window.SpeechSynthesisUtterance(String(text));
@@ -197,6 +225,7 @@
     if (ev.mode !== 'player' && !inSheet) return;
     if (ev.inst.forcePaused) return;
     const text = (ev.label ? ev.label + '。' : '') + (ev.sub || '');
+    if (!zhOnly(text)) return;
     const key = ev.id + '|' + text;
     if (key === S.lastKey) return;
     S.lastKey = key;
@@ -225,6 +254,7 @@
 
   const F = {
     available: available,
+    zhOnly: zhOnly,
     refresh: refresh,
     voices: voices,
     voiceName: function () { return pickVoice() || ''; },

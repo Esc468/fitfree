@@ -1,10 +1,12 @@
 /* ============================================================
    自在练 FitFree · 训练动感音乐（纯 WebAudio 实时合成，零音频文件）
    ------------------------------------------------------------
-   · 4 套风格随课程主题切换：pulse 律动 / drive 电子 / cool 清冷 / chill 舒缓
+   · 6 套风格随课程主题切换：pulse 律动 / drive 电子 / burn 燃脂 / power 力量 / cool 清冷 / chill 舒缓
+   · 新增的 burn / power 专为健身编排：切分贝斯、拍手军鼓、通鼓过门、滚奏推高，动感点卡在发力与动作切换上
    · BPM 由应用按当前动作的节奏传入（matchBpm：让鼓点对齐每次动作）
    · 休息环节自动换到半速层：鼓点变稀、贝斯拉长、加入铺底和弦
    · 暂停淡出 / 恢复淡入 / 退出淡出后停止；离线、APK、exe 内都能用
+   · 可被手机 / 电脑控制：配合应用层 Media Session 与键盘媒体键（播放·暂停、上一首·下一首切风格、快进·快退切环节）
    ============================================================ */
 (function () {
   'use strict';
@@ -14,18 +16,22 @@
   const STYLES = {
     pulse: { base: 116, root: 45, prog: [0, -4, 3, -2], kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], ohat: [14], bass: [0, 3, 6, 8, 11, 14], arp: [0, 2, 4, 6, 8, 10, 12, 14], lead: [2, 10], wave: 'sawtooth' },
     drive: { base: 128, root: 43, prog: [0, 3, 5, -2], kick: [0, 4, 8, 12], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], ohat: [2, 6, 10, 14], bass: [0, 2, 4, 6, 8, 10, 12, 14], arp: [0, 3, 6, 8, 11, 14], lead: [1, 5, 9, 13], wave: 'square' },
+    burn:  { base: 148, root: 40, prog: [0, 2, 3, 5], kick: [0, 4, 8, 12], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], ohat: [2, 6, 10, 14], bass: [0, 2, 4, 5, 8, 10, 12, 14], arp: [0, 3, 6, 8, 11, 14], lead: [0, 4, 8, 12], wave: 'square', clap: [4, 12], roll: true, stab: [2, 6, 10, 14], sub: true },
+    power: { base: 120, root: 41, prog: [0, 0, -2, -4], kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], ohat: [], bass: [0, 3, 6, 8, 11, 14], arp: [0, 4, 8, 12], lead: [6, 14], wave: 'sawtooth', clap: [4, 12], tom: [7, 15], fill: true, sub: true },
     cool:  { base: 102, root: 48, prog: [0, -3, -5, -7], kick: [0, 8, 10], snare: [4, 12], hat: [2, 6, 10, 14], ohat: [], bass: [0, 3, 8, 11, 14], arp: [0, 2, 4, 7, 8, 10, 12, 15], lead: [], wave: 'triangle' },
     chill: { base: 86, root: 50, prog: [0, -2, -4, -5], kick: [0, 10], snare: [], hat: [4, 12], ohat: [], bass: [0, 8], arp: [0, 4, 8, 12], lead: [], wave: 'sine', pad: true }
   };
-  const STYLE_NAMES = { pulse: '律动', drive: '电子', cool: '清冷', chill: '舒缓' };
+  const STYLE_NAMES = { pulse: '律动', drive: '电子', burn: '燃脂', power: '力量', cool: '清冷', chill: '舒缓' };
   const STYLE_DESC = {
     pulse: '四拍律动：底鼓 + 沙锤，最适合大多数力量与塑形课',
     drive: '电子舞曲：更密的踩镲与更快的拍子，配 HIIT / 燃脂',
+    burn: '燃脂 HIIT：高速四拍 + 切分贝斯 + 拍手军鼓 + 小节滚奏，动感点卡在冲刺与间歇',
+    power: '力量抗阻：厚重底鼓 + 拍手军鼓 + 通鼓过门 + 重音和弦，配哑铃与增肌塑形',
     cool: '清冷电子：鼓点稀疏、音色干净，配入门与核心',
     chill: '舒缓氛围：只有轻鼓点与铺底和弦，配拉伸与办公室轻练'
   };
   const CHORD = [0, 3, 7, 10];   /* 小七和弦：根音 / 小三度 / 五度 / 小七度 */
-  const MOOD_STYLE = { lime: 'pulse', teal: 'pulse', amber: 'pulse', flame: 'drive', pink: 'drive', cyan: 'cool', indigo: 'cool', violet: 'chill' };
+  const MOOD_STYLE = { lime: 'pulse', teal: 'chill', amber: 'power', flame: 'burn', pink: 'power', cyan: 'cool', indigo: 'chill', violet: 'chill' };
 
   const S = {
     on: false, style: 'pulse', phase: 'work', bpm: 112, vol: 0.72,
@@ -98,6 +104,23 @@
     tone('triangle', f, t, dur, 0.5 * p);
     tone('sawtooth', f, t, dur * 0.6, 0.1 * p);
   }
+  function tom(t, f, p) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 0.52, t + 0.16);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.6 * p, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.3);
+  }
+  function clap(t, p) {
+    /* 拍手：三次极短噪声叠在一起，比军鼓更“脆”，力量 / HIIT 的重拍 */
+    noiseHit(t, 0.34 * p, 1250, 0.05, 0.9);
+    noiseHit(t + 0.012, 0.26 * p, 1500, 0.07, 0.9);
+    noiseHit(t + 0.024, 0.3 * p, 1100, 0.11, 0.8);
+  }
   function pluck(t, midi, dur, p, wave) {
     const f = 440 * Math.pow(2, (midi - 69) / 12);
     tone(wave || 'sawtooth', f, t, dur, 0.085 * p);
@@ -145,13 +168,26 @@
 
     if (has(st.kick)) kick(t, 1);
     if (has(st.snare)) { noiseHit(t, 0.4, 0, 0.15, 0.9); tone('triangle', 190, t, 0.09, 0.16); }
+    if (has(st.clap)) clap(t, 1);
     if (has(st.hat)) noiseHit(t, 0.11, 7600, 0.035);
     if (has(st.ohat)) noiseHit(t, 0.09, 6800, 0.11);
+    if (has(st.tom)) tom(t, s === (st.tom[0] || 0) ? 165 : 118, 0.9);
+    /* 过门：每 4 小节最后一小节的末尾加通鼓下滑 / 军鼓滚奏，把动感推向下一段 */
+    if (st.fill && bar === 3 && (s === 12 || s === 14 || s === 15)) tom(t, s === 12 ? 150 : (s === 14 ? 128 : 104), 0.8);
+    if (st.roll && bar === 3 && s >= 12) {
+      const k = s - 12;
+      noiseHit(t, 0.14 + k * 0.07, 0, 0.055, 1.1);
+    }
 
     if (has(st.bass)) {
       const i = st.bass.indexOf(s);
       const jump = (i % 2 === 1 && S.style !== 'cool') ? 12 : 0;
       bass(t, root - 12 + jump, spb * 1.7, 1);
+      if (st.sub && s === 0) tone('sine', 440 * Math.pow(2, ((root - 24) - 69) / 12), t, spb * 6, 0.42);
+    }
+    if (has(st.stab)) {
+      pluck(t, chord[1] + 12, spb * 0.85, 1.5, st.wave);
+      pluck(t, chord[3] + 12, spb * 0.85, 1.1, st.wave);
     }
     if (has(st.arp)) {
       const i = st.arp.indexOf(s);

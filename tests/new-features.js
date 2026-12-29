@@ -1,9 +1,9 @@
 /* 新功能端到端验证：
-   A 数据：49 动作发力详解 + 多角度讲解
+   A 数据：55 动作发力详解 + 多角度讲解
    B 详情页：肌群条 / 发力顺序 / 多角度切换联动
    C 音乐：开关 / 音量 / 跟练起拍 / 暂停恢复 / 休息变速 / 退出停止
    D 热更新：发现新版浮条 / 稍后提醒 / 一键更新（拦截 version.json 模拟新版本）
-   E 真实 SW 热更新：拷贝站点 → 部署 v2.8.1 → 检查更新 → 一键更新 → 自动刷新为新版 + 缓存 v14
+   E 真实 SW 热更新：拷贝站点 → 部署 v2.9.1 → 检查更新 → 一键更新 → 自动刷新为新版 + 缓存 v15
    F 移动端：390 宽无横向溢出（详情页 / 我的 / 更新浮条） */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -73,8 +73,8 @@ function waitPort(url, tries) {
     const music = window.FitMusic ? window.FitMusic.matchBpm(116, '下放 2 秒 · 推起 1 秒', false, '力量') : 0;
     return { total: ids.length, detailCount: Object.keys(D).length, bad, topCount: topOk.length, sample: sample && { main: sample.main, n: sample.muscles.length, top: !!sample.views.top }, music, hasMusic: !!window.FitMusic, names: titles.length };
   });
-  check('49 个动作全部有发力详解（肌群 / 顺序 / 峰值 / 感觉 / 代偿 / 视角）', data.detailCount === 49 && data.total === 49 && data.bad.length === 0, data);
-  check('俯视视角只对贴地动作开放', data.topCount >= 10 && data.topCount < 49, { topCount: data.topCount });
+  check('55 个动作全部有发力详解（肌群 / 顺序 / 峰值 / 感觉 / 代偿 / 视角）', data.detailCount === 55 && data.total === 55 && data.bad.length === 0, data);
+  check('俯视视角只对贴地动作开放', data.topCount >= 10 && data.topCount < 55, { topCount: data.topCount });
   check('音乐引擎已加载且 BPM 对齐动作节奏（3 秒一次 → 120）', data.hasMusic && data.music === 120, { music: data.music });
 
   /* ---- B 详情页：详解面板 + 多角度联动 ---- */
@@ -98,7 +98,7 @@ function waitPort(url, tries) {
   });
   check('详情页有「练什么 · 哪里发力」面板（肌群条 + 四格 + 多角度）', panel.sec && panel.rows >= 3 && panel.cells === 4 && panel.hotCell && panel.warnCell, panel);
   check('主动肌 = 胸大肌，示范舞台显示发力区标签', /胸大肌/.test(panel.mainName || '') && /发力区 · 胸大肌/.test(panel.focus || ''), { mainName: panel.mainName, focus: panel.focus });
-  check('多角度列表 7 视角 + 示范卡 7 视角按钮，默认侧视高亮', panel.angles.join(',') === 'side,front,iso,low,top,close,mirror' && panel.cardViews.join(',') === 'side,front,iso,low,top,close,mirror' && panel.firstAngleOn === 'side', panel);
+  check('多角度列表 9 视角 + 示范卡 9 视角按钮（含后侧/斜俯），默认侧视高亮', panel.angles.join(',') === 'side,front,back,iso,low,high,top,close,mirror' && panel.cardViews.join(',') === 'side,front,back,iso,low,high,top,close,mirror' && panel.firstAngleOn === 'side', panel);
 
   /* 点讲解列表切到斜侧 */
   await page.evaluate(() => document.querySelector('#sheet-root .dd-angle[data-view="iso"]').click());
@@ -164,7 +164,7 @@ function waitPort(url, tries) {
       on: (root.querySelector('.dd-angle.on') || {}).dataset ? root.querySelector('.dd-angle.on').dataset.view : ''
     };
   });
-  check('站姿动作不提供俯视视角，6 个视角且选中态有效', sq.id === 'squat-bw' && sq.angles === 'side,front,iso,low,close,mirror' && sq.views === 'side,front,iso,low,close,mirror' && ['side', 'front', 'iso', 'low', 'close', 'mirror'].indexOf(sq.on) >= 0, sq);
+  check('站姿动作不提供俯视视角，8 个视角且选中态有效', sq.id === 'squat-bw' && sq.angles === 'side,front,back,iso,low,high,close,mirror' && sq.views === 'side,front,back,iso,low,high,close,mirror' && ['side', 'front', 'back', 'iso', 'low', 'high', 'close', 'mirror'].indexOf(sq.on) >= 0, sq);
   await page.evaluate(() => window.FitAnim.setViewIn(document, 'side'));
 
   /* ---- 我的：音乐卡 + 版本卡 ---- */
@@ -181,7 +181,7 @@ function waitPort(url, tries) {
       checkBtn: !!v.querySelector('[data-action="check-update"]')
     };
   });
-  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v2\.8\.0/.test(me.updateText) && me.checkBtn, me);
+  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v2\.9\.0/.test(me.updateText) && me.checkBtn, me);
 
   /* 音量切换 */
   await page.evaluate(() => document.querySelector('#view .music-card [data-action="music-vol"][data-val="0"]').click());
@@ -330,7 +330,7 @@ function waitPort(url, tries) {
   check('D 流程无控制台错误', errD.length === 0, errD.slice(0, 3));
   await ctxD.close();
 
-  /* ============ E 真实 Service Worker 热更新（拷贝站点 + 二次部署 v2.8.1） ============ */
+  /* ============ E 真实 Service Worker 热更新（拷贝站点 + 二次部署 v2.9.1） ============ */
   const tmpSite = path.join(os.tmpdir(), 'fitfree-update-site');
   try { fs.rmSync(tmpSite, { recursive: true, force: true }); } catch (e) { /* ignore */ }
   fs.cpSync(SRC, tmpSite, { recursive: true });
@@ -349,29 +349,29 @@ function waitPort(url, tries) {
     swReady = await pe.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration();
       const keys = await caches.keys();
-      return !!(reg && reg.active && navigator.serviceWorker.controller && keys.indexOf('fitfree-shell-v14') >= 0);
+      return !!(reg && reg.active && navigator.serviceWorker.controller && keys.indexOf('fitfree-shell-v15') >= 0);
     });
     if (!swReady) await sleep(200);
   }
   const e0 = await pe.evaluate(async () => ({ keys: await caches.keys(), ctrl: !!navigator.serviceWorker.controller }));
-  check('首次打开：SW v14 激活并接管，预缓存 fitfree-shell-v14', swReady && e0.keys.join() === 'fitfree-shell-v14' && e0.ctrl, e0);
+  check('首次打开：SW v15 激活并接管，预缓存 fitfree-shell-v15', swReady && e0.keys.join() === 'fitfree-shell-v15' && e0.ctrl, e0);
   const cachedN = await pe.evaluate(async () => {
-    const c = await caches.open('fitfree-shell-v14');
+    const c = await caches.open('fitfree-shell-v15');
     const ks = await c.keys();
     const names = ks.map((r) => r.url.split('/').pop().split('?')[0] || '/');
     return { n: ks.length, hasDetail: names.indexOf('anim-detail.js') >= 0, hasMusic: names.indexOf('music.js') >= 0, hasVoice: names.indexOf('voice.js') >= 0, hasVer: names.indexOf('version.json') >= 0 };
   });
   check('预缓存包含新资源（anim-detail.js / music.js / voice.js / version.json）', cachedN.n >= 17 && cachedN.hasDetail && cachedN.hasMusic && cachedN.hasVoice && cachedN.hasVer, cachedN);
 
-  /* 模拟线上二次部署：升到 2.8.1 / sw v11 */
+  /* 模拟线上二次部署：升到 2.9.1 / sw v11 */
   const bump = (file, from, to) => {
     const p = path.join(tmpSite, file);
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').split(from).join(to));
   };
-  bump('sw.js', "fitfree-shell-v14", "fitfree-shell-v15");
-  bump('sw.js', "const VERSION = '2.8.0'", "const VERSION = '2.8.1'");
-  fs.writeFileSync(path.join(tmpSite, 'version.json'), JSON.stringify({ version: '2.8.1', build: '2026-12-30', cache: 'fitfree-shell-v15', notes: ['热更新实测：v2.8.1 已发布'] }, null, 2));
-  bump('js/app.js', "const APP_VERSION = '2.8.0'", "const APP_VERSION = '2.8.1'");
+  bump('sw.js', "fitfree-shell-v15", "fitfree-shell-v16");
+  bump('sw.js', "const VERSION = '2.9.0'", "const VERSION = '2.9.1'");
+  fs.writeFileSync(path.join(tmpSite, 'version.json'), JSON.stringify({ version: '2.9.1', build: '2026-12-30', cache: 'fitfree-shell-v16', notes: ['热更新实测：v2.9.1 已发布'] }, null, 2));
+  bump('js/app.js', "const APP_VERSION = '2.9.0'", "const APP_VERSION = '2.9.1'");
 
   await pe.evaluate(() => { try { sessionStorage.setItem('fitfree.autoUpdate', String(Date.now())); } catch (e) {} location.hash = '#me'; });
   await sleep(500);
@@ -385,7 +385,7 @@ function waitPort(url, tries) {
     }).catch(() => e1);
     if (/2\.4\.1/.test(e1.bar) && e1.waiting) break;
   }
-  check('检查更新 → 发现 v2.8.1：浮条 + 版本卡 + SW 进入 waiting', /发现新版本 v2\.8\.1/.test(e1.bar) && /热更新实测/.test(e1.bar) && e1.waiting && /一键更新/.test(e1.card), { bar: e1.bar, waiting: e1.waiting });
+  check('检查更新 → 发现 v2.9.1：浮条 + 版本卡 + SW 进入 waiting', /发现新版本 v2\.9\.1/.test(e1.bar) && /热更新实测/.test(e1.bar) && e1.waiting && /一键更新/.test(e1.card), { bar: e1.bar, waiting: e1.waiting });
 
   /* 一键更新：SKIP_WAITING → controllerchange → 自动刷新 */
   let navE = 0;
@@ -396,7 +396,7 @@ function waitPort(url, tries) {
     await sleep(200);
     updated = await pe.evaluate(() => {
       const c = document.querySelector('#view .update-card');
-      return !!(c && /v2\.8\.1/.test(c.textContent) && window.FitAnim && window.FitMusic && window.FIT_DETAIL && document.querySelectorAll('.dd-angle').length >= 0);
+      return !!(c && /v2\.9\.1/.test(c.textContent) && window.FitAnim && window.FitMusic && window.FIT_DETAIL && document.querySelectorAll('.dd-angle').length >= 0);
     }).catch(() => false);
   }
   await sleep(600);
@@ -409,7 +409,7 @@ function waitPort(url, tries) {
     detail: Object.keys(window.FIT_DETAIL || {}).length,
     music: !!window.FitMusic
   })).catch((e) => ({ err: e.message }));
-  check('一键更新 → 自动刷新为新版 v2.8.1（旧缓存清掉，只剩 fitfree-shell-v15）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v15' && e2.ctrl && /v2\.8\.1/.test(e2.card || '') && /v2\.8\.1/.test(e2.foot || '') && e2.detail === 49 && e2.music, { updated, navE, e2 });
+  check('一键更新 → 自动刷新为新版 v2.9.1（旧缓存清掉，只剩 fitfree-shell-v16）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v16' && e2.ctrl && /v2\.9\.1/.test(e2.card || '') && /v2\.9\.1/.test(e2.foot || '') && e2.detail === 55 && e2.music, { updated, navE, e2 });
   check('更新完成后不再提示新版本（浮条收起）', e2.bar === false, { bar: e2.bar });
   /* 更新后新资源完整可用：重新打开动作详情有多角度 */
   await pe.evaluate(() => { location.hash = '#ex/pushup-standard'; });
