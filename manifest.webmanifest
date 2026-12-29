@@ -1,0 +1,84 @@
+{
+  "name": "自在练 FitFree · 无器材健身与身材管理",
+  "short_name": "自在练",
+  "description": "41 个无器械动作详细教学、身体肌群地图、8 套跟练课程、热量与营养计算器、12 张身材管理知识卡。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./index.html?sharecode=NQXYNZXRKM",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#090b0e",
+  "theme_color": "#090b0e",
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "练哪里",
+      "short_name": "练哪里",
+      "description": "点身体上的肌群，直接看该练什么、怎么练",
+      "url": "./index.html?sharecode=NQXYNZXRKM#body",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "跟练",
+      "short_name": "跟练",
+      "description": "选一套课程，跟着计时器做完它",
+      "url": "./index.html?sharecode=NQXYNZXRKM#plans",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "算一算",
+      "short_name": "算一算",
+      "description": "BMI、BMR、TDEE 与每日建议摄入",
+      "url": "./index.html?sharecode=NQXYNZXRKM#knowledge/calc",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

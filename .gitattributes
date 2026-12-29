@@ -1,0 +1,9 @@
+# 统一换行：文本按 LF 存储；二进制文件不做换行转换
+* text=auto eol=lf
+*.apk binary
+*.exe binary
+*.gif binary
+*.png binary
+*.webp binary
+*.ico binary
+*.keystore binary

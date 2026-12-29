@@ -1,0 +1,65 @@
+name: 校验并部署 GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# GitHub Pages 官方部署所需权限
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只跑一个部署，不取消正在进行的发布
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: 版本一致性校验
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码（含上一次提交用于对比）
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: JS 语法检查
+        run: |
+          for f in js/*.js sw.js scripts/*.mjs; do
+            node --check "$f"
+          done
+          echo "语法检查通过"
+
+      - name: 版本 / 缓存 / 更新说明校验
+        run: node scripts/verify-version.mjs
+
+  deploy:
+    name: 部署 GitHub Pages
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传站点产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

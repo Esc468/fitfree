@@ -1,0 +1,4073 @@
+/* ============================================================
+   自在练 FitFree · 应用逻辑
+   原生 JS 单页应用：视图路由 / 身体肌群地图 / 动作详情
+   课程跟练计时器 / 知识卡片 + 计算器 + 小测 / 本地记录
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ================= 工具函数 ================= */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  const round10 = (n) => Math.round(n / 10) * 10;
+  const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
+
+  const exMap = {};
+  EXERCISES.forEach((e) => { exMap[e.id] = e; });
+  const planMap = {};
+  PLANS.forEach((p) => { planMap[p.id] = p; });
+
+  /* ================= 图标（内联 SVG，无外部依赖） ================= */
+  const ICON_PATHS = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/>',
+    body: '<circle cx="12" cy="4.6" r="2.3"/><path d="M12 7.2v5.8"/><path d="M7.5 9.8h9"/><path d="M12 13l-2.8 7"/><path d="M12 13l2.8 7"/>',
+    dumbbell: '<path d="M6.5 7v10"/><path d="M17.5 7v10"/><path d="M3.5 9.5v5"/><path d="M20.5 9.5v5"/><path d="M6.5 12h11"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"/>',
+    user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/>',
+    flame: '<path d="M12 3s1.2 2.8-1 5c-2 2-3.5 3.5-3.5 6a4.5 4.5 0 0 0 9 0c0-1.8-.8-3.2-1.8-4.5-.5 1.2-1.2 1.9-1.2 1.9C13.8 9 15 6.3 12 3z"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.5h17"/><path d="M8 3v4"/><path d="M16 3v4"/>',
+    check: '<path d="M4.5 12.5l5 5 10-11"/>',
+    x: '<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+    'arrow-right': '<path d="M4.5 12h15"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/>',
+    'chevron-down': '<path d="M5.5 9l6.5 6.5L18.5 9"/>',
+    'arrow-left': '<path d="M19.5 12h-15"/><path d="M11 18.5 4.5 12 11 5.5"/>',
+    play: '<path d="M8 5.2v13.6a.6.6 0 0 0 .92.5l11-6.8a.6.6 0 0 0 0-1L8.92 4.7A.6.6 0 0 0 8 5.2z" fill="currentColor" stroke="none"/>',
+    pause: '<rect x="7" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
+    skip: '<path d="M5 5.6v12.8a.5.5 0 0 0 .77.42l9.2-6.4a.5.5 0 0 0 0-.84L5.77 5.18A.5.5 0 0 0 5 5.6z" fill="currentColor" stroke="none"/><path d="M18.5 5.5v13" stroke-width="2.2"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    wind: '<path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    alert: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
+    bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9.5 3h5"/>',
+    trash: '<path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5"/><path d="M14 11v5.5"/>',
+    'trend-up': '<path d="M4 17l6-6 4 4 6-7"/><path d="M14.5 8H20v5.5"/>',
+    'trend-down': '<path d="M4 7l6 6 4-4 6 7"/><path d="M14.5 16H20v-5.5"/>',
+    bulb: '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.5 14.5a6 6 0 1 1 7 0c-.8.7-1 1.6-1 2.5h-5c0-.9-.2-1.8-1-2.5z"/>',
+    calc: '<rect x="5" y="3.5" width="14" height="17" rx="3"/><path d="M8.5 8h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>',
+    quiz: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.5-1.2 1-1.2 1.9"/><path d="M12 16.8h.01"/>',
+    list: '<path d="M8.5 6.5h11"/><path d="M8.5 12h11"/><path d="M8.5 17.5h11"/><path d="M4.5 6.5h.01"/><path d="M4.5 12h.01"/><path d="M4.5 17.5h.01"/>',
+    swap: '<path d="M7 7h10l-3-3"/><path d="M17 17H7l3 3"/>',
+    rotate: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6h.01"/>',
+    shield: '<path d="M12 3l7.5 3v6c0 4.4-3 7.6-7.5 9.2C7.5 19.6 4.5 16.4 4.5 12V6z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/>',
+    heart: '<path d="M12 20s-7.5-4.4-7.5-9.6A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 7.5 2.8C19.5 15.6 12 20 12 20z"/>',
+    sparkle: '<path d="M12 3.5l1.8 4.9 4.9 1.8-4.9 1.8L12 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+    stretch: '<circle cx="9" cy="4.6" r="2.1"/><path d="M9 7v5.2l-2.2 3"/><path d="M9 12.2l3 2.2 1 4.6"/><path d="M9.2 9.2l4.8-1.4 2.5 2.4"/>',
+    share: '<path d="M12 15.5V4"/><path d="M8.4 7.6 12 4l3.6 3.6"/><path d="M6.5 11.5V19h11v-7.5"/>',
+    'add-square': '<rect x="4.5" y="4.5" width="15" height="15" rx="4"/><path d="M12 8.8v6.4"/><path d="M8.8 12h6.4"/>',
+    dots: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+    music: '<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/>',
+    'music-off': '<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/><path d="M3.5 3.5l17 17"/>',
+    update: '<path d="M19.5 12a7.5 7.5 0 0 0-12.8-5.3"/><path d="M4.5 12a7.5 7.5 0 0 0 12.8 5.3"/><path d="M18.5 3.5v3.6h-3.6"/><path d="M5.5 20.5v-3.6h3.6"/>',
+    food: '<path d="M3.8 11.2h16.4a8.2 8.2 0 0 1-16.4 0Z"/><path d="M8.6 7.6c0-1.2 1-1.4 1-2.6"/><path d="M12.4 7.6c0-1.2 1-1.4 1-2.6"/><path d="M9 19.2h6"/>',
+    bell: '<path d="M6.2 16.4V11a5.8 5.8 0 0 1 11.6 0v5.4l1.6 2H4.6Z"/><path d="M10 20.4a2.2 2.2 0 0 0 4 0"/>',
+    voice: '<path d="M4 9.6h3.1L12 5.7v12.6L7.1 14.4H4z"/><path d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M17.9 6.6a7.8 7.8 0 0 1 0 10.8"/>',
+    'voice-off': '<path d="M4 9.6h3.1L12 5.7v12.6L7.1 14.4H4z"/><path d="M15.5 9.5l5 5"/><path d="M20.5 9.5l-5 5"/>',
+    stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor" stroke="none"/>',
+    cloud: '<path d="M7.3 18.5h9.9a4.3 4.3 0 0 0 .8-8.5 6.1 6.1 0 0 0-11.7-1.4 5 5 0 0 0 1 9.9z"/>',
+    login: '<path d="M13.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4.5"/><path d="M3.5 12h10.5"/><path d="M10.5 8.5 14 12l-3.5 3.5"/>',
+    logout: '<path d="M10.5 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4.5"/><path d="M9.5 12H20"/><path d="M16.5 8.5 20 12l-3.5 3.5"/>',
+    mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M4.5 7.8 12 13.2l7.5-5.4"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.8 18.3h2.4"/>',
+    chat: '<path d="M4 5.5h16v10.2h-7.6L8 19.8v-4.1H4z"/><path d="M8.5 9.6h.01"/><path d="M12 9.6h.01"/><path d="M15.5 9.6h.01"/>'
+  };
+  function icon(name) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>';
+  }
+
+  /* ================= 常量 ================= */
+  const NAV = [
+    { key: 'home', label: '首页', icon: 'home' },
+    { key: 'body', label: '练哪里', icon: 'body' },
+    { key: 'plans', label: '跟练', icon: 'dumbbell' },
+    { key: 'knowledge', label: '知识', icon: 'book' },
+    { key: 'me', label: '我的', icon: 'user' }
+  ];
+  const PLAN_EN = {
+    morning: 'MORNING WAKE-UP', beginner: 'FIRST FULL-BODY', hiit: 'FULL BODY HIIT', core: 'CORE STRENGTH',
+    upper: 'UPPER BODY SHAPE', lower: 'GLUTES & LEGS', desk: 'DESK RELIEF', office: 'OFFICE MICRO WORKOUT', sleep: 'BEDTIME STRETCH'
+  };
+  const PLAN_GLYPH = { morning: 'sparkle', beginner: 'dumbbell', hiit: 'bolt', core: 'target', upper: 'dumbbell', lower: 'flame', desk: 'body', office: 'target', sleep: 'heart' };
+  const PART_KEYS = ['chest', 'back', 'shoulders', 'arms', 'core', 'glutes', 'legs', 'full'];
+  const SHEET_TITLE = '动作详情';
+
+  /* ================= 状态 & 持久化 ================= */
+  const STORE_KEY = 'fitfree.v1';
+  /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
+  const APP_VERSION = '2.6.0';
+  const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
+  const state = {
+    view: 'home',
+    bodySide: 'front',
+    bodyPart: 'chest',
+    bodyDemo: '',
+    diffFilter: 0,
+    search: '',
+    planFilter: 'all',
+    kTab: 'cards',
+    openTopics: {},
+    sheetStack: [],
+    player: null,
+    lastSession: null,
+    user: Object.assign({}, DEFAULT_USER),
+    weeklyGoal: 3,
+    records: [],
+    /* 最近一次「清空所有记录」的时间（云端合并时早于它的记录不再恢复） */
+    recordsClearedAt: 0,
+    /* 身体打卡日志：仅登录账号可用，数据以云端为准（本机只作离线缓存）；游客模式下始终为空 */
+    logs: [],
+    quiz: { answers: {} },
+    modal: null,
+    /* 首页安装提示条是否已被用户关闭（向后兼容：旧存档没有该字段，默认 false） */
+    installTipDismissed: false,
+    /* 饮食搭配：当前浏览的目标（空 = 跟随身体数据里的目标）、餐单序号（-1 = 按日期自动轮换）、菜品分类 */
+    dietGoal: '',
+    dietMenu: -1,
+    dietCat: 'all'
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data.user && typeof data.user === 'object') state.user = Object.assign({}, DEFAULT_USER, data.user);
+      if (typeof data.weeklyGoal === 'number') state.weeklyGoal = clamp(Math.round(data.weeklyGoal), 1, 7);
+      if (Array.isArray(data.records)) state.records = data.records.filter((r) => r && r.date);
+      if (typeof data.recordsClearedAt === 'number' && data.recordsClearedAt > 0) state.recordsClearedAt = data.recordsClearedAt;
+      if (data.quiz && data.quiz.answers) state.quiz.answers = data.quiz.answers;
+      if (data.openTopics && typeof data.openTopics === 'object') state.openTopics = data.openTopics;
+      if (data.installTipDismissed === true) state.installTipDismissed = true;
+      if (data.dietGoal === 'lose' || data.dietGoal === 'maintain' || data.dietGoal === 'gain') state.dietGoal = data.dietGoal;
+      if (typeof data.dietMenu === 'number') state.dietMenu = Math.round(data.dietMenu);
+      if (typeof data.dietCat === 'string' && data.dietCat) state.dietCat = data.dietCat;
+    } catch (err) { /* 存储不可用时静默降级 */ }
+  }
+  function saveState() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        user: state.user, weeklyGoal: state.weeklyGoal, records: state.records,
+        recordsClearedAt: state.recordsClearedAt || 0,
+        quiz: state.quiz.answers, openTopics: state.openTopics,
+        installTipDismissed: state.installTipDismissed,
+        dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat
+      }));
+    } catch (err) { /* ignore */ }
+  }
+
+  /* ================= 时间 & 统计 ================= */
+  function startOfWeek(date) {
+    const d = new Date(date);
+    const offset = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - offset);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  function dayKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function weeklyRecords() {
+    const ws = startOfWeek(new Date());
+    return state.records.filter((r) => new Date(r.date) >= ws);
+  }
+  function streakDays() {
+    const set = {};
+    state.records.forEach((r) => { set[dayKey(new Date(r.date))] = true; });
+    const d = new Date();
+    if (!set[dayKey(d)]) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (set[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function fmtDate(ts) {
+    const d = new Date(ts);
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ' · 周' + WEEK_CN[d.getDay()];
+  }
+  function fmtShortDate(d) { return (d.getMonth() + 1) + '月' + d.getDate() + '日 · 周' + WEEK_CN[d.getDay()]; }
+
+  function planStats(plan) {
+    let work = 0, rest = 0, blocks = 0, sets = 0;
+    plan.items.forEach((it) => {
+      if (it.rest != null) { rest += it.rest; } else { work += it.sec; sets++; }
+      blocks++;
+    });
+    const total = work + rest;
+    return { work: work, rest: rest, total: total, minutes: Math.max(1, Math.round(total / 60)), kcal: Math.max(1, Math.round((work / 60) * plan.rate)), blocks: blocks, sets: sets };
+  }
+  function exKcalRate(ex) {
+    if (ex.type.indexOf('拉伸') > -1) return 3;
+    if (ex.type.indexOf('有氧') > -1) return 9;
+    if (ex.type.indexOf('核心') > -1) return 6;
+    if (ex.type.indexOf('体态') > -1) return 4;
+    return 6;
+  }
+  function exGlyph(ex) {
+    if (ex.type.indexOf('拉伸') > -1) return 'stretch';
+    if (ex.type.indexOf('有氧') > -1) return 'heart';
+    if (ex.type.indexOf('核心') > -1) return 'target';
+    if (ex.type.indexOf('体态') > -1) return 'body';
+    return 'dumbbell';
+  }
+
+  /* ================= Toast / 弹窗 ================= */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+  function renderModal() {
+    const root = $('#modal-root');
+    if (!state.modal) { root.innerHTML = ''; return; }
+    const m = state.modal;
+    root.innerHTML = '<div class="modal"><div class="modal-backdrop" data-action="modal-cancel"></div>' +
+      '<div class="modal-card"><h3>' + esc(m.title) + '</h3><p>' + esc(m.text) + '</p>' +
+      '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-cancel">' + esc(m.cancelText || '取消') + '</button>' +
+      '<button class="btn btn-danger" data-action="modal-confirm">' + esc(m.confirmText || '确认') + '</button></div></div></div>';
+  }
+
+  /* ================= 声音提示 ================= */
+  let audioCtx = null;
+  function beep(freq, dur) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) {
+        /* 与训练音乐共用一个 AudioContext，避免手机上多个音频上下文互相打断 */
+        audioCtx = (window.FitMusic && window.FitMusic.ctx) ? window.FitMusic.ctx() : null;
+        if (!audioCtx && Ctx) audioCtx = new Ctx();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      const t = audioCtx.currentTime;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.14, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur + 0.04);
+    } catch (err) { /* 无音频环境时忽略 */ }
+  }
+
+  /* ================= 训练音乐（js/music.js 实时合成；开关 / 风格 / 音量存本机） ================= */
+  const MUSIC = { on: true, vol: 1, style: '' };
+  const MUSIC_VOL = [0.45, 0.72, 1];
+  const MUSIC_VOL_LABEL = ['轻', '中', '强'];
+  const MUSIC_STYLE_OPTS = [
+    { key: '', label: '自动' }, { key: 'pulse', label: '律动' }, { key: 'drive', label: '电子' },
+    { key: 'cool', label: '清冷' }, { key: 'chill', label: '舒缓' }
+  ];
+  try {
+    if (localStorage.getItem(STORE_KEY + ':music') === '0') MUSIC.on = false;
+    const mv = Number(localStorage.getItem(STORE_KEY + ':musicVol'));
+    if (mv === 0 || mv === 1 || mv === 2) MUSIC.vol = mv;
+    const ms = localStorage.getItem(STORE_KEY + ':musicStyle') || '';
+    if (ms && window.FitMusic && window.FitMusic.hasStyle(ms)) MUSIC.style = ms;
+  } catch (err) { /* 存储不可用 */ }
+
+  function musicVolume() { return MUSIC_VOL[MUSIC.vol] || 0.72; }
+  /** 音乐风格：默认跟随课程主题（自动），也可以在「我的 → 训练音乐」里自选四种风格 */
+  function musicStyle(theme) {
+    if (!window.FitMusic) return 'pulse';
+    if (MUSIC.style && window.FitMusic.hasStyle(MUSIC.style)) return MUSIC.style;
+    return window.FitMusic.styleForMood(theme || 'lime');
+  }
+  function musicBpmFor(cur, style) {
+    const F = window.FitMusic;
+    if (!F || !cur) return 112;
+    const base = F.baseBpm(style);
+    if (cur.type === 'rest') return F.matchBpm(base, '', false, 'rest');
+    const ex = cur.exId ? exMap[cur.exId] : null;
+    const sp = ex ? animSpec(ex.id) : null;
+    return F.matchBpm(base, sp && sp.tempo, !!(sp && sp.hold), ex ? ex.type : '');
+  }
+  /** 把当前训练状态同步给音乐引擎（开始 / 切换环节 / 暂停 / 停止） */
+  function syncMusic() {
+    const F = window.FitMusic;
+    const p = state.player;
+    if (!F) return;
+    if (!MUSIC.on || !p || p.finished) {
+      if (F.state().on) F.stop();
+      syncMusicBtn();
+      return;
+    }
+    const cur = p.queue[p.idx];
+    const style = musicStyle(p.theme);
+    const opts = { style: style, bpm: musicBpmFor(cur, style), phase: cur.type === 'rest' ? 'rest' : 'work', vol: musicVolume() };
+    if (!F.state().on) F.start(opts);
+    else F.update(opts);
+    if (p.paused) F.pause(); else F.resume();
+    /* 语音讲解随播放器暂停 / 继续（不打乱整段讲解以外的朗读） */
+    if (window.FitVoice && p && !p.finished) { if (p.paused) window.FitVoice.pause(); else window.FitVoice.resume(); }
+    syncMusicBtn();
+  }
+  function syncMusicBtn() {
+    const btn = $('#player-root .music-btn');
+    if (!btn) return;
+    btn.classList.toggle('on', MUSIC.on);
+    btn.setAttribute('aria-pressed', MUSIC.on ? 'true' : 'false');
+    btn.setAttribute('aria-label', MUSIC.on ? '关闭训练音乐' : '开启训练音乐');
+    btn.innerHTML = icon(MUSIC.on ? 'music' : 'music-off');
+  }
+  function setMusic(on) {
+    MUSIC.on = !!on;
+    try { localStorage.setItem(STORE_KEY + ':music', MUSIC.on ? '1' : '0'); } catch (err) { /* ignore */ }
+    if (window.FitMusic) window.FitMusic.setVolume(musicVolume());
+    syncMusic();
+    if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
+    toast(MUSIC.on ? '训练音乐已开启' : '训练音乐已关闭，只保留提示音');
+  }
+  function musicCardHTML() {
+    const styleChips = MUSIC_STYLE_OPTS.map((s) => '<button class="chip' + (MUSIC.style === s.key ? ' active' : '') + '" data-action="music-style" data-val="' + s.key + '">' + s.label + '</button>').join('');
+    const curName = MUSIC.style && window.FitMusic ? window.FitMusic.styleName(MUSIC.style) : '自动（随课程主题）';
+    return '<div class="card install-card music-card">' +
+      '<span class="ic-badge">' + icon('music') + '</span>' +
+      '<div class="ic-main"><b>训练音乐 · 节奏跟着动作走</b>' +
+      '<p>跟练时自动配乐：BPM 按当前动作的节奏对齐（例如「下放 2 秒 · 推起 1 秒」约 120 BPM），休息环节自动放慢并加铺底。音乐风格可以自选，也可以交给课程主题自动切换。当前：' + esc(curName) + '。</p>' +
+      '<div class="music-row"><span class="mv-label">风格</span><div class="chips">' + styleChips + '</div></div>' +
+      '<div class="music-row"><span class="mv-label">开关</span><button class="btn btn-sm ' + (MUSIC.on ? 'btn-ghost' : 'btn-primary') + '" data-action="music-toggle">' + (MUSIC.on ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
+      '<span class="music-vol"><span class="mv-label">音量</span>' +
+      MUSIC_VOL_LABEL.map((v, i) => '<button class="chip' + (MUSIC.vol === i ? ' active' : '') + '" data-action="music-vol" data-val="' + i + '">' + v + '</button>').join('') +
+      '</span></div></div></div>';
+  }
+
+  /* ================= 语音讲解（js/voice.js 系统 TTS；开关 / 音色 / 语速存本机） ================= */
+  const VOICE_RATES = [0.9, 1.05, 1.25];
+  const ANGLE_NAME = { side: '侧视', front: '正面', iso: '斜侧', low: '仰视', top: '俯视', close: '特写', mirror: '对侧' };
+  let SPEAK_DETAIL = null;   /* 正在整段朗读的动作讲解：{ exId, panel, btn } */
+
+  function voiceAvailable() { return !!(window.FitVoice && window.FitVoice.available()); }
+  function voiceRead() { return !!(window.FitVoice && window.FitVoice.read()); }
+  /** 某个动作在指定视角下的讲解文字（特写视角按「主动肌 + 峰值 + 感觉」自动生成） */
+  function angleText(ex, key) {
+    const d = ex && window.FIT_DETAIL ? window.FIT_DETAIL[ex.id] : null;
+    if (!d) return '';
+    if (key === 'close') {
+      return '特写盯住 ' + d.main + '：' + d.peak + '时这里最胀，' + d.feel + '。';
+    }
+    return (d.views && d.views[key]) || '';
+  }
+  function syncVoiceUI() {
+    if (window.FitAnim && window.FitAnim.refreshTools) window.FitAnim.refreshTools();
+    const btn = $('#player-root .voice-btn');
+    if (btn && window.FitVoice) {
+      const on = voiceRead();
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on ? '关闭语音跟读' : '开启语音跟读');
+      btn.innerHTML = icon(on ? 'voice' : 'voice-off');
+    }
+  }
+  function setVoiceRead(on) {
+    if (!window.FitVoice) return;
+    window.FitVoice.setRead(!!on);
+    syncVoiceUI();
+    if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
+    if (on) {
+      if (voiceAvailable()) window.FitVoice.say('语音跟读已开启，示范换步骤时会朗读讲解。');
+      toast('语音跟读已开启');
+    } else {
+      toast('语音跟读已关闭');
+    }
+  }
+  function voiceCardHTML() {
+    const V = window.FitVoice;
+    if (!V) return '';
+    const sup = V.available();
+    const list = sup ? V.voices() : [];
+    const curName = sup ? V.voiceName() : '';
+    const read = voiceRead();
+    const chips = list.slice(0, 8).map((v) =>
+      '<button class="chip' + (v.name === curName ? ' active' : '') + '" data-action="voice-pick" data-val="' + esc(v.name) + '">' +
+      esc(v.short) + (v.local ? '' : ' · 在线') + '</button>').join('');
+    const rates = VOICE_RATES.map((r) =>
+      '<button class="chip' + (Math.abs(V.rate() - r) < 0.01 ? ' active' : '') + '" data-action="voice-rate" data-val="' + r + '">' +
+      (r <= 0.98 ? '慢' : r <= 1.12 ? '适中' : '快') + '</button>').join('');
+    let body;
+    if (!sup) {
+      body = '<p>当前浏览器不支持系统语音朗读（Web Speech），其它功能不受影响；可以在系统设置里检查「语音 / TTS」后换用系统浏览器打开。</p>';
+    } else {
+      body = '<p>动作详情页可点「听语音讲解」整段连读，示范与跟练时可开「字幕跟读」逐句朗读；朗读时背景音乐自动压低，不抢人声。音色来自系统语音库，离线也能读。</p>' +
+        '<div class="music-row"><span class="mv-label">字幕跟读</span><button class="btn btn-sm ' + (read ? 'btn-ghost' : 'btn-primary') + '" data-action="voice-read">' + (read ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="voice-test">' + icon('play') + '试听</button></div>' +
+        '<div class="music-row"><span class="mv-label">音色</span>' +
+        (chips ? '<div class="chips">' + chips + '</div>' : '<span class="mv-hint">系统暂未返回中文音色，使用默认语音（' + esc(V.rateLabel()) + '语速）</span>') + '</div>' +
+        '<div class="music-row"><span class="mv-label">语速</span><div class="chips">' + rates + '</div></div>';
+    }
+    return '<div class="card install-card voice-card">' +
+      '<span class="ic-badge">' + icon('voice') + '</span>' +
+      '<div class="ic-main"><b>语音讲解 · 听教练讲动作</b>' + body + '</div></div>';
+  }
+  function clearSpeakMarks(panel) {
+    if (panel && panel.querySelectorAll) panel.querySelectorAll('.speaking').forEach((n) => n.classList.remove('speaking'));
+  }
+  function resetSpeakDetail() {
+    if (!SPEAK_DETAIL) return;
+    const s = SPEAK_DETAIL;
+    SPEAK_DETAIL = null;
+    clearSpeakMarks(s.panel);
+    if (s.btn && s.btn.isConnected) {
+      s.btn.classList.remove('on');
+      s.btn.innerHTML = icon('voice') + '听语音讲解';
+    }
+  }
+  function stopVoiceAll() {
+    const had = !!SPEAK_DETAIL || (window.FitVoice && window.FitVoice.speaking());
+    resetSpeakDetail();
+    if (window.FitVoice) window.FitVoice.stop();
+    return had;
+  }
+  /** 整段朗读当前动作的发力讲解：肌群 → 顺序 → 峰值 → 感觉 → 代偿 → 当前视角 */
+  function speakDetail(ex, btn) {
+    const V = window.FitVoice;
+    if (!V) return;
+    if (!V.available()) { toast('当前浏览器不支持语音朗读'); return; }
+    if (SPEAK_DETAIL && SPEAK_DETAIL.exId === ex.id) { stopVoiceAll(); return; }
+    const d = window.FIT_DETAIL && window.FIT_DETAIL[ex.id];
+    if (!d) return;
+    resetSpeakDetail();
+    const panel = (btn && btn.closest('.sheet')) || document;
+    const cur = (window.FitAnim && window.FitAnim.currentView) ? (window.FitAnim.currentView(panel) || 'side') : 'side';
+    const musText = d.muscles.map((m) => m.name + '，' + m.role + '，' + m.note).join('；');
+    const secs = [
+      { key: 'mus', text: ex.name + '。主要练' + d.main + '。' + musText + '。' },
+      { key: 'order', text: '发力顺序：' + d.order + '。' },
+      { key: 'peak', text: '发力峰值：' + d.peak + '。' },
+      { key: 'feel', text: '该有的感觉：' + d.feel + '。' },
+      { key: 'avoid', text: '别让这里代偿：' + d.avoid + '。' },
+      { key: 'angle', text: '当前是' + (ANGLE_NAME[cur] || '侧视') + '视角。' + angleText(ex, cur) }
+    ];
+    SPEAK_DETAIL = { exId: ex.id, panel: panel, btn: btn || null };
+    if (btn) { btn.classList.add('on'); btn.innerHTML = icon('stop') + '停止讲解'; }
+    const ok = V.speakSections(secs, {
+      onSection: function (key) {
+        clearSpeakMarks(panel);
+        if (!key) return;
+        panel.querySelectorAll('[data-spk="' + key + '"]').forEach((n) => n.classList.add('speaking'));
+      },
+      onEnd: function () { resetSpeakDetail(); }
+    });
+    if (!ok) resetSpeakDetail();
+  }
+
+  /* ================= 身体肌群地图 ================= */
+  const TORSO = '<path d="M128,96 L192,96 L197,150 L189,236 Q160,250 131,236 L123,150 Z"/>';
+  const PELVIS = '<path d="M132,230 L188,230 L190,270 Q160,281 130,270 Z"/>';
+  const HEAD = '<ellipse cx="160" cy="47" rx="24" ry="30"/>';
+  const NECK = '<path d="M148,66 h24 v32 h-24 z"/>';
+  const HANDS = '<circle cx="74" cy="262" r="11"/><circle cx="246" cy="262" r="11"/>';
+  const FEET = '<rect x="112" y="428" width="40" height="18" rx="9" transform="rotate(-8 132 437)"/><rect x="168" y="428" width="40" height="18" rx="9" transform="rotate(8 188 437)"/>';
+  const SHADOW = '<ellipse cx="160" cy="458" rx="118" ry="10" fill="rgba(0,0,0,.4)"/>';
+
+  const FRONT_BASE = '<g class="bm-base" fill="currentColor">' + TORSO + PELVIS + NECK + HEAD + HANDS + FEET + '</g>';
+  const BACK_BASE = '<g class="bm-base" fill="currentColor">' + TORSO + PELVIS + NECK + HEAD + HANDS + FEET + '</g>';
+
+  const ARM_UP = '<path d="M103,130 L89,196" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>';
+  const ARM_LOW = '<path d="M89,198 L78,250" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>';
+  const DELT = '<ellipse cx="107" cy="113" rx="26" ry="21" transform="rotate(-22 107 113)"/>';
+
+  const FRONT_REGIONS = [
+    ['shoulders', '三角肌', DELT],
+    ['chest', '胸大肌', '<path d="M157,92 L128,96 Q106,110 114,134 Q122,152 144,152 L157,150 Z"/>'],
+    ['arms', '上臂 · 肱二头肌', ARM_UP],
+    ['arms', '前臂', ARM_LOW],
+    ['core', '腹斜肌', '<path d="M137,152 Q120,178 124,214 Q131,226 140,222 L140,160 Z"/>'],
+    ['core', '腹直肌', '<rect x="141" y="152" width="18" height="80" rx="9"/>'],
+    ['legs', '股四头肌', '<path d="M142,246 L136,328" fill="none" stroke="currentColor" stroke-width="33" stroke-linecap="round"/>'],
+    ['legs', '小腿 · 胫骨前肌', '<path d="M136,350 L134,406" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round"/>']
+  ];
+  const BACK_REGIONS = [
+    ['shoulders', '三角肌后束', DELT],
+    ['back', '斜方肌 · 菱形肌', '<path d="M157,88 L134,94 Q112,102 110,118 L148,152 L157,150 Z"/>'],
+    ['back', '背阔肌', '<path d="M111,120 Q104,150 118,184 Q134,202 152,200 L156,154 Z"/>'],
+    ['back', '竖脊肌 · 下背', '<rect x="141" y="194" width="18" height="48" rx="8"/>'],
+    ['arms', '肱三头肌', ARM_UP],
+    ['arms', '前臂', ARM_LOW],
+    ['glutes', '臀大肌', '<ellipse cx="138" cy="251" rx="20" ry="27"/>'],
+    ['legs', '腘绳肌', '<path d="M141,286 L136,328" fill="none" stroke="currentColor" stroke-width="31" stroke-linecap="round"/>'],
+    ['legs', '小腿三头肌', '<path d="M136,348 L134,406" fill="none" stroke="currentColor" stroke-width="23" stroke-linecap="round"/>']
+  ];
+  const FRONT_DECO = '<g class="region-line" fill="none" stroke="rgba(9,11,14,.5)" stroke-width="2.4" stroke-linecap="round"><path d="M160,158 V226"/><path d="M142,180 H178"/><path d="M142,204 H178"/><path d="M136,340 H150" opacity=".0"/></g>' + SHADOW;
+  const BACK_DECO = '<g class="region-line" fill="none" stroke="rgba(9,11,14,.5)" stroke-width="2.4" stroke-linecap="round"><path d="M160,98 V188"/></g>' + SHADOW;
+
+  function regionHTML(def) {
+    const part = def[0], label = def[1], el = def[2];
+    let cls = 'region';
+    if (state.bodyPart === part) cls += ' active';
+    else if (state.bodyPart && state.bodyPart !== 'full') cls += ' dim';
+    const attrs = 'class="' + cls + '" fill="currentColor" data-part="' + part + '" data-label="' + esc(label) + '"';
+    return '<g ' + attrs + '>' + el + '</g><g ' + attrs + ' transform="translate(320,0) scale(-1,1)">' + el + '</g>';
+  }
+  function bodySVG(side) {
+    const defs = side === 'front' ? FRONT_REGIONS : BACK_REGIONS;
+    return '<svg viewBox="0 0 320 470" role="img" aria-label="' + (side === 'front' ? '人体正面肌群图' : '人体背面肌群图') + '">' +
+      '<defs><radialGradient id="bmGlow" cx="50%" cy="44%" r="55%"><stop offset="0%" stop-color="rgba(201,255,61,.17)"/><stop offset="100%" stop-color="rgba(201,255,61,0)"/></radialGradient></defs>' +
+      '<circle cx="160" cy="205" r="175" fill="url(#bmGlow)"/>' +
+      (side === 'front' ? FRONT_BASE : BACK_BASE) +
+      defs.map(regionHTML).join('') +
+      (side === 'front' ? FRONT_DECO : BACK_DECO) +
+      '</svg>';
+  }
+
+  /* ================= 共用片段 ================= */
+  function posterInner(plan) {
+    const st = planStats(plan);
+    return '<div class="poster-top"><div class="poster-badges"><span class="poster-badge">' + DIFF_LABEL[plan.level] + '</span><span class="poster-badge">约 ' + st.minutes + ' 分钟</span></div>' +
+      '<span class="poster-glyph">' + icon(PLAN_GLYPH[plan.id] || 'bolt') + '</span></div>' +
+      '<div class="poster-body"><div class="poster-en">' + (PLAN_EN[plan.id] || 'WORKOUT') + '</div>' +
+      '<div class="poster-name">' + plan.name + '</div><div class="poster-sub">' + plan.sub + '</div></div>' +
+      '<div class="poster-foot"><span>' + plan.focus.map((f) => '#' + f).join(' ') + ' · ' + st.kcal + ' 千卡</span><span class="poster-play">' + icon('play') + '</span></div>';
+  }
+  function posterButton(plan, cls) {
+    return '<button class="poster-card ' + (cls || '') + '" data-action="open-plan" data-id="' + plan.id + '" aria-label="查看课程 ' + esc(plan.name) + '">' +
+      '<div class="poster theme-' + plan.theme + '">' + posterInner(plan) + '</div></button>';
+  }
+  function diffBadge(d) {
+    return '<span class="diff" data-d="' + d + '"><span class="bars"><i></i><i></i><i></i></span>' + DIFF_LABEL[d] + '</span>';
+  }
+  function topbar(o) {
+    return '<div class="topbar"><div><div class="eyebrow">' + o.eyebrow + '</div><h1>' + o.title + '</h1><p>' + o.sub + '</p></div>' +
+      '<div class="topbar-right">' + (o.right || '') + '</div></div>';
+  }
+  function footNote() {
+    return '<div class="foot-note"><span>自在练 FitFree · v' + APP_VERSION + ' · 无需器械，也能认真对待身体</span><span>内容为一般健身科普，不能替代医生或注册营养师的专业建议</span></div>';
+  }
+
+  /* ================= 动态示范：SVG 动画讲解（与 js/anim.js 联动） ================= */
+  function animSpec(id) {
+    return (window.FitAnim && window.FitAnim.has(id)) ? window.FitAnim.specs()[id] : null;
+  }
+  /** 一张动态示范卡：id 对应 FIT_ANIM 中的动作，mode='player' 用于跟练播放器 */
+  function demoCardHTML(id, mode) {
+    if (!animSpec(id)) return '';
+    return '<div class="demo-card-wrap" data-demo="' + id + '"' +
+      (mode ? ' data-demo-mode="' + mode + '"' : '') + '></div>';
+  }
+  /** 分步讲解列表：文字步骤 + 该步对应的示范阶段名，点击可定格画面 */
+  function demoStepsHTML(ex) {
+    const sp = animSpec(ex.id);
+    return '<ol class="demo-steps">' + ex.steps.map((s, i) => {
+      const fr = sp ? sp.frames.filter((x) => x.step === i)[0] : null;
+      const label = fr ? fr.label : '第 ' + (i + 1) + ' 步';
+      return '<li data-step="' + i + '"><span class="ds-no">' + pad2(i + 1) + '</span>' +
+        '<span class="ds-body"><b>' + esc(label) + '</b><span>' + esc(s) + '</span></span>' +
+        '<span class="ds-freeze">' + icon('pause') + '定格</span></li>';
+    }).join('') + '</ol>';
+  }
+  /** 重新挂载某个容器内的所有示范实例（弹层 / 播放器 / 主视图互不干扰） */
+  function mountDemos(root) {
+    if (root && window.FitAnim) window.FitAnim.mountAll(root);
+  }
+  /** 让「多角度讲解」列表的选中态与示范卡当前视角保持一致 */
+  function syncAngleNotes(root) {
+    if (!root || !window.FitAnim || !window.FitAnim.currentView) return;
+    const cur = window.FitAnim.currentView(root);
+    if (!cur) return;
+    $$('.dd-angle', root).forEach((b) => b.classList.toggle('on', b.getAttribute('data-view') === cur));
+  }
+  /** 「练什么 · 哪里发力」详解面板：肌群条 + 发力顺序/峰值/感觉/代偿 + 各视角讲解 */
+  function detailPanelHTML(ex) {
+    const d = window.FIT_DETAIL && window.FIT_DETAIL[ex.id];
+    if (!d) return '';
+    const muscles = d.muscles.map((m) => {
+      const cls = m.role === '主动肌' ? 'main' : m.role === '协同肌' ? 'syn' : 'stab';
+      return '<li class="dm-row ' + cls + '">' +
+        '<div class="dm-top"><span class="dm-role">' + m.role + '</span><b class="dm-name">' + esc(m.name) + '</b><span class="dm-pct">' + m.pct + '%</span></div>' +
+        '<div class="dm-bar"><i style="width:' + clamp(m.pct, 0, 100) + '%"></i></div>' +
+        '<p class="dm-note">' + esc(m.note) + '</p></li>';
+    }).join('');
+    /* 多角度：侧视 / 正面 / 斜侧 / 仰视 / 俯视（仅贴地动作）/ 特写（跟随发力区）/ 对侧 */
+    const angleList = [
+      { key: 'side', name: '侧视' }, { key: 'front', name: '正面' }, { key: 'iso', name: '斜侧' },
+      { key: 'low', name: '仰视' }, { key: 'top', name: '俯视' }, { key: 'close', name: '特写' }, { key: 'mirror', name: '对侧' }
+    ].filter((a) => a.key === 'close' || d.views[a.key]);
+    const angles = angleList.map((a) =>
+      '<button type="button" class="dd-angle" data-action="demo-angle" data-view="' + a.key + '">' +
+      '<span class="dd-a-name">' + a.name + '</span><span class="dd-a-text">' + esc(angleText(ex, a.key)) + '</span></button>').join('');
+    const nViews = angleList.length;
+    return '<div class="ex-sec detail-sec"><h4><span class="h-ico">' + icon('target') + '</span>练什么 · 哪里发力' +
+      '<span class="h-count">' + d.muscles.length + ' 组肌群 · ' + nViews + ' 个视角</span></h4>' +
+      '<div class="ds-audio"><button type="button" class="btn btn-primary btn-sm" data-action="speak-detail">' + icon('voice') + '听语音讲解</button>' +
+      '<span class="ds-audio-tip">逐句朗读肌群、发力顺序、峰值、感觉与当前视角，朗读时背景音乐自动压低</span></div>' +
+      '<ul class="detail-mus" data-spk="mus">' + muscles + '</ul>' +
+      '<div class="detail-grid">' +
+      '<div class="detail-cell" data-spk="order"><span class="dc-k">' + icon('list') + '发力顺序</span><p>' + esc(d.order) + '</p></div>' +
+      '<div class="detail-cell hot" data-spk="peak"><span class="dc-k">' + icon('bolt') + '发力峰值</span><p>' + esc(d.peak) + '</p></div>' +
+      '<div class="detail-cell" data-spk="feel"><span class="dc-k">' + icon('target') + '该有的感觉</span><p>' + esc(d.feel) + '</p></div>' +
+      '<div class="detail-cell warn" data-spk="avoid"><span class="dc-k">' + icon('alert') + '别让这里代偿</span><p>' + esc(d.avoid) + '</p></div>' +
+      '</div>' +
+      '<div class="detail-angles" data-spk="angle"><div class="da-head">' + icon('body') + '<span>多角度讲解 · 点一下把上方示范切到该视角（正面看对称 / 仰视看对齐 / 特写盯发力区）</span></div>' +
+      '<div class="da-grid">' + angles + '</div></div>' +
+      '</div>';
+  }
+
+  /* ================= 首页 ================= */
+  function recommendedPlan() {
+    const order = ['beginner', 'core', 'upper', 'lower', 'hiit', 'desk', 'morning', 'sleep'];
+    return planById(order[(new Date().getDay() + 6) % 7]) || PLANS[0];
+  }
+  function planById(id) { return planMap[id]; }
+
+  function viewHome() {
+    const now = new Date();
+    const hr = now.getHours();
+    const greet = hr < 6 ? '夜深了' : hr < 11 ? '早上好' : hr < 14 ? '中午好' : hr < 18 ? '下午好' : '晚上好';
+    const wk = weeklyRecords();
+    const done = wk.length;
+    const goal = state.weeklyGoal;
+    const pct = clamp(done / goal, 0, 1);
+    const C = 2 * Math.PI * 80;
+    const rec = recommendedPlan();
+    const st = planStats(rec);
+    const totalMin = state.records.reduce((a, r) => a + (r.minutes || 0), 0);
+    const streak = streakDays();
+
+    const ring = '<div class="ring-box"><svg viewBox="0 0 190 190"><circle class="ring-track" cx="95" cy="95" r="80"/>' +
+      '<circle class="ring-fill" cx="95" cy="95" r="80" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/></svg>' +
+      '<div class="ring-center"><div class="ring-num">' + done + '<small>/' + goal + '</small></div><div class="ring-label">本周训练 · 次</div></div></div>';
+
+    const hero = '<section class="hero"><div class="hero-content">' +
+      '<div class="hero-eyebrow"><span class="live"></span>今日推荐 · ' + rec.name + '</div>' +
+      '<h2>把身体，练成<em>你喜欢的样子</em>。</h2>' +
+      '<p class="hero-desc">' + rec.desc + '</p>' +
+      '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="' + rec.id + '">' + icon('play') + '开始今日训练</button>' +
+      '<button class="btn btn-ghost" data-action="nav" data-view="body">' + icon('body') + '浏览动作库</button></div>' +
+      '<div class="hero-rec">' + icon('timer') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · ' + DIFF_LABEL[rec.level] + '</span></div>' +
+      '</div>' + ring + '</section>';
+
+    const stats = '<div class="stats-row">' +
+      '<div class="stat"><span class="stat-ico">' + icon('calendar') + '</span><div><div class="stat-val">' + done + '<small>次</small></div><div class="stat-label">本周训练</div></div></div>' +
+      '<div class="stat"><span class="stat-ico blue">' + icon('clock') + '</span><div><div class="stat-val">' + totalMin + '<small>分钟</small></div><div class="stat-label">累计训练时长</div></div></div>' +
+      '<div class="stat"><span class="stat-ico orange">' + icon('flame') + '</span><div><div class="stat-val">' + streak + '<small>天</small></div><div class="stat-label">连续打卡</div></div></div></div>';
+
+    const parts = '<div class="sec-head"><div><h2><span class="dot"></span>练哪里</h2><div class="sec-sub">点选肌群，直接看对应的动作与教学</div></div>' +
+      '<button class="sec-link" data-action="nav" data-view="body">全部 ' + EXERCISES.length + ' 个动作' + icon('arrow-right') + '</button></div>' +
+      '<div class="parts-grid">' + PART_KEYS.map((k) => {
+        const p = PARTS[k];
+        const cnt = EXERCISES.filter((e) => e.part === k || e.also.indexOf(k) > -1).length;
+        return '<button class="part-tile part-' + k + '" data-action="goto-part" data-part="' + k + '">' +
+          '<span class="pt-glyph">' + p.name.charAt(0) + '</span>' +
+          '<span class="pt-arrow">' + icon('arrow-right') + '</span>' +
+          '<div class="pt-name"><i></i>' + p.name + '</div><div class="pt-sub">' + p.sub.split(' · ')[0] + ' · ' + cnt + ' 个动作</div></button>';
+      }).join('') + '</div>';
+
+    const hotIds = ['beginner', 'hiit', 'core', 'upper', 'lower'];
+    const hot = '<div class="sec-head"><div><h2><span class="dot"></span>热门跟练</h2><div class="sec-sub">跟着计时器练，每个动作自动切换与休息</div></div>' +
+      '<button class="sec-link" data-action="nav" data-view="plans">全部 ' + PLANS.length + ' 套课程' + icon('arrow-right') + '</button></div>' +
+      '<div class="poster-row">' + hotIds.map((id) => posterButton(planMap[id])).join('') + '</div>';
+
+    const teaserIds = ['deficit', 'bodyweight', 'spot'];
+    const teasers = '<div class="sec-head"><div><h2><span class="dot"></span>身材管理知识</h2><div class="sec-sub">先懂原理，再谈坚持</div></div>' +
+      '<button class="sec-link" data-action="nav" data-view="knowledge">更多知识 & 算一算' + icon('arrow-right') + '</button></div>' +
+      '<div class="know-teasers">' + teaserIds.map((id) => {
+        const t = KNOW_TOPICS.filter((x) => x.id === id)[0];
+        if (!t) return '';
+        return '<button class="know-teaser" data-action="goto-topic" data-topic="' + t.id + '"><span class="tag">' + t.tag + '</span>' +
+          '<h3>' + t.title + '</h3><p>' + t.summary + '</p><span class="kt-more">' + t.read + '读完' + icon('arrow-right') + '</span></button>';
+      }).join('') + '</div>';
+
+    /* 饮食搭配入口：按当前目标推荐今日餐单，点进去看完整搭配与菜品库 */
+    const DD = dietData();
+    let dietTeaser = '';
+    if (DD) {
+      const dgk = dietGoalKey();
+      const dtg = dietTargets(dgk);
+      const dpick = dietPickMenu(DD, dgk);
+      if (dpick) {
+        const mainDishes = dpick.meals.map(function (m) { return m.dishes[0] ? m.dishes[0].n : ''; }).filter(Boolean).slice(0, 3).join(' · ');
+        dietTeaser = '<div class="sec-head"><div><h2><span class="dot"></span>今天吃什么</h2><div class="sec-sub">' + DD.goals[dgk].short + '餐 · 一日搭配照着吃</div></div>' +
+          '<button class="sec-link" data-action="nav" data-view="knowledge" data-tab="diet">饮食搭配 · 菜品库' + icon('arrow-right') + '</button></div>' +
+          '<button class="home-diet" data-action="nav" data-view="knowledge" data-tab="diet">' +
+          '<div class="hd-left"><span class="hd-tag">' + DD.goals[dgk].short + ' · ' + esc(dpick.menu.title) + '</span>' +
+          '<b>每日 ' + dtg.target + ' 千卡 · 蛋白 ' + dtg.protein + 'g</b>' +
+          '<p>' + esc(mainDishes) + '</p></div>' +
+          '<div class="hd-right"><span class="hd-go">看搭配' + icon('arrow-right') + '</span></div></button>';
+      }
+    }
+
+    /* 办公室久坐轻健身入口：短视频同款坐姿小动作（抬脚尖 / 提踵 / 抬臀 / 坐姿抬腿） */
+    const officePlan = planById('office');
+    let office = '';
+    if (officePlan) {
+      const offIds = ['seated-toe-raise', 'seated-heel-raise', 'seated-hip-lift', 'seated-leg-raise'];
+      const offChips = offIds.filter((id) => exMap[id]).map((id) => {
+        const e = exMap[id];
+        return '<button class="ho-chip" data-action="open-ex" data-id="' + id + '">' +
+          '<span class="ho-chip-ico">' + icon(exGlyph(e)) + '</span>' +
+          '<span class="ho-chip-main"><b>' + e.name + '</b><small>' + e.targets.split(' · ')[0] + '</small></span></button>';
+      }).join('');
+      office = '<div class="sec-head"><div><h2><span class="dot"></span>上班也能练</h2><div class="sec-sub">办公室久坐轻健身 · 不用换衣服、不占地方，坐着就能做</div></div>' +
+        '<button class="sec-link" data-action="open-plan" data-id="office">看课程安排' + icon('arrow-right') + '</button></div>' +
+        '<div class="home-office"><div class="ho-head"><div class="ho-info"><span class="ho-tag">久坐族 · ' + planStats(officePlan).minutes + ' 分钟 · ' + planStats(officePlan).sets + ' 个坐姿动作</span>' +
+        '<b>抬脚尖、提踵、夹臀抬离椅面：把久坐僵住的臀腿和上背叫醒</b>' +
+        '<p>午休或下班前跟着计时器做完，全程坐着或只用一把椅子</p></div>' +
+        '<button class="btn btn-primary btn-sm" data-action="start-plan" data-id="office">' + icon('play') + '开始轻练</button></div>' +
+        '<div class="ho-chips">' + offChips + '</div></div>';
+    }
+
+    return topbar({
+      eyebrow: fmtShortDate(now),
+      title: greet + '，今天也要好好练',
+      sub: '无器材、不限场地，把碎片时间变成看得见的变化',
+      right: '<span class="pill accent">' + icon('flame') + '连续打卡 ' + streak + ' 天</span>'
+    }) + installTipHTML() + hero + stats + office + parts + hot + dietTeaser + teasers + footNote();
+  }
+
+  /* ================= 练哪里（身体地图 + 动作库） ================= */
+  function partExerciseGroups(part) {
+    const prim = EXERCISES.filter((e) => e.part === part);
+    const sec = EXERCISES.filter((e) => e.part !== part && e.also.indexOf(part) > -1);
+    return { prim: prim, sec: sec };
+  }
+  function exCardHTML(ex, isSecondary) {
+    return '<button class="ex-card" data-action="open-ex" data-id="' + ex.id + '">' +
+      '<span class="ex-thumb part-' + ex.part + '">' + icon(exGlyph(ex)) + '</span>' +
+      '<span class="ex-info"><span class="ex-name">' + ex.name + (isSecondary ? '<span class="mini-tag">协同</span>' : '') + '</span>' +
+      '<span class="ex-meta">' + ex.targets + '</span></span>' +
+      '<span class="ex-right">' + diffBadge(ex.diff) + '<span class="ex-gear">' + ex.gear + '</span></span></button>';
+  }
+  function exerciseListHTML() {
+    const q = state.search.trim().toLowerCase();
+    const df = state.diffFilter;
+    let items = [];
+    if (q) {
+      items = EXERCISES.filter((e) => {
+        const hay = (e.name + ' ' + e.targets + ' ' + e.type + ' ' + e.gear + ' ' + PARTS[e.part].name + ' ' + e.also.map((p) => PARTS[p].name).join(' ')).toLowerCase();
+        return hay.indexOf(q) > -1;
+      }).map((e) => ({ ex: e, sec: e.part !== state.bodyPart && e.also.indexOf(state.bodyPart) > -1 }));
+      if (df) items = items.filter((x) => x.ex.diff === df);
+    } else {
+      const g = partExerciseGroups(state.bodyPart);
+      items = g.prim.map((e) => ({ ex: e, sec: false })).concat(g.sec.map((e) => ({ ex: e, sec: true })));
+      if (df) items = items.filter((x) => x.ex.diff === df);
+    }
+    if (!items.length) {
+      return '<div class="empty"><b>没有找到匹配的动作</b>换个关键词，或点「全部」难度试试</div>';
+    }
+    return items.map((it) => exCardHTML(it.ex, it.sec)).join('');
+  }
+  function viewBody() {
+    const part = state.bodyPart;
+    const meta = PARTS[part];
+    const g = partExerciseGroups(part);
+    const q = state.search.trim();
+    const count = q ? $$('#ex-list .ex-card').length : (g.prim.length + g.sec.length);
+    const diffChips = [[0, '全部'], [1, '入门'], [2, '进阶'], [3, '高阶']].map((d) =>
+      '<button class="chip diff-chip' + (state.diffFilter === d[0] ? ' active' : '') + '" data-action="diff-filter" data-diff="' + d[0] + '">' + d[1] + '</button>').join('');
+
+    const partChips = PART_KEYS.map((k) =>
+      '<button class="chip' + (state.bodyPart === k ? ' active' : '') + '" data-action="set-part" data-part="' + k + '">' + PARTS[k].name + '</button>').join('');
+
+    const seg = '<div class="seg" role="tablist" aria-label="正反面切换">' +
+      '<button class="' + (state.bodySide === 'front' ? 'active' : '') + '" data-action="set-side" data-side="front">正面</button>' +
+      '<button class="' + (state.bodySide === 'back' ? 'active' : '') + '" data-action="set-side" data-side="back">背面</button></div>';
+
+    const panel = '<div class="part-panel"><div class="pp-head"><span class="pp-name">' + meta.name + '</span><span class="pp-en">' + meta.en + '</span></div>' +
+      '<div class="pp-sub">' + meta.sub + '</div>' +
+      '<p class="pp-intro">' + meta.intro + '</p>' +
+      '<ul class="key-list">' + meta.keys.map((k) => '<li>' + icon('check') + '<span>' + k + '</span></li>').join('') + '</ul>' +
+      '<div class="pp-count">主练动作 <b>' + g.prim.length + '</b> 个 · 协同参与 <b>' + g.sec.length + '</b> 个</div></div>';
+
+    const mapCard = '<div class="card bodymap-card"><div class="bodymap-head"><span class="pill accent">' + meta.name + ' · ' + meta.sub.split(' · ')[0] + '</span>' + seg + '</div>' +
+      '<div class="bodymap-stage" id="bm-stage">' + bodySVG(state.bodySide) + '<div class="bm-hover" id="bm-hover"></div></div>' +
+      '<div class="bm-hint">点按身体上的肌群即可切换 · 绿光为当前部位</div>' + panel + partDemoHTML(part) + '</div>';
+
+    const mainCol = '<div class="body-main"><div class="chips body-chips">' + partChips + '</div>' +
+      '<div class="toolbar"><div class="search-box">' + icon('search') +
+      '<input id="ex-search" type="search" placeholder="搜索动作：俯卧撑 / 臀 / 拉伸…" value="' + esc(state.search) + '" autocomplete="off" aria-label="搜索动作"></div>' +
+      '<div class="chips">' + diffChips + '</div></div>' +
+      '<div class="ex-list" id="ex-list">' + exerciseListHTML() + '</div></div>';
+
+    return topbar({
+      eyebrow: 'BODY MAP · 练哪里 · 怎么练',
+      title: '点一点身体，看该练什么、怎么练',
+      sub: '正面与背面可切换；每个部位都有循环动态示范，动作详情里可逐帧看讲解、点步骤定格',
+      right: '<span class="pill hide-sm">' + icon('dumbbell') + '共 ' + EXERCISES.length + ' 个无器材动作</span>'
+    }) + '<div class="body-layout">' + mapCard + mainCol + '</div>' + footNote();
+  }
+  function refreshBodyList() {
+    $$('.diff-chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.diff) === state.diffFilter));
+    const list = $('#ex-list');
+    if (list) list.innerHTML = exerciseListHTML();
+  }
+  function setPart(part) {
+    if (!PARTS[part]) return;
+    state.bodyPart = part;
+    if (PARTS[part].side) state.bodySide = PARTS[part].side;
+    state.search = '';
+    state.diffFilter = 0;
+    state.bodyDemo = '';
+    renderView();
+  }
+
+  /** 「练哪里」页的部位动态示范：可切换该部位下的动作，先看示范再看文字 */
+  function partDemoHTML(part) {
+    const g = partExerciseGroups(part);
+    const ids = g.prim.concat(g.sec).filter((e) => animSpec(e.id)).map((e) => e.id);
+    if (!ids.length) return '';
+    let id = state.bodyDemo;
+    if (ids.indexOf(id) < 0) { id = ids[0]; state.bodyDemo = id; }
+    const chips = ids.slice(0, 6).map((x) =>
+      '<button class="pd-chip' + (x === id ? ' active' : '') + '" data-action="part-demo" data-id="' + x + '">' + esc(exMap[x].name) + '</button>').join('');
+    return '<div class="part-demo"><div class="pd-head"><b>' + icon('play') + '部位动态示范</b><span>先看一遍再跟练</span></div>' +
+      '<div class="pd-chips">' + chips + '</div>' + demoCardHTML(id) +
+      '<button class="pd-more" data-action="open-ex" data-id="' + id + '">' + icon('list') + '查看「' + esc(exMap[id].name) + '」逐帧讲解与分步定格' + icon('arrow-right') + '</button></div>';
+  }
+
+  /* ================= 跟练课程 ================= */
+  const PLAN_FILTERS = [
+    { key: 'all', label: '全部' }, { key: '1', label: '入门' }, { key: '2', label: '进阶' }, { key: '3', label: '高阶' },
+    { key: 'stretch', label: '拉伸放松' }, { key: 'burn', label: '燃脂心肺' }, { key: 'office', label: '办公室轻练' }
+  ];
+  function filteredPlans() {
+    const f = state.planFilter;
+    return PLANS.filter((p) => {
+      if (f === 'all') return true;
+      if (f === '1' || f === '2' || f === '3') return p.level === Number(f);
+      if (f === 'stretch') return p.focus.indexOf('拉伸') > -1;
+      if (f === 'burn') return p.focus.indexOf('燃脂') > -1 || p.focus.indexOf('心肺') > -1;
+      if (f === 'office') return p.id === 'office' || p.focus.indexOf('办公室') > -1;
+      return true;
+    });
+  }
+  function viewPlans() {
+    const chips = PLAN_FILTERS.map((f) => '<button class="chip' + (state.planFilter === f.key ? ' active' : '') + '" data-action="plan-filter" data-filter="' + f.key + '">' + f.label + '</button>').join('');
+    const cards = filteredPlans().map((p) => {
+      const st = planStats(p);
+      return '<div class="plan-card">' + posterButton(p) +
+        '<div class="plan-meta-row"><span>' + icon('timer') + st.sets + ' 个动作</span><span>' + icon('flame') + st.kcal + ' 千卡</span><span>' + icon('target') + p.focus.join(' / ') + '</span></div></div>';
+    }).join('');
+    return topbar({
+      eyebrow: 'WORKOUT PLANS · 跟练',
+      title: '选一节课，跟着计时器做完它',
+      sub: '每个动作自动倒计时、自动切换与休息，动作卡点开可看详细教学',
+      right: '<span class="pill hide-sm accent">' + icon('bolt') + PLANS.length + ' 套课程 · 全部无器材</span>'
+    }) + '<div class="chips" style="margin-bottom:18px">' + chips + '</div>' +
+      '<div class="plans-grid">' + (cards || '<div class="empty" style="grid-column:1/-1"><b>这个筛选下暂时没有课程</b>换个分类看看</div>') + '</div>' + footNote();
+  }
+
+  /* ================= 弹层：动作详情 / 课程详情 ================= */
+  function pushSheet(item) { state.sheetStack.push(item); renderSheet(); ensureBackGuard(); }
+  function popSheet() { state.sheetStack.pop(); renderSheet(); }
+  function closeSheet() { state.sheetStack = []; renderSheet(); }
+
+  function renderSheet() {
+    const root = $('#sheet-root');
+    if (SPEAK_DETAIL) { resetSpeakDetail(); if (window.FitVoice) window.FitVoice.stop(); }
+    if (window.FitAnim) window.FitAnim.destroyIn(root);
+    const top0 = state.sheetStack[state.sheetStack.length - 1];
+    if (!top0 || top0.type !== 'login') stopLoginCooldown();   /* 登录面板关闭时停止重发倒计时 */
+    if (!state.sheetStack.length) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
+    const top = state.sheetStack[state.sheetStack.length - 1];
+    if (top.type === 'ex' && exMap[top.id]) root.innerHTML = exerciseSheetHTML(exMap[top.id]);
+    else if (top.type === 'plan' && planMap[top.id]) root.innerHTML = planSheetHTML(planMap[top.id]);
+    else if (top.type === 'install') root.innerHTML = installGuideSheetHTML();
+    else if (top.type === 'login') root.innerHTML = loginSheetHTML();
+    else if (top.type === 'bodylog') root.innerHTML = bodyLogSheetHTML();
+    else if (top.type === 'trend') root.innerHTML = trendSheetHTML();
+    else { state.sheetStack.pop(); root.innerHTML = ''; }
+    document.body.style.overflow = 'hidden';
+    const scroller = $('.sheet-scroll', root);
+    if (scroller) scroller.scrollTop = 0;
+    mountDemos(root);
+    syncAngleNotes(root);
+  }
+
+  function exerciseSheetHTML(ex) {
+    const meta = PARTS[ex.part];
+    const tags = '<span class="eh-tag">' + meta.name + '</span>' +
+      ex.also.map((p) => '<span class="eh-tag">协同 · ' + PARTS[p].name + '</span>').join('') +
+      '<span class="eh-tag">' + ex.type + '</span>';
+    const steps = ex.steps.map((s) => '<li><span>' + s + '</span></li>').join('');
+    const sp = animSpec(ex.id);
+    const demoCard = demoCardHTML(ex.id);
+    const stepBlock = sp
+      ? demoStepsHTML(ex) + '<div class="demo-steps-hint">' + icon('info') +
+        '<span>点任意一步，上方示范会定格在该步姿势；看完点示范卡上的播放键继续循环，或用 0.5× 慢放细看。</span></div>'
+      : '<ol class="steps">' + steps + '</ol>';
+    const cues = ex.cues.map((c) => '<li>' + icon('check') + '<span>' + c + '</span></li>').join('');
+    const mistakes = ex.mistakes.map((m) => {
+      const parts = m.split('→');
+      return '<li><span class="m-x">' + icon('x') + '</span><span><b>' + (parts[0] || '').trim() + '</b>' +
+        (parts[1] ? ' <span class="m-fix">→ ' + parts.slice(1).join('→').trim() + '</span>' : '') + '</span></li>';
+    }).join('');
+    const alts = (ex.alt || []).filter((id) => exMap[id]).map((id) =>
+      '<button class="alt-chip" data-action="open-ex" data-id="' + id + '">' + icon('swap') + exMap[id].name + '</button>').join('');
+
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(ex.name) + ' 动作详情">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">' + SHEET_TITLE + '</span><span class="pill">' + DIFF_LABEL[ex.diff] + '</span></div>' +
+      '<div class="sheet-scroll">' +
+      '<div class="ex-hero part-' + ex.part + '"><div class="eh-glyph">' + icon(exGlyph(ex)) + '</div>' +
+      '<div class="eh-tags">' + tags + '</div><h2>' + ex.name + '</h2><div class="eh-targets">' + ex.targets + '</div></div>' +
+      (demoCard ? '<div class="ex-demo-sec">' + demoCard + '</div>' : '') +
+      '<div class="info-grid">' +
+      '<div class="info-cell"><div class="ic-label">' + icon('list') + '建议组次</div><div class="ic-val">' + ex.rec + '</div></div>' +
+      '<div class="info-cell"><div class="ic-label">' + icon('bolt') + '难度</div><div class="ic-val">' + DIFF_LABEL[ex.diff] + '</div></div>' +
+      '<div class="info-cell"><div class="ic-label">' + icon('shield') + '所需器械</div><div class="ic-val">' + ex.gear + '</div></div></div>' +
+      '<p class="ex-lead">' + ex.intro + '</p>' +
+      detailPanelHTML(ex) +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('list') + '</span>' +
+      (sp ? '分步讲解 · 点步骤定格' : '动作步骤') +
+      '<span class="h-count">' + (sp ? ex.steps.length + ' 步 · 与示范联动' : ex.steps.length + ' 步') + '</span></h4>' + stepBlock + '</div>' +
+      '<div class="ex-sec"><div class="callout"><span class="co-ico">' + icon('wind') + '</span><div><b>呼吸节奏</b><p>' + ex.breath + '</p></div></div></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('check') + '</span>动作要点<span class="h-count">做到这几点，效果翻倍</span></h4><ul class="cue-list">' + cues + '</ul></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('alert') + '</span>常见错误与纠正<span class="h-count">' + ex.mistakes.length + ' 个高频坑</span></h4><ul class="mistake-list">' + mistakes + '</ul></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('trend-up') + '</span>进阶与降阶</h4><div class="two-col">' +
+      '<div class="prog-card up"><div class="pc-head">' + icon('trend-up') + '想要更难</div><p>' + ex.progress + '</p></div>' +
+      '<div class="prog-card down"><div class="pc-head">' + icon('trend-down') + '退阶选择</div><p>' + ex.regress + '</p></div></div></div>' +
+      (alts ? '<div class="ex-sec"><h4><span class="h-ico">' + icon('swap') + '</span>替代动作</h4><div class="alt-chips">' + alts + '</div></div>' : '') +
+      '</div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>' + ex.name + '</b><span>3 组 × ' + ex.perSet + ' 秒 · 组间休息 20 秒</span></div>' +
+      '<button class="btn btn-primary" data-action="start-ex" data-id="' + ex.id + '">' + icon('play') + '开始跟练</button></div>' +
+      '</div></div>';
+  }
+
+  function planSheetHTML(plan) {
+    const st = planStats(plan);
+    let no = 0;
+    const rows = plan.items.map((it) => {
+      if (it.rest != null) {
+        return '<div class="plan-item rest"><span class="pi-no">' + icon('wind') + '</span><span class="pi-main"><span class="pi-name">休息 ' + it.rest + ' 秒 · 放慢呼吸，准备下一个动作</span></span></div>';
+      }
+      const ex = exMap[it.ex];
+      if (!ex) return '';
+      no++;
+      return '<button class="plan-item" data-action="open-ex" data-id="' + ex.id + '"><span class="pi-no">' + pad2(no) + '</span>' +
+        '<span class="pi-main"><span class="pi-name">' + ex.name + '</span><span class="pi-sub">' + ex.targets + '</span></span>' +
+        '<span class="pi-sec">' + it.sec + ' 秒</span></button>';
+    }).join('');
+
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(plan.name) + ' 课程详情">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">课程详情</span><span class="pill accent">' + DIFF_LABEL[plan.level] + '</span></div>' +
+      '<div class="sheet-scroll">' +
+      '<div class="poster plan-hero theme-' + plan.theme + '">' + posterInner(plan).replace('poster-name">' + plan.name, 'poster-name">' + plan.name) + '</div>' +
+      '<div class="plan-meta">' +
+      '<span class="pm-item">' + icon('timer') + '约 ' + st.minutes + ' 分钟</span>' +
+      '<span class="pm-item">' + icon('flame') + '约 ' + st.kcal + ' 千卡</span>' +
+      '<span class="pm-item">' + icon('dumbbell') + st.sets + ' 个动作</span>' +
+      '<span class="pm-item">' + icon('wind') + '休息共 ' + st.rest + ' 秒</span></div>' +
+      '<p class="plan-desc">' + plan.desc + '</p>' +
+      '<div class="plan-suit">' + icon('info') + '<div><b>适合人群：</b>' + plan.suitable + '<br><b>训练提示：</b>动作过程中出现关节刺痛、头晕请立即停止；点任意动作可查看详细教学。</div></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('list') + '</span>训练流程<span class="h-count">' + st.sets + ' 个动作 · ' + st.blocks + ' 个环节</span></h4><div class="plan-items">' + rows + '</div></div>' +
+      '</div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>' + plan.name + '</b><span>约 ' + st.minutes + ' 分钟 · ' + st.sets + ' 个动作 · ' + st.kcal + ' 千卡</span></div>' +
+      '<button class="btn btn-primary" data-action="start-plan" data-id="' + plan.id + '">' + icon('play') + '开始跟练</button></div>' +
+      '</div></div>';
+  }
+
+  /* ================= 知识 ================= */
+  function viewKnowledge() {
+    const tabs = [
+      { key: 'diet', label: '饮食', icon: 'food' },
+      { key: 'cards', label: '知识卡片', icon: 'book' },
+      { key: 'calc', label: '算一算', icon: 'calc' },
+      { key: 'quiz', label: '小测', icon: 'quiz' }
+    ].map((t) => '<button class="' + (state.kTab === t.key ? 'active' : '') + '" data-action="k-tab" data-tab="' + t.key + '">' + icon(t.icon) + t.label + '</button>').join('');
+
+    let body = '';
+    if (state.kTab === 'diet') body = dietViewHTML();
+    else if (state.kTab === 'cards') body = knowledgeCardsHTML();
+    else if (state.kTab === 'calc') body = knowledgeCalcHTML();
+    else body = knowledgeQuizHTML();
+
+    return topbar({
+      eyebrow: 'KNOWLEDGE · 身材管理',
+      title: '懂原理，才不会被「7 天瘦 10 斤」割韭菜',
+      sub: '减脂餐 / 增肌餐搭配 + 12 张知识卡 + 热量计算器 + 5 道小测，全部围绕无器材、可持续的身材管理',
+      right: ''
+    }) + '<div class="subtabs">' + tabs + '</div><div id="k-body">' + body + '</div>' + footNote();
+  }
+
+  function knowledgeCardsHTML() {
+    return '<div class="topics-grid">' + KNOW_TOPICS.map((t, i) => {
+      const open = !!state.openTopics[t.id];
+      return '<div class="topic' + (open ? ' open' : '') + '" id="topic-' + t.id + '">' +
+        '<button class="topic-head" data-action="toggle-topic" data-id="' + t.id + '" aria-expanded="' + open + '">' +
+        '<div class="topic-top"><span class="tag">' + t.tag + '</span><span class="t-right">' + t.read + '<span class="topic-chev">' + icon('chevron-down') + '</span></span></div>' +
+        '<h3>' + t.title + '</h3><div class="t-summary">' + t.summary + '</div></button>' +
+        '<div class="topic-body"><ul>' + t.points.map((p) => '<li><span>' + p + '</span></li>').join('') + '</ul>' +
+        '<div class="topic-action"><b>今天就能做：</b>' + t.action + '</div></div></div>';
+    }).join('') + '</div>';
+  }
+
+  function knowledgeCalcHTML() {
+    const u = state.user;
+    const acts = [
+      [1.2, '久坐 · 几乎不运动'], [1.375, '轻度活动 · 每周 1–3 次训练'], [1.55, '中度活动 · 每周 3–5 次训练'], [1.725, '高度活动 · 每周 6–7 次训练']
+    ];
+    const segBtn = (key, val, label) => '<button type="button" class="' + (String(u[key]) === String(val) ? 'active' : '') + '" data-action="set-user" data-key="' + key + '" data-val="' + val + '">' + label + '</button>';
+    return '<div class="calc-layout">' +
+      '<div class="card calc-form"><h3>输入你的身体数据</h3><div class="cf-sub">' + (CLOUD.on ? '只用于估算；登录后随档案同步到你的云端账号，未登录或未开启同步时只保存在本机' : '只用于估算，不会上传到任何服务器') + '</div>' +
+      '<div class="field"><label>性别</label><div class="seg">' + segBtn('sex', 'f', '女') + segBtn('sex', 'm', '男') + '</div></div>' +
+      '<div class="field-row"><div class="field"><label for="calc-age">年龄</label><div class="input-wrap"><input class="input" id="calc-age" type="number" inputmode="numeric" min="12" max="90" value="' + esc(u.age) + '"><span class="unit">岁</span></div></div>' +
+      '<div class="field"><label for="calc-height">身高</label><div class="input-wrap"><input class="input" id="calc-height" type="number" inputmode="decimal" min="120" max="230" value="' + esc(u.height) + '"><span class="unit">cm</span></div></div></div>' +
+      '<div class="field-row"><div class="field"><label for="calc-weight">体重</label><div class="input-wrap"><input class="input" id="calc-weight" type="number" inputmode="decimal" min="30" max="250" value="' + esc(u.weight) + '"><span class="unit">kg</span></div></div>' +
+      '<div class="field"><label for="calc-activity">日常活动量</label><select class="input" id="calc-activity">' +
+      acts.map((a) => '<option value="' + a[0] + '"' + (Math.abs(Number(u.activity) - a[0]) < 0.01 ? ' selected' : '') + '>' + a[1] + '</option>').join('') + '</select></div></div>' +
+      '<div class="field" style="margin-bottom:0"><label>你的目标</label><div class="seg">' + segBtn('goal', 'lose', '减脂') + segBtn('goal', 'maintain', '维持') + segBtn('goal', 'gain', '增肌') + '</div></div>' +
+      '</div>' +
+      '<div class="card calc-result"><h3>你的身材管理数字</h3><div id="calc-result"></div></div></div>';
+  }
+
+  function updateCalc() {
+    const box = $('#calc-result');
+    if (!box) return;
+    const age = parseFloat(($('#calc-age') || {}).value);
+    const height = parseFloat(($('#calc-height') || {}).value);
+    const weight = parseFloat(($('#calc-weight') || {}).value);
+    const actEl = $('#calc-activity');
+    const activity = actEl ? parseFloat(actEl.value) : state.user.activity;
+    if (!isFinite(age) || !isFinite(height) || !isFinite(weight) || age < 12 || age > 90 || height < 120 || height > 230 || weight < 30 || weight > 250) {
+      box.innerHTML = '<div class="calc-error">请输入合理的数值：年龄 12–90 岁，身高 120–230 cm，体重 30–250 kg。</div>';
+      return;
+    }
+    const isMale = state.user.sex === 'm';
+    const goal = state.user.goal;
+    const bmi = weight / Math.pow(height / 100, 2);
+    const bmr = isMale ? 10 * weight + 6.25 * height - 5 * age + 5 : 10 * weight + 6.25 * height - 5 * age - 161;
+    const tdee = bmr * activity;
+    let target, goalTag, goalCls = 'hl';
+    if (goal === 'lose') {
+      target = round10(Math.max(tdee * 0.8, bmr * 1.05));
+      goalTag = '减脂 · 每日缺口约 ' + Math.max(0, Math.round(tdee - target)) + ' 千卡';
+    } else if (goal === 'gain') {
+      target = round10(tdee * 1.1);
+      goalTag = '增肌 · 每日盈余约 ' + Math.round(target - tdee) + ' 千卡';
+    } else {
+      target = round10(tdee);
+      goalTag = '维持当前体重';
+    }
+    const proteinPerKg = goal === 'lose' ? 1.6 : goal === 'gain' ? 1.8 : 1.2;
+    const protein = Math.round(weight * proteinPerKg);
+    const fat = Math.round(weight * 0.9);
+    let carb = Math.round((target - protein * 4 - fat * 9) / 4);
+    if (carb < 50) carb = 50;
+    const pCal = protein * 4, fCal = fat * 9, cCal = carb * 4, sumCal = pCal + fCal + cCal;
+    const pW = Math.round(pCal / sumCal * 100), fW = Math.round(fCal / sumCal * 100), cW = Math.max(0, 100 - pW - fW);
+
+    let bmiTag, bmiCls = '';
+    if (bmi < 18.5) { bmiTag = '偏瘦'; bmiCls = ' blue'; }
+    else if (bmi < 24) { bmiTag = '正常范围'; }
+    else if (bmi < 28) { bmiTag = '超重'; bmiCls = ' warn'; }
+    else { bmiTag = '肥胖'; bmiCls = ' warn'; }
+
+    box.innerHTML =
+      '<div class="res-cards">' +
+      '<div class="res-card"><div class="rc-label">BMI 身体质量指数</div><div class="rc-val">' + bmi.toFixed(1) + '<small>kg/m²</small></div><span class="rc-tag' + bmiCls + '">' + bmiTag + '</span></div>' +
+      '<div class="res-card"><div class="rc-label">基础代谢 BMR</div><div class="rc-val">' + Math.round(bmr) + '<small>千卡/天</small></div><span class="rc-tag blue">静息也要消耗</span></div>' +
+      '<div class="res-card"><div class="rc-label">每日总消耗 TDEE</div><div class="rc-val">' + Math.round(tdee) + '<small>千卡/天</small></div><span class="rc-tag">含日常活动与训练</span></div>' +
+      '<div class="res-card hl"><div class="rc-label">建议每日摄入</div><div class="rc-val">' + target + '<small>千卡/天</small></div><span class="rc-tag">' + goalTag + '</span></div>' +
+      '</div>' +
+      '<div class="macro">' +
+      '<div style="font-size:12.5px;color:var(--muted);font-weight:700;display:flex;justify-content:space-between"><span>三大营养素分配</span><span style="color:var(--dim);font-weight:600">每日约 ' + sumCal + ' 千卡</span></div>' +
+      '<div class="macro-row p"><span class="m-name">蛋白质</span><span class="macro-bar"><i style="width:' + pW + '%"></i></span><span class="m-val">' + protein + ' g · ' + pW + '%</span></div>' +
+      '<div class="macro-row f"><span class="m-name">脂肪</span><span class="macro-bar"><i style="width:' + fW + '%"></i></span><span class="m-val">' + fat + ' g · ' + fW + '%</span></div>' +
+      '<div class="macro-row c"><span class="m-name">碳水</span><span class="macro-bar"><i style="width:' + cW + '%"></i></span><span class="m-val">' + carb + ' g · ' + cW + '%</span></div>' +
+      '</div>' +
+      '<div class="calc-note"><b>怎么用这组数字：</b>蛋白质约等于每餐一掌心高蛋白食物（全天分 3–4 餐，每餐约 ' + Math.round(protein / 4) + ' g）；主食约 ' + carb + ' g 碳水 ≈ ' + Math.round(carb / 30) + ' 拳熟米饭的量级。减脂期摄入不要低于基础代谢，每周减重 0.5%–1% 体重最稳妥。<br><b>估算说明：</b>BMR 采用 Mifflin-St Jeor 公式，TDEE = BMR × 活动系数；BMI 采用中国成人标准（正常 18.5–23.9，超重 24–27.9，肥胖 ≥28）。肌肉量高的人 BMI 可能被高估；孕产期、慢病人群、未成年人请先咨询医生或注册营养师。</div>';
+  }
+
+  /* ================= 饮食搭配（js/diet-data.js） ================= */
+  const DIET_SPLIT = [
+    { key: 'breakfast', name: '早餐', kcal: 0.28, protein: 0.25 },
+    { key: 'lunch', name: '午餐', kcal: 0.36, protein: 0.30 },
+    { key: 'dinner', name: '晚餐', kcal: 0.28, protein: 0.27 },
+    { key: 'snack', name: '加餐', kcal: 0.08, protein: 0.18 }
+  ];
+  function dietData() { return window.FIT_DIET || null; }
+  function dietGoalKey() {
+    if (state.dietGoal === 'lose' || state.dietGoal === 'maintain' || state.dietGoal === 'gain') return state.dietGoal;
+    if (state.user.goal === 'lose' || state.user.goal === 'maintain' || state.user.goal === 'gain') return state.user.goal;
+    return 'lose';
+  }
+  /** 用与热量计算器相同的公式，按指定的饮食目标算出每日目标（数据不合法时退回默认身体数据） */
+  function dietTargets(goalKey) {
+    let u = state.user;
+    let rawAge = parseFloat(u.age), rawHeight = parseFloat(u.height), rawWeight = parseFloat(u.weight), rawAct = parseFloat(u.activity);
+    const valid = isFinite(rawAge) && rawAge >= 12 && rawAge <= 90 && isFinite(rawHeight) && rawHeight >= 120 && rawHeight <= 230 &&
+      isFinite(rawWeight) && rawWeight >= 30 && rawWeight <= 250;
+    if (!valid) u = DEFAULT_USER;
+    const age = parseFloat(u.age), height = parseFloat(u.height), weight = parseFloat(u.weight);
+    const activity = isFinite(parseFloat(u.activity)) ? parseFloat(u.activity) : 1.375;
+    const isMale = u.sex === 'm';
+    const goal = goalKey || dietGoalKey();
+    const bmi = weight / Math.pow(height / 100, 2);
+    const bmr = isMale ? 10 * weight + 6.25 * height - 5 * age + 5 : 10 * weight + 6.25 * height - 5 * age - 161;
+    const tdee = bmr * activity;
+    let target, delta, deltaLabel;
+    if (goal === 'lose') {
+      target = round10(Math.max(tdee * 0.8, bmr * 1.05));
+      delta = Math.max(0, Math.round(tdee - target));
+      deltaLabel = '缺口约 ' + delta + ' 千卡';
+    } else if (goal === 'gain') {
+      target = round10(tdee * 1.1);
+      delta = Math.round(target - tdee);
+      deltaLabel = '盈余约 ' + delta + ' 千卡';
+    } else {
+      target = round10(tdee);
+      delta = 0;
+      deltaLabel = '收支平衡';
+    }
+    const proteinPerKg = goal === 'lose' ? 1.6 : goal === 'gain' ? 1.8 : 1.2;
+    const protein = Math.round(weight * proteinPerKg);
+    const fat = Math.round(weight * 0.9);
+    let carb = Math.round((target - protein * 4 - fat * 9) / 4);
+    if (carb < 50) carb = 50;
+    return {
+      valid: valid, goal: goal, age: age, height: height, weight: weight, activity: activity, sex: u.sex,
+      bmi: bmi, bmr: Math.round(bmr), tdee: Math.round(tdee), target: target, delta: delta, deltaLabel: deltaLabel,
+      protein: protein, fat: fat, carb: carb, proteinPerKg: proteinPerKg
+    };
+  }
+  function menuTotals(menu) {
+    let kcal = 0, protein = 0;
+    const meals = menu.meals.map(function (m) {
+      let k = 0, g = 0;
+      m.dishes.forEach(function (d) { k += d.k; g += d.g; });
+      kcal += k; protein += g;
+      return { key: m.key, name: m.name, time: m.time, dishes: m.dishes, kcal: k, protein: g };
+    });
+    return { meals: meals, kcal: kcal, protein: protein };
+  }
+  function dietPickMenu(D, goalKey) {
+    const list = (D.menus && D.menus[goalKey]) || [];
+    if (!list.length) return null;
+    const dayNo = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
+    const auto = state.dietMenu < 0;
+    const idx = auto ? (dayNo % list.length) : (((state.dietMenu % list.length) + list.length) % list.length);
+    const menu = list[idx];
+    const t = menuTotals(menu);
+    return { menu: menu, idx: idx, auto: auto, total: list.length, meals: t.meals, kcal: t.kcal, protein: t.protein };
+  }
+  function dietMenuScale(target, kcal) {
+    const s = target / Math.max(1, kcal);
+    return clamp(Math.round(s * 100) / 100, 0.7, 1.8);
+  }
+  function dietStatNum(n) { return Math.round(n).toString(); }
+
+  function dietViewHTML() {
+    const D = dietData();
+    if (!D) return '<div class="card" style="padding:22px">饮食数据加载失败，请刷新页面重试。</div>';
+    const goalKey = dietGoalKey();
+    const goal = D.goals[goalKey];
+    const tg = dietTargets(goalKey);
+    const pick = dietPickMenu(D, goalKey);
+    const scale = pick ? dietMenuScale(tg.target, pick.kcal) : 1;
+    const goalsBar = ['lose', 'maintain', 'gain'].map(function (k) {
+      const g = D.goals[k];
+      return '<button class="diet-goal' + (k === goalKey ? ' active' : '') + '" data-action="diet-goal" data-goal="' + k + '" aria-pressed="' + (k === goalKey) + '">' +
+        '<b>' + g.short + '</b><span>' + esc(g.short2 || g.badge) + '</span></button>';
+    }).join('');
+
+    /* 1. 每日目标 */
+    const hero = '<div class="diet-hero card">' +
+      '<div class="dh-top"><div><span class="dh-eyebrow">DAILY TARGET · 你的每日目标</span>' +
+      '<div class="dh-kcal"><b>' + tg.target + '</b><small>千卡 / 天</small></div>' +
+      '<p class="dh-sub">' + Math.round(tg.height) + 'cm · ' + Math.round(tg.weight) + 'kg · ' + Math.round(tg.age) + ' 岁 · ' + (tg.sex === 'm' ? '男' : '女') + ' · ' + gChip(goalKey) + ' · ' + esc(tg.deltaLabel) + '</p></div>' +
+      '<button class="btn btn-ghost btn-sm" data-action="nav" data-view="knowledge" data-tab="calc">改身体数据</button></div>' +
+      '<div class="dh-macros">' +
+      '<div class="dh-m p"><b>' + tg.protein + '<small>g</small></b><span>蛋白质</span><em>' + tg.proteinPerKg.toFixed(1) + ' g/kg</em></div>' +
+      '<div class="dh-m c"><b>' + tg.carb + '<small>g</small></b><span>碳水</span><em>优先慢碳</em></div>' +
+      '<div class="dh-m f"><b>' + tg.fat + '<small>g</small></b><span>脂肪</span><em>好油为主</em></div>' +
+      '<div class="dh-m k"><b>' + tg.target + '<small>kcal</small></b><span>每日摄入</span><em>TDEE ' + tg.tdee + '</em></div>' +
+      '</div>' +
+      '<p class="dh-tip">' + icon('info') + '<span>' + (goalKey === 'lose'
+        ? '每天比总消耗少吃约 ' + tg.delta + ' 千卡，每周大约减 0.3–0.5kg 脂肪。蛋白分 4 餐吃，每餐约 ' + Math.round(tg.protein * 0.27) + 'g。'
+        : goalKey === 'gain'
+          ? '每天比总消耗多吃约 ' + tg.delta + ' 千卡，配合每周 3 次训练，每周增重 0.25–0.5kg。蛋白每餐约 ' + Math.round(tg.protein * 0.26) + 'g。'
+          : '吃到总消耗附近即可。每餐一拳主食、一掌心蛋白、两拳蔬菜，蛋白每餐约 ' + Math.round(tg.protein * 0.28) + 'g。') +
+      (!tg.valid ? ' 当前身体数据不完整，先按 28 岁女性 165cm / 60kg 估算，去「算一算」改成你的数据更准。' : '') + '</span></p>' +
+      (state.dietGoal && state.dietGoal !== state.user.goal
+        ? '<p class="dh-warn">' + icon('info') + '<span>你身体数据里的目标是「' + (D.goals[state.user.goal] ? D.goals[state.user.goal].label : state.user.goal) + '」，现在浏览的是「' + goal.label + '」，上面的热量按' + goal.label + '计算。</span></p>' : '') +
+      '</div>';
+
+    /* 2. 目标原则 */
+    const principle = '<div class="sec-head"><div><h2><span class="dot"></span>' + goal.short + '怎么吃</h2><div class="sec-sub">' + esc(goal.badge) + ' · 先记住 4 条原则</div></div></div>' +
+      '<div class="diet-principle card">' +
+      '<div class="dp-head"><span class="tag">' + goal.label + '</span><span class="dp-badge">' + esc(goal.badge) + '</span></div>' +
+      '<h3>' + esc(goal.title) + '</h3><p class="dp-sub">' + esc(goal.sub) + '</p>' +
+      '<div class="dp-points">' + goal.points.map(function (p) {
+        return '<div class="dp-point"><b>' + esc(p.k) + '</b><p>' + esc(p.v) + '</p></div>';
+      }).join('') + '</div>' +
+      '<div class="dp-two"><div class="dp-do"><b>' + icon('check') + '照着做</b><ul>' + goal.do.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="dp-avoid"><b>' + icon('x') + '别这样做</b><ul>' + goal.avoid.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div></div>' +
+      '</div>';
+
+    /* 3. 一日餐单 */
+    let menuHTML = '';
+    if (pick) {
+      const mealRows = pick.meals.map(function (m) {
+        const mk = Math.round(m.kcal * scale / 10) * 10;
+        const mg = Math.round(m.protein * scale);
+        return '<div class="dmenu-meal">' +
+          '<div class="dmenu-meal-head"><b>' + esc(m.name) + '</b><span class="dmenu-time">' + esc(m.time || '') + '</span><em>' + mk + ' 千卡 · 蛋白 ' + mg + 'g</em></div>' +
+          '<ul>' + m.dishes.map(function (d) {
+            return '<li><div class="dmenu-dish-main"><b>' + esc(d.n) + '</b>' + (d.p ? '<span>' + esc(d.p) + '</span>' : '') + '</div>' +
+              '<em>' + Math.round(d.k * scale) + ' 千卡 · ' + Math.max(0, Math.round(d.g * scale)) + 'g</em></li>';
+          }).join('') + '</ul></div>';
+      }).join('');
+      menuHTML = '<div class="sec-head"><div><h2><span class="dot"></span>今天这样吃</h2><div class="sec-sub">' + goal.short + '示例 · 共 ' + pick.total + ' 套轮换，点「换一套」换口味</div></div></div>' +
+        '<div class="diet-menu card">' +
+        '<div class="dmenu-top"><div><span class="tag">' + goal.short + (pick.auto ? ' · 今日推荐' : ' · 第 ' + (pick.idx + 1) + ' 套') + '</span>' +
+        '<h3>' + esc(pick.menu.title) + '</h3><p>' + esc(pick.menu.desc) + '</p></div>' +
+        '<button class="btn btn-ghost btn-sm" data-action="diet-shuffle">' + icon('swap') + '换一套</button></div>' +
+        '<div class="dmenu-meta"><span>' + icon('flame') + '基准 ' + pick.kcal + ' 千卡 / 蛋白 ' + Math.round(pick.protein) + 'g</span>' +
+        '<span>' + icon('target') + '按你的目标 ×' + scale.toFixed(2) + '</span></div>' +
+        '<div class="dmenu-meals">' + mealRows + '</div>' +
+        '<p class="dmenu-note">' + icon('info') + '<span>份量按你的每日目标 ×' + scale.toFixed(2) + ' 换算（全天 ' + tg.target + ' 千卡 / 蛋白 ' + tg.protein + 'g）。烹调油按全天 20–25g 计入，饮品默认无糖；聚餐日吃到目标的 80% 左右，第二天正常吃即可，不用断食补偿。</span></p>' +
+        '</div>';
+    }
+
+    /* 4. 每餐怎么搭 */
+    const handTiles = D.hand.map(function (h) {
+      return '<div class="diet-hand-tile"><span class="dht-ico">' + icon(h.icon) + '</span><b>' + esc(h.name) + '</b>' +
+        '<em>' + esc(h.amount) + '</em><p>' + esc(h.detail) + '</p></div>';
+    }).join('');
+    const splitRow = DIET_SPLIT.map(function (s) {
+      return '<div class="diet-split-item"><span>' + s.name + '</span><b>' + Math.round(tg.target * s.kcal / 10) * 10 + '<small>千卡</small></b><em>蛋白约 ' + Math.round(tg.protein * s.protein) + 'g</em></div>';
+    }).join('');
+    const handHTML = '<div class="sec-head"><div><h2><span class="dot"></span>每餐怎么搭</h2><div class="sec-sub">没有秤也行：用拳头、手掌和拇指估份量</div></div></div>' +
+      '<div class="diet-hand">' + handTiles + '</div>' +
+      '<div class="diet-split">' + splitRow + '</div>' +
+      '<div class="diet-habits">' + D.habits.map(function (h) {
+        return '<div class="diet-habit"><b>' + esc(h.t) + '</b><p>' + esc(h.d) + '</p></div>';
+      }).join('') + '</div>';
+
+    /* 5. 3 秒搭一餐 */
+    const combosHTML = '<div class="sec-head"><div><h2><span class="dot"></span>3 秒搭一餐</h2><div class="sec-sub">不知道吃什么时，直接照抄这几组</div></div></div>' +
+      '<div class="diet-combos">' + D.combos.map(function (c) {
+        return '<div class="diet-combo ' + c.tone + '"><b>' + esc(c.t) + '</b><p>' + esc(c.d) + '</p></div>';
+      }).join('') + '</div>';
+
+    /* 6. 菜品库 */
+    const cats = D.cats.map(function (c) {
+      const n = c.key === 'all' ? D.dishes.length : D.dishes.filter(function (d) { return d.cat === c.key; }).length;
+      return '<button class="chip' + (state.dietCat === c.key ? ' active' : '') + '" data-action="diet-cat" data-cat="' + c.key + '">' + c.label + ' ' + n + '</button>';
+    }).join('');
+    const activeCat = D.cats.some(function (c) { return c.key === state.dietCat; }) ? state.dietCat : 'all';
+    const dishList = D.dishes.filter(function (d) { return activeCat === 'all' || d.cat === activeCat; });
+    const dishesHTML = '<div class="sec-head"><div><h2><span class="dot"></span>菜品库</h2><div class="sec-sub">' + D.dishes.length + ' 种常见食物 · 标准份量的热量与蛋白，附搭配建议</div></div></div>' +
+      '<div class="chips diet-cats">' + cats + '</div>' +
+      '<div class="diet-dishes">' + dishList.map(function (d) {
+        return '<div class="diet-dish"><div class="dish-top"><b>' + esc(d.name) + '</b><span class="dish-unit">' + esc(d.unit) + '</span></div>' +
+          '<div class="dish-nums"><span class="dish-k">' + d.k + ' 千卡</span><span class="dish-p">蛋白 ' + d.g + 'g</span></div>' +
+          '<p>' + esc(d.note) + '</p></div>';
+      }).join('') + '</div>';
+
+    /* 7. 外食场景 */
+    const outHTML = '<div class="sec-head"><div><h2><span class="dot"></span>外食怎么点</h2><div class="sec-sub">食堂、外卖、便利店、火锅奶茶，都有更优解</div></div></div>' +
+      '<div class="diet-out">' + D.outings.map(function (o) {
+        return '<div class="diet-out-card"><div class="do-head"><span class="do-ico">' + icon(o.icon) + '</span><b>' + esc(o.scene) + '</b></div>' +
+          '<ul>' + o.picks.map(function (s) { return '<li>' + icon('check') + '<span>' + esc(s) + '</span></li>'; }).join('') + '</ul>' +
+          '<p class="do-avoid">' + icon('alert') + '<span>少碰：' + esc(o.avoid) + '</span></p></div>';
+      }).join('') + '</div>';
+
+    /* 8. 训练前后 */
+    const timingHTML = '<div class="sec-head"><div><h2><span class="dot"></span>训练前后怎么吃</h2><div class="sec-sub">吃对时间，训练状态和恢复都更好</div></div></div>' +
+      '<div class="diet-timing">' + D.timing.map(function (t) {
+        return '<div class="dt-row"><span class="dt-when">' + esc(t.when) + '</span><div class="dt-main"><b>' + esc(t.what) + '</b><p>' + esc(t.eg) + '</p><em>' + esc(t.note) + '</em></div></div>';
+      }).join('') + '</div>';
+
+    /* 9. 增重 / 增肌专题 */
+    const gainHTML = '<div class="sec-head"><div><h2><span class="dot"></span>增重 / 增肌专题</h2><div class="sec-sub">瘦子想长肉、增肌期想少长脂肪，看这 6 条</div></div></div>' +
+      '<div class="diet-tips">' + D.gainTips.map(function (t, i) {
+        return '<div class="diet-tip"><span class="dt-no">' + (i + 1) + '</span><div><b>' + esc(t.t) + '</b><p>' + esc(t.d) + '</p></div></div>';
+      }).join('') + '</div>';
+
+    /* 10. 误区 */
+    const mythsHTML = '<div class="sec-head"><div><h2><span class="dot"></span>饮食误区</h2><div class="sec-sub">' + D.myths.length + ' 个最容易踩的坑，点开看答案</div></div></div>' +
+      '<div class="diet-myths">' + D.myths.map(function (m) {
+        return '<details class="diet-myth"><summary><span>' + icon('x') + '</span>' + esc(m.q) + '<em>' + icon('chevron-down') + '</em></summary><p>' + esc(m.a) + '</p></details>';
+      }).join('') + '</div>';
+
+    /* 11. 采购清单 */
+    const shopHTML = '<div class="sec-head"><div><h2><span class="dot"></span>一周采购清单</h2><div class="sec-sub">照着买，冰箱里永远有能搭出的一餐</div></div></div>' +
+      '<div class="diet-shop">' + D.shopping.map(function (g) {
+        return '<div class="ds-group"><b>' + esc(g.group) + '</b><div class="ds-items">' + g.items.map(function (it) { return '<span>' + esc(it) + '</span>'; }).join('') + '</div></div>';
+      }).join('') + '</div>';
+
+    const disclaimer = '<div class="diet-disclaimer">' + icon('info') + '<span>以上为一般性营养科普与估算值，不能替代医生或注册营养师的专业建议。孕产期 / 哺乳期、未成年人、糖尿病、肾病、痛风、进食障碍等人群请先咨询专业人士；不要长期低于基础代谢进食，也不要盲目服用减肥药或代餐。</span></div>';
+
+    return '<div class="diet-wrap">' +
+      '<div class="diet-goals" role="group" aria-label="选择饮食目标">' + goalsBar + '</div>' +
+      hero + principle + menuHTML + handHTML + combosHTML + dishesHTML + outHTML + timingHTML + gainHTML + mythsHTML + shopHTML + aiCardHTML() + disclaimer +
+      '</div>';
+  }
+  function gChip(goalKey) {
+    return goalKey === 'lose' ? '减脂' : goalKey === 'gain' ? '增肌' : '维持';
+  }
+
+  function knowledgeQuizHTML() {
+    const ans = state.quiz.answers;
+    const answered = Object.keys(ans).length;
+    let correct = 0;
+    QUIZ.forEach((q, i) => { if (ans[i] === q.answer) correct++; });
+    const allDone = answered >= QUIZ.length;
+    const doneBanner = allDone
+      ? '<div class="topic-action" style="margin-bottom:14px"><b>全部答完：答对 ' + correct + ' / ' + QUIZ.length + ' 题。</b>' + (correct === QUIZ.length ? '身材管理基础很扎实，接下来就是把知识变成每周 3 次的行动。' : correct >= 3 ? '基础不错！把答错的题对照上面的知识卡片再看一遍，效果更好。' : '别着急，回到「知识卡片」把前 4 张读完，再回来挑战一次。') + '</div>'
+      : '';
+    const items = QUIZ.map((q, i) => {
+      const picked = ans[i];
+      const has = picked != null;
+      const opts = q.options.map((o, j) => {
+        let cls = '';
+        if (has) {
+          if (j === q.answer) cls = ' correct';
+          else if (j === picked) cls = ' wrong';
+        }
+        const mark = has ? '<span class="opt-mark ' + (j === q.answer ? 'ok' : j === picked ? 'no' : '') + '">' + (j === q.answer ? icon('check') : icon('x')) + '</span>' : '';
+        return '<button class="quiz-opt' + cls + '" data-action="quiz-answer" data-q="' + i + '" data-o="' + j + '"' + (has ? ' disabled' : '') + '>' +
+          '<span class="opt-key">' + 'ABCD'.charAt(j) + '</span><span>' + o + '</span>' + mark + '</button>';
+      }).join('');
+      return '<div class="quiz-item"><div class="quiz-q"><span class="q-no">' + (i + 1) + '</span><span>' + q.q + '</span></div>' +
+        '<div class="quiz-opts">' + opts + '</div>' +
+        '<div class="quiz-explain' + (has ? ' show' : '') + '"><b>解析：</b>' + q.explain + '</div></div>';
+    }).join('');
+    return '<div class="quiz-wrap">' +
+      '<div class="card quiz-intro"><div><h3>5 道题，检验你的身材管理常识</h3><p>选完立即出答案与解析，答错不丢人，记住才重要。</p></div>' +
+      '<div class="quiz-score"><b>' + correct + '</b>/ ' + QUIZ.length + ' 已答对</div></div>' + doneBanner + items +
+      '<div style="margin-top:4px"><button class="btn btn-ghost btn-sm" data-action="quiz-reset">' + icon('rotate') + '重新测一次</button></div></div>';
+  }
+
+  /* ================= 我的 ================= */
+  function viewMe() {
+    const total = state.records.length;
+    const totalMin = state.records.reduce((a, r) => a + (r.minutes || 0), 0);
+    const totalKcal = state.records.reduce((a, r) => a + (r.kcal || 0), 0);
+    const wk = weeklyRecords().length;
+    const goal = state.weeklyGoal;
+    const streak = streakDays();
+    const recs = state.records.slice().sort((a, b) => b.date - a.date).slice(0, 12);
+    const goalChips = [2, 3, 4, 5].map((g) => '<button class="chip' + (goal === g ? ' active' : '') + '" data-action="set-goal" data-val="' + g + '">' + g + ' 次</button>').join('');
+
+    const list = recs.length
+      ? '<div class="record-list">' + recs.map((r) =>
+        '<div class="record"><span class="rec-dot">' + icon('check') + '</span><div class="rec-main"><div class="rec-name">' + esc(r.name) + '</div><div class="rec-date">' + fmtDate(r.date) + '</div></div>' +
+        '<div class="rec-nums"><b>' + r.minutes + '</b> 分钟 · ' + r.kcal + ' 千卡</div></div>').join('') + '</div>'
+      : '<div class="empty"><b>还没有训练记录</b>完成任意一节跟练课程或单个动作跟练后，记录会自动出现在这里<br><br><button class="btn btn-primary btn-sm" data-action="nav" data-view="plans">' + icon('play') + '去练第一节</button></div>';
+
+    return topbar({
+      eyebrow: 'MY SPACE · 我的',
+      title: '我的训练档案',
+      sub: !CLOUD.on ? '每一次完成都算数。记录只保存在本机浏览器，不会上传'
+        : (CLOUD.user ? '每一次完成都算数。已登录：训练记录、身体档案与打卡自动云端同步，换手机也能恢复'
+          : '游客模式：所有功能直接用，数据只保存在本机；登录后解锁云端同步与身体打卡'),
+      right: '<span class="pill accent">' + icon('flame') + '连续打卡 ' + streak + ' 天</span>'
+    }) +
+      '<div class="card profile-card"><div class="avatar">练</div>' +
+      '<div class="profile-info"><h2>认真对待身体的你</h2><p>已累计完成 ' + total + ' 次训练 · 本周 ' + wk + ' / ' + goal + ' 次' + (wk >= goal ? ' · 本周目标已达成' : '') + '</p></div>' +
+      '<div class="goal-box"><span class="gb-label">每周目标</span><div class="chips">' + goalChips + '</div></div></div>' +
+      installCardHTML() +
+      hapticsCardHTML() +
+      musicCardHTML() +
+      voiceCardHTML() +
+      updateCardHTML() +
+      cloudCardHTML() +
+      bodyLogCardHTML() +
+      '<div class="profile-stats">' +
+      '<div class="ps-item"><div class="ps-val">' + total + '<small>次</small></div><div class="ps-label">累计训练</div></div>' +
+      '<div class="ps-item"><div class="ps-val">' + totalMin + '<small>分钟</small></div><div class="ps-label">累计时长</div></div>' +
+      '<div class="ps-item"><div class="ps-val">' + totalKcal + '<small>千卡</small></div><div class="ps-label">累计消耗（估算）</div></div>' +
+      '<div class="ps-item"><div class="ps-val">' + wk + '<small>/ ' + goal + ' 次</small></div><div class="ps-label">本周进度</div></div></div>' +
+      '<div class="sec-head"><div><h2><span class="dot"></span>最近训练</h2><div class="sec-sub">最多展示最近 12 条</div></div></div>' + list +
+      '<div class="danger-zone"><div><b>数据管理</b><p>训练记录、计算器参数与小测作答都保存在当前浏览器（localStorage）' +
+      (CLOUD.on ? '；登录后还会同步一份到你的云端档案，换设备登录同一账号即可恢复' : '') +
+      '。换浏览器或清除站点数据会丢失；清空后无法恢复。</p></div>' +
+      '<button class="btn btn-danger btn-sm" data-action="ask-reset">' + icon('trash') + '清空所有记录</button></div>' + footNote();
+  }
+
+  /* ============================================================
+     手机端原生能力（渐进增强：桌面 / 不支持的浏览器静默降级）
+     - Wake Lock：跟练时屏幕常亮，退出或完成自动释放
+     - 震动反馈：倒计时、动作切换、训练完成（iOS 不支持则跳过）
+     - 后台切换：自动暂停训练，避免锁屏回来计时跳秒
+     - 独立窗口返回键：先关弹层 / 暂停训练，再放行退出
+     ============================================================ */
+  const MOBILE = { wake: null, wantWake: false, haptics: true, guardHash: '' };
+  const CAN_WAKE = ('wakeLock' in navigator);
+  try { if (localStorage.getItem(STORE_KEY + ':haptics') === '0') MOBILE.haptics = false; } catch (err) { /* 存储不可用 */ }
+
+  function buzz(pattern) {
+    if (!MOBILE.haptics || typeof navigator.vibrate !== 'function') return;
+    /* Chrome 要求页面至少有过一次用户手势，否则 vibrate 会被拦下并输出控制台错误。
+       深链直接进跟练（无手势）时静默跳过，不影响计时与其它功能。 */
+    try { if (navigator.userActivation && navigator.userActivation.hasBeenActive === false) return; } catch (err) { /* ignore */ }
+    try { navigator.vibrate(pattern); } catch (err) { /* ignore */ }
+  }
+  function setHaptics(on) {
+    MOBILE.haptics = !!on;
+    try { localStorage.setItem(STORE_KEY + ':haptics', MOBILE.haptics ? '1' : '0'); } catch (err) { /* ignore */ }
+    if (MOBILE.haptics) buzz(40);
+    renderView();
+    toast(MOBILE.haptics ? '已开启震动提示' : '已关闭震动提示');
+  }
+  function hapticsCardHTML() {
+    const canBuzz = typeof navigator.vibrate === 'function';
+    const desc = (CAN_WAKE ? '跟练时屏幕会保持常亮' : '这台设备不支持屏幕常亮，训练时请手动调高自动锁屏时间') +
+      (canBuzz ? '，动作切换与倒计时有轻震提示' : '，这台设备不支持震动提示') + '。';
+    return '<div class="card install-card mobile-card">' +
+      '<span class="ic-badge">' + icon('bolt') + '</span>' +
+      '<div class="ic-main"><b>手机跟练体验</b><p>' + desc + '</p></div>' +
+      (canBuzz ? '<button class="btn btn-ghost btn-sm" data-action="toggle-haptics">' + (MOBILE.haptics ? '关闭震动' : '开启震动') + '</button>' : '') +
+      '</div>';
+  }
+
+  function requestWake() {
+    MOBILE.wantWake = true;
+    if (!CAN_WAKE || document.visibilityState !== 'visible' || MOBILE.wake) return;
+    try {
+      const pr = navigator.wakeLock.request('screen');
+      if (!pr || typeof pr.then !== 'function') return;
+      pr.then(function (s) {
+        MOBILE.wake = s || null;
+        if (s && typeof s.addEventListener === 'function') {
+          s.addEventListener('release', function () { MOBILE.wake = null; });
+        }
+        /* 申请期间用户已退出训练：立即释放 */
+        if (!MOBILE.wantWake && MOBILE.wake && typeof MOBILE.wake.release === 'function') {
+          try { MOBILE.wake.release(); } catch (err) { /* ignore */ }
+          MOBILE.wake = null;
+        }
+      }).catch(function () { /* 权限 / 省电模式：静默降级 */ });
+    } catch (err) { /* 内嵌 WebView 可能同步抛错 */ }
+  }
+  function releaseWake() {
+    MOBILE.wantWake = false;
+    const s = MOBILE.wake;
+    MOBILE.wake = null;
+    if (s && typeof s.release === 'function') { try { s.release(); } catch (err) { /* ignore */ } }
+  }
+
+  /* 独立窗口（已装到主屏）里，Android 返回键 / iOS 返回手势默认会直接退出应用。
+     压一条哨兵历史：返回时优先收起覆盖层，全部收起后才放行。 */
+  let backGuard = false;
+  function ensureBackGuard() {
+    if (backGuard || !isStandalone()) return;
+    try {
+      MOBILE.guardHash = location.hash;
+      history.pushState({ fitfreeGuard: 1 }, '');
+      backGuard = true;
+    } catch (err) { /* 受限环境降级 */ }
+  }
+  /** 统一返回处理：先收起覆盖层，全部收起后返回 false 表示应退出应用。
+   *  独立窗口的 popstate 与 Android APK 的 WebView 返回键共用。 */
+  function handleBack() {
+    if (state.modal) { state.modal = null; renderModal(); return true; }
+    if (state.sheetStack.length) { popSheet(); return true; }
+    if (state.player) {
+      const p = state.player;
+      if (!p.finished && !p.paused) {
+        p.paused = true;
+        p.lastTick = performance.now();
+        if (window.FitAnim) window.FitAnim.setForcePaused(true);
+        renderPlayerControls();
+        updatePlayerClock();
+        syncMusic();
+        toast('训练已暂停，再按一次返回退出训练');
+      } else { exitPlayer(); }
+      return true;
+    }
+    return false;
+  }
+  window.FitFreeBack = handleBack; /* 供 Android APK 的 WebView 壳 evaluateJavascript 调用 */
+  function onPopState() {
+    if (!isStandalone()) return;
+    backGuard = false; /* 本次返回已消费哨兵 */
+    if (location.hash !== MOBILE.guardHash) return; /* hash 真变了：交给 hashchange 处理路由 */
+    if (handleBack()) { ensureBackGuard(); return; }
+    /* 无覆盖层：不补哨兵，让系统正常退出应用 */
+  }
+  window.addEventListener('popstate', onPopState);
+
+  /* 手机锁屏 / 切到后台：setInterval 被节流，回来时 performance.now 差值会一次性
+     扣掉几十秒。这里自动暂停并重置 lastTick，回到前台需手动继续。 */
+  document.addEventListener('visibilitychange', function () {
+    const p = state.player;
+    if (document.visibilityState === 'hidden') {
+      if (p && !p.finished) {
+        p.lastTick = performance.now();
+        if (!p.paused) {
+          p.paused = true;
+          if (window.FitAnim) window.FitAnim.setForcePaused(true);
+          renderPlayerControls();
+          updatePlayerClock();
+          syncMusic();   /* 切后台自动暂停 → 音乐同步淡出 */
+          toast('已切到后台，训练自动暂停');
+        }
+      }
+      /* 切后台是热更新的安全窗口：若已检测到新版本，此时静默应用，下次回到前台即是新版 */
+      maybeAutoUpdate();
+    } else if (document.visibilityState === 'visible') {
+      if (p && !p.finished) { p.lastTick = performance.now(); syncMusic(); }
+      if (MOBILE.wantWake) requestWake(); /* 系统会在切后台时释放 Wake Lock */
+      /* 回到前台：若距上次检查超过 10 分钟，顺手看一眼有没有新版本 */
+      if (navigator.onLine !== false && Date.now() - UPDATE.checkedAt > 10 * 60 * 1000) checkUpdate(false);
+    }
+  });
+
+  /* ================= 跟练播放器 ================= */
+  const RING_R = 88;
+  const RING_C = 2 * Math.PI * RING_R;
+
+  function buildPlanQueue(plan) {
+    const q = [];
+    plan.items.forEach((it) => {
+      if (it.rest != null) {
+        q.push({ type: 'rest', sec: it.rest, name: '休息', sub: '放慢呼吸，准备下一个动作', cues: [] });
+      } else {
+        const ex = exMap[it.ex];
+        if (!ex) return;
+        q.push({ type: 'ex', sec: it.sec, exId: ex.id, name: ex.name, sub: ex.targets, cues: ex.cues.slice(0, 2) });
+      }
+    });
+    return q;
+  }
+  function startPlan(planId) {
+    const plan = planMap[planId];
+    if (!plan) return;
+    const st = planStats(plan);
+    const queue = buildPlanQueue(plan);
+    if (!queue.length) return;
+    startSession({ title: plan.name, queue: queue, rate: plan.rate, theme: plan.theme, meta: { kind: 'plan', id: plan.id } });
+  }
+  function startExercise(exId) {
+    const ex = exMap[exId];
+    if (!ex) return;
+    const queue = [];
+    for (let i = 0; i < 3; i++) {
+      queue.push({ type: 'ex', sec: ex.perSet, exId: ex.id, name: ex.name, sub: '第 ' + (i + 1) + ' / 3 组 · ' + ex.targets, cues: ex.cues.slice(0, 2) });
+      if (i < 2) queue.push({ type: 'rest', sec: 20, exId: ex.id, name: '组间休息', sub: '调整呼吸，准备下一组', cues: [ex.breath] });
+    }
+    startSession({ title: ex.name + ' · 单词跟练', queue: queue, rate: exKcalRate(ex), theme: 'lime', meta: { kind: 'ex', id: ex.id } });
+  }
+
+  const THEME_GLOW = {
+    lime: 'rgba(201,255,61,.16)', cyan: 'rgba(90,190,255,.16)', flame: 'rgba(255,120,60,.18)', violet: 'rgba(150,110,255,.18)',
+    amber: 'rgba(255,180,80,.16)', pink: 'rgba(255,110,170,.16)', teal: 'rgba(60,220,190,.15)', indigo: 'rgba(110,125,255,.18)'
+  };
+
+  function startSession(o) {
+    stopTimer();
+    if (state.player && state.player.timer) clearInterval(state.player.timer);
+    const first = o.queue[0];
+    state.player = {
+      title: o.title, queue: o.queue, meta: o.meta, rate: o.rate, theme: o.theme || 'lime',
+      idx: 0, remaining: first.sec, paused: false, elapsed: 0, workDone: 0,
+      lastTick: performance.now(), beeped: -1, finished: false, timer: null
+    };
+    state.lastSession = o.meta;
+    renderPlayer();
+    requestWake();   /* 手机跟练全程不熄屏 */
+    buzz(28);
+    syncMusic();     /* 训练音乐：按当前动作节奏起拍；休息 / 动作切换时在 advancePlayer 里换拍 */
+    ensureBackGuard();
+    state.player.timer = setInterval(playerTick, 200);
+  }
+  function stopTimer() {
+    if (state.player && state.player.timer) { clearInterval(state.player.timer); state.player.timer = null; }
+  }
+
+  function renderPlayer() {
+    const root = $('#player-root');
+    const p = state.player;
+    if (window.FitAnim) window.FitAnim.destroyIn(root);
+    if (!p) { root.innerHTML = ''; document.body.style.overflow = ''; renderUpdateBar(); return; }
+    document.body.style.overflow = 'hidden';
+    if (p.finished) { renderPlayerDone(); renderUpdateBar(); return; }
+    root.innerHTML = '<div class="player" id="player" style="--pl-glow:' + (THEME_GLOW[p.theme] || THEME_GLOW.lime) + '">' +
+      '<div class="player-top"><button class="icon-btn" data-action="player-exit" aria-label="结束训练">' + icon('x') + '</button>' +
+      '<div class="pt-title"><b>' + esc(p.title) + '</b><span id="pl-block"></span></div>' +
+      '<div class="pt-tools">' +
+      '<button class="icon-btn voice-btn' + (voiceRead() ? ' on' : '') + '" data-action="voice-read" aria-pressed="' + (voiceRead() ? 'true' : 'false') + '" aria-label="' + (voiceRead() ? '关闭语音跟读' : '开启语音跟读') + '">' + icon(voiceRead() ? 'voice' : 'voice-off') + '</button>' +
+      '<button class="icon-btn music-btn' + (MUSIC.on ? ' on' : '') + '" data-action="music-toggle" aria-pressed="' + (MUSIC.on ? 'true' : 'false') + '" aria-label="' + (MUSIC.on ? '关闭训练音乐' : '开启训练音乐') + '">' + icon(MUSIC.on ? 'music' : 'music-off') + '</button>' +
+      '</div></div>' +
+      '<div class="player-progress"><i id="pl-bar" style="width:0%"></i></div>' +
+      '<div class="player-stage" id="pl-stage"></div>' +
+      '<div id="pl-ctrl"></div></div>';
+    renderPlayerStage();
+    renderPlayerControls();
+    updatePlayerClock();
+    mountDemos(root);
+    syncMusicBtn();
+    syncVoiceUI();
+    renderUpdateBar();
+  }
+
+  function renderPlayerStage() {
+    const p = state.player;
+    if (!p) return;
+    const stage = $('#pl-stage');
+    if (!stage) return;
+    if (window.FitAnim) window.FitAnim.destroyIn(stage);
+    const cur = p.queue[p.idx];
+    const isRest = cur.type === 'rest';
+    /* 跟练时同步播放当前动作的动态示范；休息环节不播，避免抢注意力 */
+    const demoCard = (!isRest && cur.exId) ? demoCardHTML(cur.exId, 'player') : '';
+    stage.classList.toggle('has-demo', !!demoCard);
+    const next = p.queue[p.idx + 1];
+    const cues = (cur.cues || []).map((c) => '<li>' + icon('check') + '<span>' + c + '</span></li>').join('');
+    let nextLine;
+    if (!next) nextLine = '这是最后一个环节，坚持住，马上完成';
+    else if (next.type === 'rest') nextLine = '接下来：<b>休息 ' + next.sec + ' 秒</b>';
+    else nextLine = '下一个：<b>' + next.name + '</b> · ' + next.sec + ' 秒' + (cur.type === 'ex' && cur.exId === next.exId ? ' · 下一组' : '');
+
+    stage.innerHTML = (demoCard ? '<div class="player-demo">' + demoCard + '</div>' : '') +
+      '<div class="player-ring' + (isRest ? ' rest' : '') + '"><svg viewBox="0 0 200 200">' +
+      '<circle class="pr-track" cx="100" cy="100" r="' + RING_R + '"/>' +
+      '<circle class="pr-fill" id="pr-fill" cx="100" cy="100" r="' + RING_R + '" stroke-dasharray="' + RING_C.toFixed(1) + '" stroke-dashoffset="0"/></svg>' +
+      '<div class="pr-center"><div class="pr-phase" id="pr-phase">' + (isRest ? 'REST' : 'GO') + '</div><div class="pr-time" id="pr-time">' + Math.ceil(p.remaining) + '</div><div class="pr-unit">秒</div></div></div>' +
+      '<div class="player-name">' + cur.name + '</div>' +
+      '<div class="player-sub">' + (cur.sub || '') + '</div>' +
+      (cues ? '<ul class="player-cues">' + cues + '</ul>' : '') +
+      '<div class="player-next">' + nextLine + '</div>';
+  }
+
+  function renderPlayerControls() {
+    const p = state.player;
+    const box = $('#pl-ctrl');
+    if (!p || !box) return;
+    box.innerHTML = '<div class="player-ctrl">' +
+      '<button class="ctrl-btn ghost" data-action="player-exit" aria-label="结束训练">' + icon('x') + '</button>' +
+      '<button class="ctrl-btn primary" data-action="player-toggle" aria-label="' + (p.paused ? '继续' : '暂停') + '">' + (p.paused ? icon('play') : icon('pause')) + '</button>' +
+      '<button class="ctrl-btn ghost" data-action="player-skip" aria-label="跳到下一个">' + icon('skip') + '</button></div>';
+  }
+
+  function updatePlayerClock() {
+    const p = state.player;
+    if (!p || p.finished) return;
+    const cur = p.queue[p.idx];
+    const timeEl = $('#pr-time'), fillEl = $('#pr-fill'), barEl = $('#pl-bar'), blockEl = $('#pl-block');
+    const left = Math.max(0, p.remaining);
+    if (timeEl) timeEl.textContent = Math.ceil(left);
+    if (fillEl) {
+      const frac = cur.sec > 0 ? clamp(left / cur.sec, 0, 1) : 0;
+      fillEl.setAttribute('stroke-dashoffset', (RING_C * (1 - frac)).toFixed(1));
+    }
+    if (barEl) {
+      const doneCount = p.idx + (cur.sec > 0 ? 1 - clamp(left / cur.sec, 0, 1) : 1);
+      barEl.style.width = clamp(doneCount / p.queue.length * 100, 0, 100).toFixed(1) + '%';
+    }
+    if (blockEl) {
+      blockEl.textContent = (cur.type === 'rest' ? '休息' : '第 ' + (p.idx + 1) + ' / ' + p.queue.length + ' 个环节') + ' · 已训练 ' + fmtClock(p.elapsed);
+    }
+  }
+  function fmtClock(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
+  }
+
+  function playerTick() {
+    const p = state.player;
+    if (!p || p.finished) return;
+    const now = performance.now();
+    /* 手机后台 / 锁屏时定时器被节流，dt 可能高达几十秒；封顶 1 秒避免跳秒 */
+    const dt = Math.min(Math.max((now - p.lastTick) / 1000, 0), 1);
+    p.lastTick = now;
+    if (p.paused) { updatePlayerClock(); return; }
+    p.remaining -= dt;
+    p.elapsed += dt;
+    if (p.remaining <= 0.05) { advancePlayer(); return; }
+    const secLeft = Math.ceil(p.remaining);
+    if (secLeft <= 3 && secLeft !== p.beeped) { p.beeped = secLeft; beep(660, 0.08); buzz(35); }
+    updatePlayerClock();
+  }
+
+  function advancePlayer() {
+    const p = state.player;
+    if (!p || p.finished) return;
+    const cur = p.queue[p.idx];
+    if (cur.type === 'ex') p.workDone += cur.sec;
+    if (p.idx >= p.queue.length - 1) { finishSession(); return; }
+    p.idx++;
+    p.remaining = p.queue[p.idx].sec;
+    p.beeped = -1;
+    beep(880, 0.14);
+    buzz([0, 55, 55, 90]);   /* 双震：动作 / 休息切换 */
+    renderPlayerStage();
+    renderPlayerControls();
+    updatePlayerClock();
+    mountDemos($('#player-root'));
+    syncMusic();   /* 动作 / 休息切换：换鼓型与 BPM */
+    if (window.FitVoice && window.FitVoice.read() && p.queue[p.idx].type === 'rest') {
+      window.FitVoice.say('休息 ' + p.queue[p.idx].sec + ' 秒，调整呼吸，准备下一个动作。');
+    }
+  }
+
+  function finishSession() {
+    const p = state.player;
+    if (!p || p.finished) return;
+    p.finished = true;
+    stopTimer();
+    releaseWake();
+    syncMusic();   /* p.finished 已置位 → 淡出并停止音乐 */
+    if (window.FitVoice) window.FitVoice.stop();
+    buzz([0, 70, 60, 70, 60, 150]);   /* 完成：三连震 */
+    const minutes = Math.max(1, Math.round(p.elapsed / 60));
+    const kcal = Math.max(1, Math.round((p.workDone / 60) * p.rate));
+    const rec = { id: 'r' + Date.now(), name: p.title, date: Date.now(), minutes: minutes, kcal: kcal, workSec: Math.round(p.workDone), elapsedSec: Math.round(p.elapsed) };
+    state.records.push(rec);
+    saveState();
+    cloudPushRecord(rec);   /* 已登录时把这次完成同步到云端（未登录 / 离线版自动跳过） */
+    beep(660, 0.12);
+    setTimeout(() => beep(880, 0.14), 160);
+    setTimeout(() => beep(1175, 0.2), 320);
+    renderPlayerDone();
+    renderSidebar();
+    renderView();
+  }
+
+  function renderPlayerDone() {
+    const root = $('#player-root');
+    const p = state.player;
+    if (window.FitAnim) window.FitAnim.destroyIn(root);
+    if (!p) { root.innerHTML = ''; return; }
+    const minutes = Math.max(1, Math.round(p.elapsed / 60));
+    const kcal = Math.max(1, Math.round((p.workDone / 60) * p.rate));
+    const wk = weeklyRecords().length;
+    const goal = state.weeklyGoal;
+    root.innerHTML = '<div class="player"><div class="player-done">' +
+      '<div class="done-badge">' + icon('check') + '</div>' +
+      '<h2>训练完成！</h2>' +
+      '<p>「' + esc(p.title) + '」已记录到你的训练档案。' + (wk >= goal ? '本周目标已达成，给自己一点掌声。' : '本周已完成 ' + wk + ' / ' + goal + ' 次，离目标又近了一步。') + '</p>' +
+      '<div class="done-stats">' +
+      '<div class="done-stat"><b>' + fmtClock(p.elapsed) + '</b><span>实际用时</span></div>' +
+      '<div class="done-stat"><b>' + kcal + '</b><span>消耗千卡（估算）</span></div>' +
+      '<div class="done-stat"><b>' + p.queue.filter((x) => x.type === 'ex').length + '</b><span>完成动作组数</span></div></div>' +
+      '<div class="done-actions"><button class="btn btn-primary" data-action="player-home">' + icon('home') + '返回首页</button>' +
+      '<button class="btn btn-ghost" data-action="player-again">' + icon('rotate') + '再来一次</button>' +
+      '<button class="btn btn-ghost" data-action="player-records">' + icon('list') + '查看记录</button></div>' +
+      '</div></div>';
+  }
+
+  function exitPlayer() {
+    stopTimer();
+    releaseWake();
+    if (window.FitAnim) window.FitAnim.setForcePaused(false);
+    const had = state.player;
+    state.player = null;
+    syncMusic();
+    if (window.FitVoice) window.FitVoice.stop();
+    renderPlayer();
+    if (had && !had.finished) toast('已结束本次训练，未完成的训练不会记入档案');
+  }
+  function againPlayer() {
+    const meta = state.player ? state.player.meta : state.lastSession;
+    if (!meta) { exitPlayer(); return; }
+    if (meta.kind === 'plan') startPlan(meta.id); else startExercise(meta.id);
+  }
+  function leavePlayerTo(view) {
+    stopTimer();
+    releaseWake();
+    state.player = null;
+    syncMusic();
+    if (window.FitVoice) window.FitVoice.stop();
+    renderPlayer();
+    nav(view);
+  }
+  /** 路由切换到非播放页时收起全屏播放器。
+   *  hash 变化（浏览器前进/后退、Android 返回键、手改地址栏）不走 leavePlayerTo，
+   *  不清理的话全屏播放器会盖住已经渲染好的目标页。 */
+  function dropPlayer() {
+    if (!state.player) return;
+    stopTimer();
+    releaseWake();
+    state.player = null;
+    syncMusic();
+    if (window.FitVoice) window.FitVoice.stop();
+    renderPlayer();
+  }
+
+  /* ================= PWA：Service Worker 注册 + 安装引导 ================= */
+  /* 安装引导状态机（installMode 的返回值）：
+     installed  → 已经在主屏独立窗口运行
+     prompt     → 浏览器给了 beforeinstallprompt，可一键安装
+     wechat     → 微信内置浏览器，只能引导去浏览器打开
+     ios        → iOS Safari，走「分享 → 添加到主屏幕」图文步骤
+     unsupported→ file:// 或桌面无安装条件：不展示任何安装入口 */
+  const PWA = { installEvent: null, installed: false };
+  const UA_STR = navigator.userAgent || '';
+  const PLATFORM = navigator.platform || '';
+  const MAX_TOUCH = navigator.maxTouchPoints || 0;
+  const IS_IOS = /iPad|iPhone|iPod/.test(UA_STR) || (PLATFORM === 'MacIntel' && MAX_TOUCH > 1); /* iPadOS 13+ 伪装成 Mac */
+  const IS_WECHAT = /MicroMessenger/i.test(UA_STR);
+  const IS_ANDROID = /Android/i.test(UA_STR);
+  const IS_IOS_SAFARI = IS_IOS && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger|QQ\//.test(UA_STR);
+  /* 只有 http(s) 才启用 Service Worker：file:// 或其它协议静默跳过，避免控制台报错 */
+  const CAN_USE_SW = (location.protocol === 'http:' || location.protocol === 'https:');
+
+  function isStandalone() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (err) { /* 老浏览器无 matchMedia */ }
+    return navigator.standalone === true; /* iOS Safari 的主屏运行标记 */
+  }
+
+  function installMode() {
+    if (PWA.installed || isStandalone()) return 'installed';
+    if (PWA.installEvent) return 'prompt';
+    if (IS_WECHAT) return 'wechat';
+    if (IS_IOS) return 'ios';
+    return 'unsupported';
+  }
+
+  /* ================= 热更新（在线版）=================
+     1) 启动 1.2s 后 / 回前台 / 恢复联网 / 每 20 分钟：拉 version.json（no-store）比对 APP_VERSION，并 reg.update() 查 sw.js
+     2) 发现新版：顶部浮条「发现新版本 → 立即更新」，「我的」版本卡出现「一键更新」；
+        已开启推送时再发一条系统通知（带「立即更新 / 稍后提醒」按钮，点通知或按钮都能回到应用一键更新）
+     3) 一键更新：通知等待中的 SW skipWaiting → controllerchange → 自动重载；没有等待中的 SW 则清缓存重载
+     4) 手机端免操作热更新：切到后台的瞬间静默应用（回前台即是新版）；启动 10 秒内仍有待更新则直接应用一次（60s 防循环）
+     5) 点系统通知：SW 给页面发 APPLY_UPDATE（带回执端口），页面立即检查并更新；旧版页面 4.5s 内不回应则由 SW 带 _u 重载该窗口
+     本地文件（APK / exe，file://）没有 Service Worker：自动停用，只显示当前版本 */
+  const UPDATE = {
+    current: APP_VERSION, remote: '', notes: [], ready: false, applying: false, reloading: false,
+    dismissed: '', reg: null, checking: null, checkedAt: 0, status: 'idle', bootAt: 0, bootTried: false,
+    push: false, notified: '', pushOk: true, notifiedAt: 0
+  };
+  const UPDATE_POLL_MS = 20 * 60 * 1000;
+  const UPDATE_AUTO_KEY = 'fitfree.autoUpdate';
+  const UPDATE_PUSH_KEY = STORE_KEY + ':updatePush';
+  try { UPDATE.push = localStorage.getItem(UPDATE_PUSH_KEY) === '1'; } catch (err) { UPDATE.push = false; }
+
+  function fmtHm(ts) {
+    if (!ts) return '--:--';
+    const d = new Date(ts);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function updateSupported() { return CAN_USE_SW && ('serviceWorker' in navigator); }
+  /** 版本号按数字段比较：只有远端「更新」才提示，避免版本回退或格式异常时误报 */
+  function verScore(v) {
+    return String(v || '').split(/[.\-+_]/).slice(0, 4).map(function (x) { return parseInt(x, 10) || 0; })
+      .reduce(function (a, n) { return a * 10000 + n; }, 0);
+  }
+  function isNewerVersion(remote, current) { return !!remote && verScore(remote) > verScore(current); }
+
+  /* ---------- 新版本系统通知推送（需用户授权；未授权时只走应用内浮条） ---------- */
+  function pushPerm() {
+    if (!updateSupported()) return 'unsupported';
+    if (typeof Notification === 'undefined') return 'unsupported';
+    return Notification.permission || 'default';
+  }
+  /** 浏览器是否具备通过 Service Worker 发系统通知的能力（微信内置浏览器 / 部分 iOS 版本不支持） */
+  function pushAvailable() {
+    return updateSupported() && typeof Notification !== 'undefined' &&
+      typeof ServiceWorkerRegistration !== 'undefined' &&
+      ('showNotification' in ServiceWorkerRegistration.prototype);
+  }
+  function pushStatus() {
+    if (!updateSupported()) return { key: 'unsupported', label: '本地离线版（APK / exe）不需要在线更新' };
+    if (IS_WECHAT) return { key: 'unsupported', label: '微信内置浏览器收不到系统通知：点右上角「…」选「在浏览器打开」，或添加到主屏幕后再开启推送' };
+    if (!pushAvailable()) return { key: 'unsupported', label: '当前浏览器不支持系统通知，新版会显示在应用顶部，点「立即更新」即可' };
+    const p = pushPerm();
+    if (p === 'denied') return { key: 'denied', label: '系统通知已被浏览器禁止，可在浏览器站点设置里重新允许；新版仍会在应用顶部提示' };
+    const offLabel = '开启后，发现新版本会推送系统通知（带「立即更新」按钮），点通知即可一键更新；需联网，不用连电脑';
+    if (!UPDATE.push || p !== 'granted') return { key: 'off', label: offLabel };
+    if (UPDATE.pushOk === false) return { key: 'on', warn: true, label: '已开启，但上次系统通知没有发出去：当前环境可能不支持通知栏提醒。新版仍会在应用顶部提示，也可以点「测试通知」再试一次' };
+    return { key: 'on', label: '已开启：发现新版本会推送系统通知，点通知立即更新；可点「测试通知」确认手机能收到' };
+  }
+  function setUpdatePush(on) {
+    UPDATE.push = !!on;
+    if (on) UPDATE.pushOk = true;
+    try { localStorage.setItem(UPDATE_PUSH_KEY, UPDATE.push ? '1' : '0'); } catch (err) { /* ignore */ }
+    refreshMeForUpdate();
+    renderUpdateBar();
+  }
+  function toggleUpdatePush() {
+    if (!updateSupported()) { toast('当前是本地离线版，无需在线更新'); return; }
+    if (IS_WECHAT) { toast('微信内置浏览器收不到系统通知：点右上角「…」选「在浏览器打开」后再开启'); refreshMeForUpdate(); return; }
+    if (!pushAvailable() || !UPDATE.reg || typeof UPDATE.reg.showNotification !== 'function') {
+      toast('当前浏览器不支持系统通知，新版提示会显示在应用顶部');
+      refreshMeForUpdate();
+      return;
+    }
+    if (UPDATE.push) { setUpdatePush(false); toast('已关闭新版本推送，发现新版仍会在应用内提示'); return; }
+    let settled = false;   /* 旧式浏览器会同时走回调 + Promise，这里保证只处理一次 */
+    const grant = function (res) {
+      if (settled) return;
+      settled = true;
+      if (res === 'granted') {
+        setUpdatePush(true);
+        toast('已开启新版本推送，发现新版会通知你');
+        if (UPDATE.ready && UPDATE.remote) { UPDATE.notified = ''; notifyUpdate(); }
+      } else if (res === 'denied') {
+        toast('通知权限被禁止，请在浏览器站点设置里允许通知');
+        refreshMeForUpdate();
+      } else {
+        toast('未开启通知，随时可以再来打开');
+        refreshMeForUpdate();
+      }
+    };
+    try {
+      if (Notification.permission === 'granted') { grant('granted'); return; }
+      if (Notification.permission === 'denied') { toast('通知权限已被禁止，请在浏览器站点设置里允许通知'); return; }
+      const req = Notification.requestPermission(grant);
+      if (req && typeof req.then === 'function') req.then(grant).catch(function () { if (!settled) { settled = true; refreshMeForUpdate(); } });
+    } catch (err) { settled = true; toast('开启通知失败，可继续使用应用内更新提示'); refreshMeForUpdate(); }
+  }
+  /** 通知统一配置：带「立即更新 / 稍后提醒」按钮；点通知本体或「立即更新」都会回到应用一键更新 */
+  function notifyOpts(body, extra) {
+    const icon = new URL('icons/icon-192.png', location.href).href;
+    const o = {
+      body: body,
+      tag: 'fitfree-update',
+      renotify: true,
+      icon: icon,
+      badge: icon,
+      dir: 'auto',
+      lang: 'zh-CN',
+      requireInteraction: false,
+      data: { version: UPDATE.remote || UPDATE.current, url: String(location.href).split('#')[0], ts: Date.now() }
+    };
+    if (extra && extra.test) { o.tag = 'fitfree-update-test'; o.renotify = false; }
+    else o.actions = [{ action: 'apply', title: '立即更新' }, { action: 'later', title: '稍后提醒' }];
+    return o;
+  }
+  /** 发现新版本后：如果已授权通知推送，就发一条系统通知（同一版本只提醒一次） */
+  function notifyUpdate() {
+    if (!UPDATE.ready || !UPDATE.remote) return;
+    if (UPDATE.applying || UPDATE.reloading) return;   /* 已在后台静默更新，不必再提示「点了才更新」 */
+    if (!UPDATE.push || pushPerm() !== 'granted') return;
+    if (IS_WECHAT || !pushAvailable()) return;   /* 微信内置浏览器 / 不支持通知的环境只走应用内浮条 */
+    if (UPDATE.notified === UPDATE.remote) return;
+    const reg = UPDATE.reg;
+    if (!reg || typeof reg.showNotification !== 'function') return;
+    UPDATE.notified = UPDATE.remote;
+    UPDATE.notifiedAt = Date.now();
+    const note = UPDATE.notes[0] || '点一下立即更新，有网就行，不需要连接电脑';
+    const ok = function () { UPDATE.pushOk = true; refreshMeForUpdate(); };
+    const fail = function () { UPDATE.notified = ''; UPDATE.pushOk = false; refreshMeForUpdate(); };
+    try {
+      const p = reg.showNotification('自在练有新版本 v' + UPDATE.remote, notifyOpts(note + ' · 点此一键更新'));
+      if (p && typeof p.then === 'function') p.then(ok, fail); else ok();
+    } catch (err) { fail(); }
+  }
+  /** 「我的」版本卡：发一条测试通知，确认手机通知栏能收到（排查推送是否被系统拦截） */
+  function testUpdatePush() {
+    if (!updateSupported()) { toast('当前是本地离线版，无需在线更新'); return; }
+    if (IS_WECHAT) { toast('微信内置浏览器收不到系统通知：请用浏览器打开或添加到主屏幕后再试'); refreshMeForUpdate(); return; }
+    if (!pushAvailable()) { toast('当前浏览器不支持系统通知，新版会显示在应用顶部'); refreshMeForUpdate(); return; }
+    if (!UPDATE.push || pushPerm() !== 'granted') { toast('请先开启「新版本推送」并允许通知权限'); refreshMeForUpdate(); return; }
+    const reg = UPDATE.reg;
+    if (!reg || typeof reg.showNotification !== 'function') { toast('通知服务还没准备好，稍等片刻再试'); return; }
+    const done = function () { UPDATE.pushOk = true; refreshMeForUpdate(); toast('已发送测试通知，请下拉通知栏查看'); };
+    const bad = function () { UPDATE.pushOk = false; refreshMeForUpdate(); toast('发送失败：系统或浏览器拦截了通知，新版仍会在应用顶部提示'); };
+    try {
+      const p = reg.showNotification('自在练 FitFree · 通知测试', notifyOpts('能看到这条，说明推送正常：以后发现新版本，点通知即可一键更新', { test: true }));
+      if (p && typeof p.then === 'function') p.then(done, bad); else done();
+    } catch (err) { bad(); }
+  }
+
+  function renderUpdateBar() {
+    const root = $('#update-bar-root');
+    if (!root) return;
+    const applying = UPDATE.applying || UPDATE.status === 'applying';
+    const show = UPDATE.ready && CAN_USE_SW && (applying || UPDATE.dismissed !== (UPDATE.remote || UPDATE.current)) &&
+      !(state.player && !state.player.finished);
+    if (!show) { if (root.innerHTML) root.innerHTML = ''; return; }
+    const note = applying ? '马上就好，页面会自动刷新' : (UPDATE.notes[0] || '动作示范、讲解与体验优化');
+    root.innerHTML = '<div class="update-bar' + (applying ? ' applying' : '') + '" role="status" aria-live="polite">' +
+      '<span class="ub-ico">' + icon(applying ? 'update' : 'sparkle') + '</span>' +
+      '<div class="ub-main"><b>' + (applying ? '正在应用新版本…' : '发现新版本 v' + esc(UPDATE.remote || UPDATE.current)) + '</b>' +
+      '<span class="ub-note">' + esc(note) + '</span></div>' +
+      (applying ? '<span class="ub-spin" aria-hidden="true"></span>'
+        : '<button class="btn btn-primary btn-sm" data-action="apply-update">立即更新</button>' +
+          '<button class="icon-btn ub-x" data-action="dismiss-update" aria-label="稍后更新">' + icon('x') + '</button>') +
+      '</div>';
+  }
+
+  function refreshMeForUpdate() {
+    if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
+  }
+  function markUpdateReady(remote, notes) {
+    UPDATE.ready = true;
+    UPDATE.remote = remote || UPDATE.remote || UPDATE.current;
+    if (notes && notes.length) UPDATE.notes = notes;
+    if (UPDATE.remote !== UPDATE.notified) UPDATE.notified = '';
+    UPDATE.status = 'ready';
+    renderUpdateBar();
+    refreshMeForUpdate();
+    maybeAutoUpdate();
+    notifyUpdate();
+  }
+  function clearUpdateReady() {
+    UPDATE.ready = false;
+    UPDATE.remote = '';
+    UPDATE.notes = [];
+    UPDATE.status = 'latest';
+    renderUpdateBar();
+    refreshMeForUpdate();
+  }
+
+  /** 是否处在可以「静默重载」的安全时机：不在训练中、没有打开的弹层 / 确认框 */
+  function canAutoUpdate() {
+    if (!UPDATE.ready || UPDATE.applying || UPDATE.reloading) return false;
+    if (!updateSupported()) return false;
+    if (state.player || state.sheetStack.length || state.modal) return false;
+    return true;
+  }
+  function maybeAutoUpdate() {
+    if (!canAutoUpdate()) return;
+    /* 切到后台：静默应用，用户切回来时已经是新版（不会看到刷新过程） */
+    if (document.visibilityState === 'hidden') { applyUpdate(true); return; }
+    /* 刚打开应用的 10 秒内仍有待更新版本：直接应用一次，避免用户每次打开都是旧版。
+       用 sessionStorage 记录上一次自动更新的时间，60 秒内不重复，杜绝异常情况下的刷新循环。 */
+    if (Date.now() - UPDATE.bootAt < 10000 && !UPDATE.bootTried) {
+      let last = 0;
+      try { last = Number(sessionStorage.getItem(UPDATE_AUTO_KEY)) || 0; } catch (err) { last = 0; }
+      if (Date.now() - last > 60000) {
+        UPDATE.bootTried = true;
+        try { sessionStorage.setItem(UPDATE_AUTO_KEY, String(Date.now())); } catch (err) { /* ignore */ }
+        applyUpdate(true);
+      }
+    }
+  }
+
+  /** 带时间戳重载，绕过浏览器 / HTTP 缓存，确保拿到刚部署的新外壳（保留原查询参数与 hash） */
+  function bustHref() {
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('_u', String(Date.now()));
+      return u.toString();
+    } catch (err) { return location.href; }
+  }
+  /** 启动时把 _u 清理掉，保持地址栏干净（收藏、分享链接不受影响） */
+  function cleanBustParam() {
+    try {
+      const u = new URL(location.href);
+      if (!u.searchParams.has('_u')) return;
+      u.searchParams.delete('_u');
+      history.replaceState(history.state, '', u.pathname + (u.search ? u.search : '') + u.hash);
+    } catch (err) { /* 老浏览器忽略 */ }
+  }
+
+  function hardReload() {
+    if (UPDATE.reloading) return;
+    UPDATE.reloading = true;
+    const go = function () { location.replace(bustHref()); };
+    let p = null;
+    try {
+      if (window.caches && caches.keys) {
+        p = caches.keys().then(function (keys) {
+          return Promise.all(keys.filter(function (k) { return k.indexOf('fitfree-') === 0; }).map(function (k) { return caches.delete(k); }));
+        });
+      }
+    } catch (err) { p = null; }
+    if (p && typeof p.then === 'function') p.then(go, go); else go();
+  }
+
+  /** 一键更新（silent=true 为后台静默更新） */
+  function applyUpdate(silent) {
+    if (UPDATE.applying || UPDATE.reloading) return;
+    if (state.player && !state.player.finished) { if (!silent) toast('训练进行中，完成或结束后再更新'); return; }
+    if (!updateSupported()) { if (!silent) toast('当前是本地离线版 v' + UPDATE.current + '，无需在线更新'); return; }
+    UPDATE.applying = true;
+    UPDATE.status = 'applying';
+    renderUpdateBar();
+    refreshMeForUpdate();
+    if (!silent) toast('正在应用新版本…');
+    const reg = UPDATE.reg;
+    const finish = function (wt) {
+      try {
+        wt.postMessage({ type: 'SKIP_WAITING' });
+      } catch (err) { hardReload(); return; }
+      /* 兜底：3 秒内没等到 controllerchange 就自己清缓存重载 */
+      setTimeout(function () { if (UPDATE.applying) hardReload(); }, 3000);
+    };
+    if (reg && reg.waiting) { finish(reg.waiting); return; }
+    if (reg && reg.installing) {
+      /* 新 SW 还在安装：等它装好进入 waiting 再跳过等待（最多 8 秒，超时清缓存重载） */
+      const w = reg.installing;
+      let settled = false;
+      const onState = function () {
+        if (settled) return;
+        if (w.state === 'installed') { settled = true; finish(reg.waiting || w); }
+        else if (w.state === 'redundant') { settled = true; hardReload(); }
+      };
+      w.addEventListener('statechange', onState);
+      setTimeout(function () { if (!settled) { settled = true; hardReload(); } }, 8000);
+      return;
+    }
+    hardReload();
+  }
+
+  /** 检查更新：manual=true 为「我的」页手动点「检查更新」 */
+  function checkUpdate(manual) {
+    UPDATE.checkedAt = Date.now();
+    if (!updateSupported()) {
+      UPDATE.status = 'local';
+      if (manual) toast('当前是本地离线版 · v' + APP_VERSION + '，无需在线更新');
+      if (manual) refreshMeForUpdate();
+      return Promise.resolve(false);
+    }
+    if (UPDATE.checking) return UPDATE.checking;
+    /* 明确处于离线状态：不发起必然失败的请求，直接给出提示；恢复联网时 online 事件会再检查 */
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
+      UPDATE.checkedAt = Date.now();
+      if (manual) {
+        UPDATE.status = 'offline';
+        refreshMeForUpdate();
+        toast('当前没有网络，联网后会自动检查更新');
+      }
+      return Promise.resolve(false);
+    }
+    if (manual) {
+      UPDATE.status = 'checking';
+      refreshMeForUpdate();
+    }
+    const reg = UPDATE.reg;
+    let verP = null;
+    try {
+      verP = fetch('version.json?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
+    } catch (err) { verP = null; }
+    const verPromise = (verP && typeof verP.then === 'function')
+      ? verP.then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; })
+      : Promise.resolve(null);
+    let swP = null;
+    try { swP = (reg && reg.update) ? reg.update() : null; } catch (err) { swP = null; }
+    const swPromise = (swP && typeof swP.then === 'function') ? swP.catch(function () { return null; }) : Promise.resolve(null);
+
+    UPDATE.checking = Promise.all([verPromise, swPromise]).then(function (res) {
+      UPDATE.checking = null;
+      const data = res[0];
+      const remote = data && data.version ? String(data.version) : '';
+      const notes = data && data.notes && data.notes.length ? data.notes : [];
+      const waitingNow = !!(UPDATE.reg && UPDATE.reg.waiting);
+      const newer = isNewerVersion(remote, UPDATE.current);
+      if (newer) {
+        markUpdateReady(remote, notes);
+        if (manual) toast('发现新版本 v' + remote);
+        return true;
+      }
+      if (waitingNow) {
+        markUpdateReady(remote || UPDATE.current, notes);
+        if (manual) toast('发现新版本，正在准备更新');
+        return true;
+      }
+      if (!(data && data.version) && !waitingNow && manual) {
+        /* 没拿到有效的 version.json：多半是断网或网络不稳，给出明确提示，不误报「已是最新」 */
+        const offline = (typeof navigator.onLine === 'boolean' && !navigator.onLine);
+        UPDATE.status = offline ? 'offline' : 'error';
+        refreshMeForUpdate();
+        toast(offline ? '当前没有网络，联网后会自动检查更新' : '检查更新失败，请稍后重试');
+        return false;
+      }
+      UPDATE.ready = false;
+      UPDATE.remote = '';
+      UPDATE.notes = [];
+      UPDATE.notified = '';
+      UPDATE.status = 'latest';
+      renderUpdateBar();
+      if (manual) refreshMeForUpdate();
+      if (manual) toast('已是最新版本 · v' + UPDATE.current);
+      return false;
+    });
+    return UPDATE.checking;
+  }
+
+  /** 「我的」页版本卡：当前版本 + 检查更新 + 一键更新 + 新版本推送开关 */
+  function updateCardHTML() {
+    const online = updateSupported();
+    const ready = UPDATE.ready;
+    const ps = pushStatus();
+    let status;
+    if (!online) {
+      status = '本地离线版（APK / exe / 本地打开）：不需要联网更新，当前已是 v' + UPDATE.current + '。';
+    } else if (ready && UPDATE.applying) {
+      status = '正在应用新版本 v' + (UPDATE.remote || UPDATE.current) + '，页面马上自动刷新…';
+    } else if (ready) {
+      status = '发现新版本 v' + (UPDATE.remote || UPDATE.current) + '：点「一键更新」立即生效，页面会自动刷新；训练记录与设置不受影响。';
+    } else if (UPDATE.status === 'checking') {
+      status = '正在检查更新…';
+    } else if (UPDATE.status === 'latest') {
+      status = '已是最新版本 · 上次检查 ' + fmtHm(UPDATE.checkedAt);
+    } else if (UPDATE.status === 'offline') {
+      status = '当前没有网络。联网后会自动检查并更新，手机有网就能升级，不需要连接电脑。';
+    } else if (UPDATE.status === 'error') {
+      status = '检查更新失败，可能是网络不稳定。稍后再点「检查更新」，或重新打开应用会自动重试。';
+    } else {
+      status = '在线版：只要手机有网就能更新，不需要连接电脑。打开应用、回到前台、恢复联网和每 20 分钟都会自动检查；切到后台或下次打开时自动完成升级，也可以点「一键更新」立即生效。';
+    }
+    const notes = online && ready && UPDATE.notes.length
+      ? '<ul class="up-notes">' + UPDATE.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '';
+    const actions = online
+      ? '<div class="up-actions">' +
+        (ready && !UPDATE.applying ? '<button class="btn btn-primary btn-sm" data-action="apply-update">' + icon('update') + '一键更新</button>' : '') +
+        '<button class="btn btn-ghost btn-sm" data-action="check-update"' + (UPDATE.status === 'checking' || UPDATE.applying ? ' disabled' : '') + '>' + icon('rotate') + (UPDATE.status === 'checking' ? '检查中…' : '检查更新') + '</button>' +
+        '</div>'
+      : '';
+    const pushBtns = (ps.key === 'denied' || ps.key === 'unsupported') ? ''
+      : '<div class="up-push-btns">' +
+        '<button class="chip' + (ps.key === 'on' ? ' active' : '') + '" data-action="toggle-update-push" aria-pressed="' + (ps.key === 'on') + '">' + (ps.key === 'on' ? '关闭' : '开启推送') + '</button>' +
+        (ps.key === 'on' ? '<button class="chip up-test" data-action="test-update-push">测试通知</button>' : '') +
+        '</div>';
+    const pushRow = online
+      ? '<div class="up-push">' +
+        '<span class="up-push-ico">' + icon('bell') + '</span>' +
+        '<div class="up-push-txt"><b>新版本推送' + (ps.key === 'on' ? (ps.warn ? ' · 已开启（未送达）' : ' · 已开启') : '') + '</b><span>' + esc(ps.label) + '</span></div>' +
+        pushBtns +
+        '</div>'
+      : '';
+    return '<div class="card install-card update-card">' +
+      '<span class="ic-badge">' + icon('update') + '</span>' +
+      '<div class="ic-main"><b>版本与热更新 · v' + UPDATE.current + '</b><p>' + esc(status) + '</p>' + notes + actions + pushRow + '</div>' +
+      '</div>';
+  }
+
+  /** 新安装的 SW 进入 waiting → 标记有新版 */
+  function bindServiceWorker(reg) {
+    const watch = function (worker) {
+      if (!worker) return;
+      worker.addEventListener('statechange', function () {
+        if (worker.state !== 'installed') return;
+        if (!navigator.serviceWorker.controller) return; /* 首次安装：没有旧版在管页面，直接启用 */
+        markUpdateReady('', []);
+        checkUpdate(false); /* 顺手取新版版本号与更新说明 */
+      });
+    };
+    watch(reg.installing);
+    reg.addEventListener('updatefound', function () { watch(reg.installing); });
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      markUpdateReady('', []);
+      checkUpdate(false);
+    }
+  }
+
+  /** 仅在 http(s) 且浏览器支持时注册 Service Worker；失败一律吞掉 */
+  function registerServiceWorker() {
+    if (!CAN_USE_SW) return;
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (reg) {
+        UPDATE.reg = reg;
+        bindServiceWorker(reg);
+        refreshMeForUpdate();   /* 首屏若直接停在「我的」，注册完成后刷新推送开关状态 */
+      }).catch(function () {
+        /* 非 https、隐私模式或宿主限制：静默降级，页面照常可用 */
+      });
+      /* 新 SW 接管页面：只有热更新流程主动触发的才自动刷新（首次安装 claim 不刷新） */
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!UPDATE.applying || UPDATE.reloading) return;
+        UPDATE.applying = false;
+        UPDATE.reloading = true;
+        location.replace(bustHref());
+      });
+      /* 用户点了系统推送通知（或通知上的「立即更新」按钮）：SW 通知页面「一键更新」。
+         带 MessageChannel 端口时回执给 SW，让它知道页面已接手，不必再强制重载 */
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        const d = ev.data || {};
+        if (d.type !== 'APPLY_UPDATE') return;
+        const port = ev.ports && ev.ports[0];
+        const reply = function (obj) { try { if (port) port.postMessage(obj); } catch (e) { /* ignore */ } };
+        /* 训练进行中：不打断，也不让 SW 4.5 秒后强刷页面 */
+        if (state.player && !state.player.finished) {
+          reply({ applied: false, deferred: true });
+          toast('训练进行中，练完后再点通知即可更新');
+          return;
+        }
+        checkUpdate(false).then(function () {
+          if (UPDATE.applying || UPDATE.reloading) { reply({ applied: true }); return; }
+          if (UPDATE.ready || (UPDATE.reg && UPDATE.reg.waiting)) {
+            reply({ applied: true });
+            applyUpdate(true);
+          } else {
+            reply({ applied: false, latest: true });
+            toast('已是最新版本 · v' + UPDATE.current);
+          }
+        });
+      });
+    } catch (err) { /* 极少数内嵌 WebView 会同步抛错 */ }
+  }
+
+  /** 监听安装相关事件：beforeinstallprompt / appinstalled / display-mode 变化 */
+  function bindInstallEvents() {
+    window.addEventListener('beforeinstallprompt', function (e) {
+      /* 拦下浏览器自带的迷你横幅，改为在首页与「我的」里给入口 */
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      PWA.installEvent = e || null;
+      refreshInstallUI();
+    });
+    window.addEventListener('appinstalled', function () {
+      PWA.installEvent = null;
+      PWA.installed = true;
+      refreshInstallUI();
+      toast('已添加到主屏');
+    });
+    try {
+      const mq = window.matchMedia('(display-mode: standalone)');
+      const onModeChange = function () {
+        PWA.installed = isStandalone();
+        refreshInstallUI();
+      };
+      if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', onModeChange);
+      else if (mq && typeof mq.addListener === 'function') mq.addListener(onModeChange);
+    } catch (err) { /* 不支持则退化成仅启动时检测 */ }
+  }
+
+  /** 安装状态变化后刷新当前视图里的安装入口（首页提示条 / 我的安装卡） */
+  function refreshInstallUI() {
+    if (state.sheetStack.length) return; /* 弹层打开时不打断 */
+    if (state.view !== 'home' && state.view !== 'me') return;
+    renderView();
+  }
+
+  function initPWA() {
+    PWA.installed = isStandalone();
+    registerServiceWorker();
+    bindInstallEvents();
+    /* 热更新：启动后轻量检查一次，之后每 20 分钟 & 每次回到前台再查 */
+    UPDATE.status = updateSupported() ? 'idle' : 'local';
+    UPDATE.bootAt = Date.now();
+    if (updateSupported()) {
+      setTimeout(function () { checkUpdate(false); }, 1200);
+      setInterval(function () {
+        if (document.visibilityState === 'visible' && !state.player && navigator.onLine !== false) checkUpdate(false);
+      }, UPDATE_POLL_MS);
+      /* 手机从飞行模式 / 地铁里恢复联网：立刻检查一次，不必等下一次轮询 */
+      window.addEventListener('online', function () {
+        if (navigator.onLine !== false) checkUpdate(false);
+      });
+      /* 从浏览器往返缓存（bfcache）恢复页面时补查一次，避免停留在旧外壳 */
+      window.addEventListener('pageshow', function (e) {
+        if (e && e.persisted && navigator.onLine !== false) checkUpdate(false);
+      });
+    }
+  }
+
+  /** 触发保存下来的安装事件；事件只能用一次，用完立即清空 */
+  function runInstallPrompt() {
+    const evt = PWA.installEvent;
+    if (!evt) { toast('当前环境不支持一键安装，用浏览器菜单「添加到主屏幕」也行'); return; }
+    PWA.installEvent = null;
+    try {
+      if (typeof evt.prompt === 'function') evt.prompt();
+      const choice = evt.userChoice;
+      if (choice && typeof choice.then === 'function') {
+        choice.then(function (res) {
+          if (res && res.outcome === 'accepted') toast('正在安装到主屏…');
+          refreshInstallUI();
+        }).catch(function () { refreshInstallUI(); });
+      } else {
+        refreshInstallUI();
+      }
+    } catch (err) { refreshInstallUI(); }
+  }
+
+  /** 首页顶部的安装提示条：只在可安装 / iOS Safari 未安装时出现，可永久关闭 */
+  function installTipHTML() {
+    if (state.installTipDismissed) return '';
+    const mode = installMode();
+    if (mode !== 'prompt' && mode !== 'ios') return '';
+    const canPrompt = mode === 'prompt';
+    const tipSub = canPrompt
+      ? '装好后全屏打开，没有地址栏，断网也能练'
+      : (IS_IOS_SAFARI ? '在 Safari 点「分享」→「添加到主屏幕」' : '用 Safari 打开本页后即可添加到主屏');
+    return '<div class="install-tip">' +
+      '<span class="it-ico">' + icon('add-square') + '</span>' +
+      '<div class="it-text"><b>' + (canPrompt ? '把它装到手机主屏' : '添加到主屏幕') + '</b>' +
+      '<span>' + tipSub + '</span></div>' +
+      '<button class="btn btn-primary btn-sm" data-action="' + (canPrompt ? 'install-app' : 'open-install-guide') + '">' + (canPrompt ? '立即安装' : '查看步骤') + '</button>' +
+      '<button class="icon-btn it-close" data-action="dismiss-install-tip" aria-label="不再提示安装">' + icon('x') + '</button>' +
+      '</div>';
+  }
+
+  /** 「我的」页的安装卡片：不同环境给不同动作，桌面无安装条件时整块不显示 */
+  function installCardHTML() {
+    const mode = installMode();
+    if (mode === 'unsupported') return '';
+    if (mode === 'installed') {
+      return '<div class="card install-card installed">' +
+        '<span class="ic-badge done">' + icon('shield') + '</span>' +
+        '<div class="ic-main"><b>已安装到主屏</b><p>你现在是独立应用的方式在用它：全屏、无地址栏，断网也能照常打开。</p></div>' +
+        '<span class="pill accent">' + icon('check') + '可离线使用</span></div>';
+    }
+    if (mode === 'prompt') {
+      const hint = IS_ANDROID
+        ? '添加到桌面后像 App 一样全屏打开；也可以在浏览器菜单里选「安装应用」。'
+        : '添加到桌面后像 App 一样全屏打开，课程与知识卡离线也能看。';
+      return '<div class="card install-card">' +
+        '<span class="ic-badge">' + icon('bolt') + '</span>' +
+        '<div class="ic-main"><b>安装到手机主屏</b><p>' + hint + '</p></div>' +
+        '<button class="btn btn-primary" data-action="install-app">' + icon('add-square') + '一键安装</button></div>';
+    }
+    if (mode === 'ios') {
+      const share = IS_IOS_SAFARI ? '点底部「分享」按钮 → 添加到主屏幕' : '用 Safari 打开后：分享 → 添加到主屏幕';
+      return '<div class="card install-card">' +
+        '<span class="ic-badge">' + icon('add-square') + '</span>' +
+        '<div class="ic-main"><b>添加到主屏幕</b><p>' + share + '，之后从桌面图标进入即可全屏使用。</p></div>' +
+        '<button class="btn btn-primary" data-action="open-install-guide">' + icon('share') + '查看步骤</button></div>';
+    }
+    /* wechat：微信内置浏览器里装不了，只能引导换浏览器 */
+    return '<div class="card install-card wechat">' +
+      '<span class="ic-badge">' + icon('dots') + '</span>' +
+      '<div class="ic-main"><b>想装到主屏？先换个浏览器</b><p>微信里不能直接安装。点右上角 ··· 选择「在浏览器中打开」，再按提示添加到主屏。</p></div></div>';
+  }
+
+  /** iOS 添加到主屏幕的图文步骤弹层（复用 .sheet 样式） */
+  function installGuideSheetHTML() {
+    const steps = [
+      '点 Safari 底部中间的「分享」按钮 —— 方框里插着一支向上的箭头。',
+      '在弹出的菜单里往下滑，找到并点选「添加到主屏幕」。',
+      '名称确认是「自在练」，点右上角「添加」，桌面上就多了一个图标。',
+      '以后从桌面图标进入：全屏没有地址栏，断网也能继续练。'
+    ];
+    const who = IS_WECHAT
+      ? '<div class="callout"><span class="co-ico">' + icon('dots') + '</span><div><b>你正在微信里打开</b>' +
+        '<p>点右上角 ··· 选择「在浏览器中打开」，再按下面的步骤添加到主屏幕。</p></div></div>'
+      : (IS_IOS_SAFARI
+        ? '<div class="callout"><span class="co-ico">' + icon('share') + '</span><div><b>完整步骤只有 3 步</b>' +
+          '<p>分享 → 添加到主屏幕 → 添加。整个过程不用下载任何东西。</p></div></div>'
+        : '<div class="callout"><span class="co-ico">' + icon('info') + '</span><div><b>请用 Safari 打开本页</b>' +
+          '<p>iOS 上只有 Safari 支持「添加到主屏幕」；Chrome、Edge 等浏览器在 iOS 上不支持。</p></div></div>');
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="添加到主屏幕步骤">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">添加到主屏幕</span><span class="pill accent">' + (IS_WECHAT ? '微信内' : (IS_IOS_SAFARI ? 'iOS Safari' : 'iOS')) + '</span></div>' +
+      '<div class="sheet-scroll"><div class="install-guide">' +
+      '<h2>把它放到手机桌面</h2>' +
+      '<p class="ig-sub">添加后自在练会以独立应用的样子打开：没有地址栏、启动更快，训练与知识卡在没有网络时也能看。</p>' +
+      who +
+      '<ol class="steps">' + steps.map(function (s) { return '<li><span>' + s + '</span></li>'; }).join('') + '</ol>' +
+      '<div class="ig-note">' + icon('info') + '<span>装好之后，桌面图标上的名字是「自在练」。训练记录先保存在本机；在在线版登录账号后还会自动同步到你的云端档案。</span></div>' +
+      '</div></div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>添加到主屏幕</b><span>Safari · 分享 → 添加到主屏幕</span></div>' +
+      '<button class="btn btn-primary" data-action="close-sheet">' + icon('check') + '我知道了</button></div>' +
+      '</div></div>';
+  }
+
+  /* ================= 渲染：外壳 ================= */
+  function renderSidebar() {
+    const el = $('#sidebar');
+    if (!el) return;
+    const wk = weeklyRecords().length;
+    const goal = state.weeklyGoal;
+    const pct = clamp(wk / goal * 100, 0, 100);
+    el.innerHTML =
+      '<button class="brand" data-action="nav" data-view="home" aria-label="自在练 首页">' +
+      '<span class="brand-mark"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2.5 4.6 13.4c-.3.4 0 1 .5 1h5.1l-1 7.1c-.1.6.7.9 1 .4l8.6-10.9c.3-.4 0-1-.5-1h-5.1l1-7.1c.1-.6-.7-.9-1-.4z"/></svg></span>' +
+      '<span class="brand-text"><b>自在练</b><span>FITFREE</span></span></button>' +
+      '<nav class="nav">' + NAV.map((n) =>
+        '<button class="nav-item' + (state.view === n.key ? ' active' : '') + '" data-action="nav" data-view="' + n.key + '">' + icon(n.icon) + '<span>' + n.label + '</span>' +
+        (n.key === 'plans' ? '<span class="nav-badge">' + PLANS.length + '</span>' : n.key === 'body' ? '<span class="nav-badge">' + EXERCISES.length + '</span>' : '') + '</button>').join('') + '</nav>' +
+      '<div class="side-card"><b>本周训练进度</b><div class="side-num">' + wk + '<span style="font-size:13px;color:var(--dim);font-weight:600"> / ' + goal + ' 次</span></div>' +
+      '<div style="margin:9px 0 11px;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:var(--accent);border-radius:99px"></i></div>' +
+      (wk >= goal ? '本周目标已达成，保持这份节奏。' : '坚持比强度更重要：每周 3 次、每次 20 分钟，胜过偶尔一次练到趴下。') + '</div>';
+  }
+  function renderTabbar() {
+    const el = $('#tabbar');
+    if (!el) return;
+    el.innerHTML = NAV.map((n) =>
+      '<button class="tab-item' + (state.view === n.key ? ' active' : '') + '" data-action="nav" data-view="' + n.key + '">' + icon(n.icon) + '<span>' + n.label + '</span></button>').join('');
+  }
+  function renderView() {
+    const v = $('#view');
+    if (!v) return;
+    if (window.FitAnim) window.FitAnim.destroyIn(v);
+    if (state.view === 'home') v.innerHTML = viewHome();
+    else if (state.view === 'body') v.innerHTML = viewBody();
+    else if (state.view === 'plans') v.innerHTML = viewPlans();
+    else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
+    else v.innerHTML = viewMe();
+    if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
+    mountDemos(v);
+    renderUpdateBar();
+  }
+  function renderAll() {
+    renderSidebar();
+    renderTabbar();
+    renderView();
+    renderSheet();
+    renderModal();
+  }
+  function nav(view) {
+    if (!NAV.filter((n) => n.key === view).length) view = 'home';
+    state.view = view;
+    state.sheetStack = [];
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  /* ============================================================
+     云服务接入（js/cloud.js → window.FitCloud）
+     - 账号：邮箱 / 手机验证码与微信 OAuth；会话由 SDK 自己保存，不写 localStorage 伪会话
+     - 同步：登录后先拉云端档案与记录合并到本机，再把本机较新的档案与缺少的记录上传
+     - 离线 / 本地版（APK、exe、file://、本地预览）：FitCloud.enabled=false，云能力停用，应用照常离线可用
+     - AI 饮食建议：FitCloud.askAI 流式生成（system 由应用固定，用户数据只放在 user 消息里）
+     ============================================================ */
+  const CLOUD = {
+    on: false, ready: false, user: null,
+    state: 'idle',            /* idle | syncing | ok | error | offline */
+    syncing: false, pushingProfile: false, logoutBusy: false, bound: false,
+    lastSync: 0, error: '', pending: false,
+    login: {
+      channel: 'email', email: '', phone: '', code: '', sent: false, sentTarget: '',
+      verificationId: '', isExistingUser: false, sending: false, verifying: false, wxBusy: false,
+      cooldown: 0, timer: null, err: '', notice: ''
+    },
+    ai: { busy: false, text: '', err: '', kind: '', stopped: false, ctrl: null },
+    /* 身体打卡（登录专属）：表单草稿、加载/保存状态 */
+    logsLoading: false, logsErr: '', logSaving: false, logDeleting: '',
+    log: { date: '', weight: '', bodyFat: '', waist: '', hip: '', energy: 0, note: '', err: '', notice: '' }
+  };
+  const PROFILE_AT_KEY = STORE_KEY + ':profileAt';
+  let profilePushTimer = null;
+
+  function cloud() { return window.FitCloud || null; }
+  function cloudEnabled() { const c = cloud(); return !!(c && c.enabled); }
+  function cloudProfileAt() { try { return Number(localStorage.getItem(PROFILE_AT_KEY)) || 0; } catch (e) { return 0; } }
+  function cloudSetProfileAt(ts) { try { if (ts) localStorage.setItem(PROFILE_AT_KEY, String(ts)); else localStorage.removeItem(PROFILE_AT_KEY); } catch (e) { /* ignore */ } }
+  function cloudUserName() { return (CLOUD.user && (CLOUD.user.name || CLOUD.user.email || CLOUD.user.phone)) || ''; }
+  function cloudIsOffline() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
+
+  function maskTarget(s) {
+    s = String(s || '');
+    if (!s) return '';
+    if (s.indexOf('@') > -1) {
+      const p = s.split('@');
+      return (p[0].length <= 2 ? p[0].charAt(0) + '*' : p[0].slice(0, 2) + '***') + '@' + p[1];
+    }
+    return s.length >= 7 ? s.slice(0, 3) + '****' + s.slice(-4) : s;
+  }
+  function cloudIdentity(u) {
+    if (!u) return '';
+    if (u.name) return u.name;
+    if (u.email) return maskTarget(u.email);
+    if (u.phone) return maskTarget(u.phone);
+    return '已登录的账号';
+  }
+
+  /* ---------- 档案 / 记录 数据映射（云端字段 ↔ 本机字段） ---------- */
+  function profilePayload(iso) {
+    const u = state.user;
+    const payload = {
+      sex: u.sex === 'm' ? 'm' : 'f',
+      age: clamp(Math.round(Number(u.age) || 28), 12, 90),
+      height: clamp(Number(u.height) || 165, 120, 230),
+      weight: clamp(Number(u.weight) || 60, 30, 250),
+      activity: Number(u.activity) || 1.375,
+      goal: (u.goal === 'lose' || u.goal === 'maintain' || u.goal === 'gain') ? u.goal : 'lose',
+      weekly_goal: clamp(Math.round(Number(state.weeklyGoal) || 3), 1, 7),
+      diet_goal: (state.dietGoal === 'lose' || state.dietGoal === 'maintain' || state.dietGoal === 'gain') ? state.dietGoal : null,
+      quiz: state.quiz.answers || {},
+      updated_at: iso || new Date().toISOString()
+    };
+    if (state.recordsClearedAt) payload.records_cleared_at = new Date(state.recordsClearedAt).toISOString();
+    return payload;
+  }
+  function applyProfileFromCloud(row) {
+    if (!row) return;
+    const u = state.user;
+    if (row.sex === 'm' || row.sex === 'f') u.sex = row.sex;
+    if (row.age != null && isFinite(Number(row.age))) u.age = Number(row.age);
+    if (row.height != null && isFinite(Number(row.height))) u.height = Number(row.height);
+    if (row.weight != null && isFinite(Number(row.weight))) u.weight = Number(row.weight);
+    if (row.activity != null && isFinite(Number(row.activity))) u.activity = Number(row.activity);
+    if (row.goal === 'lose' || row.goal === 'maintain' || row.goal === 'gain') u.goal = row.goal;
+    if (row.weekly_goal != null) state.weeklyGoal = clamp(Math.round(Number(row.weekly_goal) || 3), 1, 7);
+    if (row.diet_goal === 'lose' || row.diet_goal === 'maintain' || row.diet_goal === 'gain') state.dietGoal = row.diet_goal;
+    else if (row.diet_goal == null) state.dietGoal = '';
+    if (row.quiz && typeof row.quiz === 'object' && !Array.isArray(row.quiz)) state.quiz.answers = row.quiz;
+  }
+  function recordPayload(r) {
+    return {
+      local_id: String(r.id),
+      name: String(r.name || '训练'),
+      minutes: Math.max(1, Math.round(Number(r.minutes) || 1)),
+      kcal: Math.max(1, Math.round(Number(r.kcal) || 1)),
+      work_sec: Math.max(0, Math.round(Number(r.workSec) || 0)),
+      elapsed_sec: Math.max(0, Math.round(Number(r.elapsedSec) || 0)),
+      done_at: new Date(Number(r.date) || Date.now()).toISOString()
+    };
+  }
+  function recordFromCloudRow(row) {
+    if (!row || !row.local_id) return null;
+    const ts = Date.parse(row.done_at);
+    return {
+      id: String(row.local_id),
+      name: String(row.name || '训练'),
+      date: isFinite(ts) ? ts : Date.now(),
+      minutes: Math.max(1, Math.round(Number(row.minutes) || 1)),
+      kcal: Math.max(1, Math.round(Number(row.kcal) || 1)),
+      workSec: Math.max(0, Math.round(Number(row.work_sec) || 0)),
+      elapsedSec: Math.max(0, Math.round(Number(row.elapsed_sec) || 0))
+    };
+  }
+
+  /* ---------- 界面刷新：只在相关页面重绘，不打断输入 ---------- */
+  function refreshCloudUI() {
+    if (state.player) return;
+    if (state.view === 'me') { renderView(); return; }
+    if (state.view === 'knowledge' && state.kTab === 'diet' && !CLOUD.ai.busy) renderView();
+  }
+
+  /* ---------- 同步：拉取 → 合并 → 推送 ---------- */
+  function cloudSync(manual) {
+    const c = cloud();
+    if (!CLOUD.on || !c) { if (manual) toast('当前是本地离线版，云端同步不可用'); return Promise.resolve(false); }
+    if (!CLOUD.user) { if (manual) toast('请先登录后再同步'); return Promise.resolve(false); }
+    if (CLOUD.syncing) { if (manual) toast('正在同步中，请稍候…'); return Promise.resolve(false); }
+    if (cloudIsOffline()) {
+      CLOUD.state = 'offline'; CLOUD.error = '当前没有网络，联网后会自动同步'; CLOUD.pending = true;
+      refreshCloudUI();
+      if (manual) toast('当前没有网络，联网后会自动同步');
+      return Promise.resolve(false);
+    }
+    const name = cloudUserName();
+    let remoteProfile = null;
+    /* 先用本机缓存的身体打卡兜底显示（离线 / 弱网时也能看到上次数据），随后由云端结果覆盖 */
+    if (CLOUD.user && !state.logs.length) { const cachedLogs = logCacheGet(CLOUD.user.id); if (cachedLogs && cachedLogs.length) state.logs = logSortDesc(cachedLogs); }
+    CLOUD.syncing = true; CLOUD.state = 'syncing'; CLOUD.error = '';
+    refreshCloudUI();
+    return c.pullProfile().then(function (p) {
+      remoteProfile = p || null;
+      return Promise.all([
+        c.pullRecords(),
+        (typeof c.pullLogs === 'function') ? c.pullLogs().catch(function () { return null; }) : Promise.resolve(null)
+      ]);
+    }).then(function (res) {
+      const remoteRecords = res[0];
+      if (Array.isArray(res[1])) { applyLogsFromCloud(res[1]); CLOUD.logsErr = ''; }   /* 身体打卡：以云端为准 */
+      /* 1) 清空标记：清空之前的记录不再恢复（取本机与云端较晚的一次） */
+      const remoteCleared = remoteProfile && remoteProfile.records_cleared_at ? (Date.parse(remoteProfile.records_cleared_at) || 0) : 0;
+      const localCleared = Number(state.recordsClearedAt) || 0;
+      const clearedAt = Math.max(remoteCleared, localCleared);
+      if (remoteCleared > localCleared) state.recordsClearedAt = remoteCleared;
+
+      /* 2) 档案：云端较新（换设备 / 重装）则采用云端档案；否则用本机档案覆盖云端 */
+      const remoteAt = remoteProfile && remoteProfile.updated_at ? (Date.parse(remoteProfile.updated_at) || 0) : 0;
+      const localAt = cloudProfileAt();
+      let profileChanged = false;
+      let needPushProfile = true;
+      if (remoteProfile && remoteAt > localAt) {
+        applyProfileFromCloud(remoteProfile);
+        cloudSetProfileAt(remoteAt);
+        profileChanged = true;
+        needPushProfile = false;
+      }
+
+      /* 3) 记录：以 local_id 去重合并（同一 id 以本机为准，内容一致） */
+      const remoteList = [];
+      (remoteRecords || []).forEach(function (row) {
+        const r = recordFromCloudRow(row);
+        if (r && r.date > clearedAt) remoteList.push(r);
+      });
+      const localIds = {};
+      const localList = [];
+      let dropped = 0;
+      state.records.forEach(function (r) {
+        if (r && r.date > clearedAt) { localList.push(r); localIds[r.id] = true; } else dropped++;
+      });
+      const mergedMap = {};
+      remoteList.forEach(function (r) { mergedMap[r.id] = r; });
+      localList.forEach(function (r) { mergedMap[r.id] = r; });
+      const merged = Object.keys(mergedMap).map(function (k) { return mergedMap[k]; }).sort(function (a, b) { return b.date - a.date; });
+      const remoteOnly = remoteList.filter(function (r) { return !localIds[r.id]; });
+      const recordsChanged = remoteOnly.length > 0 || dropped > 0 || merged.length !== state.records.length;
+      if (recordsChanged || dropped > 0) state.records = merged;
+
+      const payload = profilePayload();
+      let pushedCount = 0;
+      let chain = Promise.resolve();
+      if (needPushProfile) {
+        chain = chain.then(function () { return c.pushProfile(payload, name); }).then(function (row) {
+          const ts = Date.parse(payload.updated_at) || Date.now();
+          cloudSetProfileAt(ts);
+          return row;
+        });
+      }
+      chain = chain.then(function () {
+        const have = {};
+        remoteList.forEach(function (r) { have[r.id] = true; });
+        const missing = merged.filter(function (r) { return !have[r.id]; }).map(recordPayload);
+        if (!missing.length) return 0;
+        return c.pushRecords(missing, name);
+      });
+      return chain.then(function (n) {
+        pushedCount = Number(n) || 0;
+        CLOUD.syncing = false; CLOUD.state = 'ok'; CLOUD.error = ''; CLOUD.lastSync = Date.now(); CLOUD.pending = false;
+        if (recordsChanged || profileChanged) saveState();
+        refreshCloudUI();
+        const topSheet = state.sheetStack[state.sheetStack.length - 1];
+        if (topSheet && topSheet.type === 'trend') renderSheet();
+        if (recordsChanged || profileChanged) {
+          renderSidebar();
+          if (!state.player) renderView();
+        }
+        if (manual) toast(pushedCount > 0 ? ('同步完成：已上传 ' + pushedCount + ' 条新记录') : '同步完成，云端与本机已一致');
+        return true;
+      });
+    }).catch(function (err) {
+      CLOUD.syncing = false;
+      const e = (err && err.message) ? err : (c.explainError ? c.explainError(err) : { message: '云端同步没有成功，请稍后重试' });
+      if (e.kind === 'unauthenticated') {
+        CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.pending = true; cloudDropLogs();
+        toast('登录状态已失效，请重新登录');
+      } else {
+        CLOUD.state = (e.kind === 'network' || e.kind === 'offline') ? 'offline' : 'error';
+        CLOUD.error = e.message || '云端同步没有成功，请稍后重试';
+        CLOUD.pending = true;
+        if (manual) toast(CLOUD.error);
+      }
+      refreshCloudUI();
+      return false;
+    });
+  }
+
+  /* 档案变更：记下本机修改时间，稍后防抖推送（未登录时只记录时间，登录后自动参与合并） */
+  function cloudTouchProfile() {
+    cloudSetProfileAt(Date.now());
+    if (!CLOUD.on || !CLOUD.user) return;
+    CLOUD.pending = true;
+    clearTimeout(profilePushTimer);
+    profilePushTimer = setTimeout(cloudPushProfile, 1200);
+  }
+  function cloudPushProfile() {
+    const c = cloud();
+    if (!CLOUD.on || !c || !CLOUD.user) return;
+    if (CLOUD.syncing || CLOUD.pushingProfile) { clearTimeout(profilePushTimer); profilePushTimer = setTimeout(cloudPushProfile, 1200); return; }
+    if (cloudIsOffline()) {
+      CLOUD.state = 'offline'; CLOUD.error = '当前没有网络，联网后会自动同步'; CLOUD.pending = true;
+      refreshCloudUI();
+      return;
+    }
+    CLOUD.pushingProfile = true;
+    const payload = profilePayload();
+    c.pushProfile(payload, cloudUserName()).then(function () {
+      CLOUD.pushingProfile = false;
+      cloudSetProfileAt(Date.parse(payload.updated_at) || Date.now());
+      CLOUD.pending = false; CLOUD.state = 'ok'; CLOUD.error = ''; CLOUD.lastSync = Date.now();
+      refreshCloudUI();
+    }).catch(function (err) {
+      CLOUD.pushingProfile = false;
+      const e = (err && err.message) ? err : { message: '云端档案保存失败' };
+      if (e.kind === 'unauthenticated') { CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; cloudDropLogs(); }
+      else {
+        CLOUD.state = (e.kind === 'network' || e.kind === 'offline') ? 'offline' : 'error';
+        CLOUD.error = e.message || '云端档案保存失败';
+      }
+      CLOUD.pending = true;
+      refreshCloudUI();
+    });
+  }
+  /* 完成一次训练：立即上传这一条记录（幂等，失败则保留待同步标记，不阻塞本机记录） */
+  function cloudPushRecord(rec) {
+    const c = cloud();
+    if (!CLOUD.on || !c || !CLOUD.user || !rec) return;
+    CLOUD.pending = true;
+    c.pushRecords([recordPayload(rec)], cloudUserName()).then(function () {
+      CLOUD.pending = false; CLOUD.state = 'ok'; CLOUD.error = ''; CLOUD.lastSync = Date.now();
+      refreshCloudUI();
+    }).catch(function (err) {
+      const e = (err && err.message) ? err : { message: '云端同步没有成功' };
+      CLOUD.pending = true;
+      if (e.kind === 'unauthenticated') { CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; cloudDropLogs(); }
+      else {
+        CLOUD.state = (e.kind === 'network' || e.kind === 'offline') ? 'offline' : 'error';
+        CLOUD.error = e.message || '云端同步没有成功，稍后会自动重试';
+      }
+      refreshCloudUI();
+    });
+  }
+  /* 清空记录：本机清空后同步删除云端记录，并把清空时间写入档案（其它设备合并时不会把旧记录带回来） */
+  function cloudClearRecords() {
+    const c = cloud();
+    if (!CLOUD.on || !c || !CLOUD.user) return;
+    const uid = CLOUD.user.id;
+    CLOUD.pending = true;
+    c.clearRecords(uid).then(function () {
+      const payload = profilePayload();
+      return c.pushProfile(payload, cloudUserName()).then(function () {
+        cloudSetProfileAt(Date.parse(payload.updated_at) || Date.now());
+      });
+    }).then(function () {
+      CLOUD.pending = false; CLOUD.state = 'ok'; CLOUD.error = ''; CLOUD.lastSync = Date.now();
+      refreshCloudUI();
+    }).catch(function (err) {
+      const e = (err && err.message) ? err : { message: '云端记录清空失败' };
+      if (e.kind === 'unauthenticated') { CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; cloudDropLogs(); }
+      else {
+        CLOUD.state = (e.kind === 'network' || e.kind === 'offline') ? 'offline' : 'error';
+        CLOUD.error = e.message || '云端记录清空失败，稍后会自动重试';
+      }
+      CLOUD.pending = true;
+      refreshCloudUI();
+    });
+  }
+
+  /* ---------- 登录面板（邮箱 / 手机验证码 + 微信） ---------- */
+  function stopLoginCooldown() {
+    const L = CLOUD.login;
+    if (L.timer) { clearInterval(L.timer); L.timer = null; }
+    L.cooldown = 0;
+  }
+  function startLoginCooldown() {
+    stopLoginCooldown();
+    const L = CLOUD.login;
+    L.cooldown = 60;
+    L.timer = setInterval(function () {
+      L.cooldown = Math.max(0, L.cooldown - 1);
+      if (L.cooldown <= 0) stopLoginCooldown();
+      syncLoginUI();
+    }, 1000);
+  }
+  function cloudResetLogin() {
+    stopLoginCooldown();
+    const L = CLOUD.login;
+    L.channel = 'email'; L.email = ''; L.phone = ''; L.code = '';
+    L.sent = false; L.sentTarget = ''; L.verificationId = ''; L.isExistingUser = false;
+    L.sending = false; L.verifying = false; L.wxBusy = false; L.err = ''; L.notice = '';
+  }
+  function cloudLoginTarget() {
+    const L = CLOUD.login;
+    return (L.channel === 'phone' ? L.phone : L.email).trim();
+  }
+  function syncLoginUI() {
+    const L = CLOUD.login;
+    const msg = $('#cloud-login-msg');
+    if (msg) {
+      msg.textContent = L.err || L.notice || '';
+      msg.className = 'cl-msg' + (L.err ? ' err' : (L.notice ? ' ok' : ''));
+    }
+    const send = $('#cloud-send-btn');
+    if (send) {
+      if (L.sending) { send.textContent = '发送中…'; send.disabled = true; }
+      else if (L.cooldown > 0) { send.textContent = '重新获取（' + L.cooldown + 's）'; send.disabled = true; }
+      else { send.textContent = L.sent ? '重新获取验证码' : '获取验证码'; send.disabled = false; }
+    }
+    const verify = $('#cloud-verify-btn');
+    if (verify) {
+      verify.disabled = !!L.verifying;
+      verify.innerHTML = icon('login') + (L.verifying ? '登录中…' : '登录 / 注册');
+    }
+    const wx = $('#cloud-wx-btn');
+    if (wx) wx.disabled = !!L.wxBusy;
+    const target = $('#cloud-target');
+    if (target) target.disabled = !!(L.sending || L.verifying);
+    const code = $('#cloud-code');
+    if (code) code.disabled = !!L.verifying;
+  }
+  function cloudSendCode() {
+    const L = CLOUD.login;
+    if (L.sending || L.cooldown > 0) return;
+    const c = cloud();
+    if (!CLOUD.on || !c) { L.err = '当前是本地离线版，云端登录不可用'; L.notice = ''; syncLoginUI(); return; }
+    const ch = L.channel;
+    const target = cloudLoginTarget();
+    if (ch === 'phone') {
+      if (!/^1\d{10}$/.test(target)) { L.err = '请输入正确的 11 位手机号'; L.notice = ''; syncLoginUI(); return; }
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(target)) {
+      L.err = '请输入正确的邮箱地址'; L.notice = ''; syncLoginUI(); return;
+    }
+    if (cloudIsOffline()) { L.err = '当前没有网络，请检查网络后重试'; L.notice = ''; syncLoginUI(); return; }
+    L.sending = true; L.err = ''; L.notice = '';
+    syncLoginUI();
+    c.sendCode(ch === 'phone' ? { phone: target } : { email: target }).then(function (r) {
+      L.sending = false;
+      if (!r || !r.ok) {
+        L.err = (r && r.error && r.error.message) || '验证码发送失败，请稍后重试';
+        L.notice = '';
+        syncLoginUI();
+        return;
+      }
+      L.verificationId = r.data.verificationId;
+      L.isExistingUser = r.data.isExistingUser === true;
+      L.sent = true; L.sentTarget = target;
+      L.code = '';
+      const codeEl = $('#cloud-code');
+      if (codeEl) codeEl.value = '';
+      L.notice = '验证码已发送至 ' + maskTarget(target) + '，5 分钟内有效';
+      L.err = '';
+      startLoginCooldown();
+      syncLoginUI();
+    }).catch(function () {
+      L.sending = false;
+      L.err = '验证码发送失败，请稍后重试'; L.notice = '';
+      syncLoginUI();
+    });
+  }
+  function cloudVerify() {
+    const L = CLOUD.login;
+    if (L.verifying) return;
+    const c = cloud();
+    if (!CLOUD.on || !c) { L.err = '当前是本地离线版，云端登录不可用'; L.notice = ''; syncLoginUI(); return; }
+    const target = cloudLoginTarget();
+    if (!L.sent || !L.verificationId || L.sentTarget !== target) {
+      L.err = '请先点击「获取验证码」获取验证码'; L.notice = ''; syncLoginUI(); return;
+    }
+    const token = String(L.code || '').trim();
+    if (!/^\d{4,8}$/.test(token)) { L.err = '请输入收到的验证码'; L.notice = ''; syncLoginUI(); return; }
+    if (cloudIsOffline()) { L.err = '当前没有网络，请检查网络后重试'; L.notice = ''; syncLoginUI(); return; }
+    L.verifying = true; L.err = ''; L.notice = '';
+    syncLoginUI();
+    c.verifyCode({ channel: L.channel, target: target, verificationId: L.verificationId, isExistingUser: L.isExistingUser }, token).then(function (r) {
+      L.verifying = false;
+      if (!r || !r.ok) {
+        L.err = (r && r.error && r.error.message) || '登录失败，请稍后重试';
+        L.notice = '';
+        syncLoginUI();
+        return;
+      }
+      cloudLoginDone(r.session);
+    }).catch(function () {
+      L.verifying = false;
+      L.err = '登录失败，请稍后重试'; L.notice = '';
+      syncLoginUI();
+    });
+  }
+  function cloudLoginDone(session) {
+    stopLoginCooldown();
+    const L = CLOUD.login;
+    L.sending = false; L.verifying = false; L.wxBusy = false; L.sent = false; L.sentTarget = '';
+    L.verificationId = ''; L.isExistingUser = false; L.code = ''; L.err = ''; L.notice = '';
+    CLOUD.user = session; CLOUD.ready = true; CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.pending = false;
+    if (CLOUD.ai.kind === 'login_required') { CLOUD.ai.err = ''; CLOUD.ai.kind = ''; }
+    closeSheet();
+    refreshCloudUI();
+    toast('登录成功，正在同步云端数据…');
+    cloudSync(false);
+  }
+  function cloudWechatLogin() {
+    const c = cloud(); const L = CLOUD.login;
+    if (!CLOUD.on || !c) { L.err = '当前是本地离线版，云端登录不可用'; L.notice = ''; syncLoginUI(); return; }
+    if (L.wxBusy) return;
+    if (cloudIsOffline()) { L.err = '当前没有网络，请检查网络后重试'; L.notice = ''; syncLoginUI(); return; }
+    L.wxBusy = true; L.err = ''; L.notice = '';
+    syncLoginUI();
+    c.startWechatLogin().then(function (r) {
+      L.wxBusy = false;
+      if (!r || !r.ok || !r.url) {
+        L.err = (r && r.error && r.error.message) || '微信登录暂时不可用，请稍后重试';
+        L.notice = '';
+        syncLoginUI();
+        return;
+      }
+      location.assign(r.url);
+    }).catch(function () {
+      L.wxBusy = false;
+      L.err = '微信登录暂时不可用，请稍后重试'; L.notice = '';
+      syncLoginUI();
+    });
+  }
+  function cloudLogout() {
+    const c = cloud();
+    if (!CLOUD.on || !c || CLOUD.logoutBusy) return;
+    CLOUD.logoutBusy = true;
+    c.signOut().then(function (r) {
+      CLOUD.logoutBusy = false;
+      if (r && r.ok === false) { toast((r.error && r.error.message) || '退出失败，请稍后重试'); return; }
+      clearTimeout(profilePushTimer);
+      CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.pending = false; CLOUD.lastSync = 0; cloudDropLogs();
+      cloudSetProfileAt(0);   /* 下次登录时以云端档案为准，避免退出期间的旧本机状态覆盖云端 */
+      toast('已退出登录，训练记录仍保存在本机');
+      refreshCloudUI();
+    }).catch(function () {
+      CLOUD.logoutBusy = false;
+      toast('退出失败，请稍后重试');
+    });
+  }
+
+  /* ---------- 启动：处理 OAuth 回调 → 读取会话 → 监听登录态变化 ---------- */
+  function initCloud() {
+    const c = cloud();
+    if (!c) { CLOUD.on = false; CLOUD.ready = true; return; }
+    CLOUD.on = !!c.enabled;
+    CLOUD.ready = !CLOUD.on;
+    if (!CLOUD.bound) {
+      CLOUD.bound = true;
+      window.addEventListener('online', function () {
+        if (!CLOUD.on || !CLOUD.user || CLOUD.syncing) return;
+        if (CLOUD.pending || CLOUD.state === 'offline' || CLOUD.state === 'error') cloudSync(false);
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible') return;
+        if (!CLOUD.on || !CLOUD.user || CLOUD.syncing) return;
+        if (CLOUD.pending || CLOUD.state === 'offline' || CLOUD.state === 'error') cloudSync(false);
+      });
+    }
+    if (!CLOUD.on) return;
+    if (typeof c.onAuthChange === 'function') {
+      c.onAuthChange(function (evt, session) {
+        if (evt === 'SIGNED_OUT') {
+          if (CLOUD.user) {
+            CLOUD.user = null; CLOUD.state = 'idle'; CLOUD.error = ''; CLOUD.pending = false; CLOUD.lastSync = 0; CLOUD.ready = true; cloudDropLogs();
+            refreshCloudUI();
+          }
+          return;
+        }
+        if (!session || !session.id) return;
+        const isNew = !CLOUD.user || CLOUD.user.id !== session.id;
+        CLOUD.user = session; CLOUD.ready = true;
+        if (isNew) { CLOUD.state = 'idle'; CLOUD.error = ''; cloudSync(false); }
+        refreshCloudUI();
+      });
+    }
+    if (typeof c.hasOAuthCallback === 'function' && c.hasOAuthCallback()) {
+      /* 微信 / WorkBuddy 授权回跳：用一次性 code 换会话，然后立刻清掉地址栏里的回调参数 */
+      Promise.resolve(c.handleOAuthCallback()).then(function (r) {
+        if (typeof c.clearAuthParams === 'function') c.clearAuthParams();
+        CLOUD.ready = true;
+        if (r && r.ok && r.session) {
+          CLOUD.user = r.session; CLOUD.state = 'idle'; CLOUD.error = '';
+          refreshCloudUI();
+          toast('登录成功，正在同步云端数据…');
+          cloudSync(false);
+        } else if (r && r.handled && r.error) {
+          CLOUD.state = 'error'; CLOUD.error = r.error.message || '登录未完成，请重试';
+          refreshCloudUI();
+          toast(CLOUD.error);
+        } else {
+          cloudLoadSession();
+        }
+      }).catch(function () {
+        if (typeof c.clearAuthParams === 'function') c.clearAuthParams();
+        cloudLoadSession();
+      });
+      return;
+    }
+    cloudLoadSession();
+  }
+  function cloudLoadSession() {
+    const c = cloud();
+    if (!c || !CLOUD.on) return;
+    c.getSession().then(function (r) {
+      CLOUD.ready = true;
+      if (r && r.ok) {
+        CLOUD.user = r.session || null;
+        if (CLOUD.user) cloudSync(false);
+        else if (CLOUD.state !== 'error') CLOUD.state = cloudIsOffline() ? 'offline' : 'idle';
+      } else if (r && r.error) {
+        CLOUD.state = r.error.kind === 'network' ? 'offline' : 'error';
+        CLOUD.error = r.error.message || '';
+      }
+      refreshCloudUI();
+    }).catch(function () {
+      CLOUD.ready = true;
+      refreshCloudUI();
+    });
+  }
+
+  /* ---------- 「我的」页：云端同步卡 ---------- */
+  function cloudCardHTML() {
+    const c = cloud();
+    let title = '云端同步', status = '', actions = '', badge = 'cloud', done = false;
+    if (!CLOUD.on) {
+      title = '游客模式 · 本地离线版'; badge = 'user';
+      status = (c && c.isWeb)
+        ? '当前地址不是线上发布地址（本地预览），云端能力已自动停用；跟练、教学、饮食与本地记录照常可用，数据只保存在这台设备。从线上地址打开并登录后，可开启云端同步与身体打卡。'
+        : '当前从本地打开（APK / exe / 本地文件），游客模式下所有功能照常可用，训练记录只保存在这台设备上；从线上地址打开并登录后，记录会自动云端同步，并解锁身体打卡。';
+    } else if (!CLOUD.ready) {
+      status = '正在检查登录状态…';
+    } else if (!CLOUD.user) {
+      title = '游客模式 · 本地使用'; badge = 'user';
+      status = '未登录也能正常使用：跟练、动作教学、饮食搭配、AI 饮食建议与本地训练记录全部可用，数据只保存在这台设备。登录后可开启云端同步（训练记录与身体档案），并解锁身体打卡与身体变化趋势。支持邮箱 / 手机验证码与微信登录。';
+      actions = '<div class="up-actions"><button class="btn btn-primary btn-sm" data-action="cloud-open-login">' + icon('login') + '登录 / 注册</button></div>' +
+        (CLOUD.error ? '<p class="cloud-warn">' + icon('alert') + '<span>' + esc(CLOUD.error) + '</span></p>' : '');
+    } else {
+      title = '云端同步 · 已登录'; done = true;
+      let line;
+      if (CLOUD.syncing) line = '正在同步云端数据…';
+      else if (CLOUD.state === 'offline') line = '当前没有网络，联网后会自动同步' + (CLOUD.pending ? '（有改动待上传）' : '');
+      else if (CLOUD.state === 'error') line = '同步失败：' + (CLOUD.error || '请稍后重试') + (CLOUD.pending ? '（本机改动已保留，稍后自动重试）' : '');
+      else if (CLOUD.pending) line = '有改动正在上传…';
+      else if (CLOUD.lastSync) line = '已同步 · ' + fmtHm(CLOUD.lastSync);
+      else line = '已登录，点「立即同步」拉取或上传云端数据';
+      status = '账号：' + esc(cloudIdentity(CLOUD.user)) + '。' + esc(line);
+      actions = '<div class="up-actions">' +
+        '<button class="btn btn-primary btn-sm" data-action="cloud-sync"' + (CLOUD.syncing ? ' disabled' : '') + '>' + icon('rotate') + (CLOUD.syncing ? '同步中…' : '立即同步') + '</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="cloud-logout">' + icon('logout') + '退出登录</button></div>';
+    }
+    return '<div class="card install-card update-card cloud-card" id="cloud-card">' +
+      '<span class="ic-badge' + (done ? ' done' : '') + '">' + icon(badge) + '</span>' +
+      '<div class="ic-main"><b>' + esc(title) + '</b><p>' + status + '</p>' + actions + '</div></div>';
+  }
+
+  function loginSheetHTML() {
+    const L = CLOUD.login;
+    const isPhone = L.channel === 'phone';
+    const val = isPhone ? L.phone : L.email;
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="登录以开启云端同步">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">云端同步</span><span class="pill accent">' + icon('cloud') + '账号</span></div>' +
+      '<div class="sheet-scroll"><div class="cloud-login">' +
+      '<h2>登录，换手机也不丢记录</h2>' +
+      '<p class="cl-sub">登录后，训练记录、身体数据、小测作答与饮食偏好会保存到只属于你的云端档案；换一台设备登录同一账号即可恢复。</p>' +
+      '<div class="seg cl-seg" role="group" aria-label="选择登录方式">' +
+      '<button type="button" class="' + (isPhone ? '' : 'active') + '" data-action="cloud-login-channel" data-ch="email">' + icon('mail') + '邮箱验证码</button>' +
+      '<button type="button" class="' + (isPhone ? 'active' : '') + '" data-action="cloud-login-channel" data-ch="phone">' + icon('phone') + '手机号验证码</button></div>' +
+      '<div class="field"><label for="cloud-target">' + (isPhone ? '手机号' : '邮箱') + '</label>' +
+      '<input class="input" id="cloud-target" type="' + (isPhone ? 'tel' : 'email') + '" inputmode="' + (isPhone ? 'numeric' : 'email') + '" maxlength="' + (isPhone ? '11' : '60') + '" autocomplete="' + (isPhone ? 'tel' : 'email') + '" placeholder="' + (isPhone ? '11 位手机号' : 'name@example.com') + '" value="' + esc(val) + '"></div>' +
+      '<button class="btn btn-ghost btn-block cl-send" id="cloud-send-btn" data-action="cloud-send-code">' + (L.sent ? '重新获取验证码' : '获取验证码') + '</button>' +
+      '<div class="field"><label for="cloud-code">验证码</label>' +
+      '<input class="input" id="cloud-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="输入 6 位验证码" value="' + esc(L.code) + '"></div>' +
+      '<div class="cl-msg' + (L.err ? ' err' : (L.notice ? ' ok' : '')) + '" id="cloud-login-msg" role="status" aria-live="polite">' + esc(L.err || L.notice || '') + '</div>' +
+      '<button class="btn btn-primary btn-block cl-verify" id="cloud-verify-btn" data-action="cloud-verify">' + icon('login') + '登录 / 注册</button>' +
+      '<div class="cloud-or"><span>或</span></div>' +
+      '<button class="btn btn-ghost btn-block cl-wx" id="cloud-wx-btn" data-action="cloud-wechat-login">' + icon('chat') + '微信登录</button>' +
+      '<p class="cl-note">未注册的邮箱或手机号会自动创建账号，验证码 5 分钟内有效。登录即表示你同意仅将上述数据用于云端同步与 AI 饮食建议。</p>' +
+      '</div></div></div></div>';
+  }
+
+  /* ---------- 饮食页：AI 饮食建议（云端大模型流式生成） ---------- */
+  function aiCardHTML() {
+    const A = CLOUD.ai;
+    let body;
+    if (!CLOUD.on) {
+      body = '<p class="ai-sub">AI 饮食建议由云端大模型生成。当前是本地离线版或本地预览，云端能力已停用；从线上地址打开后即可使用。</p>';
+    } else {
+      body = '<p class="ai-sub">由云端大模型结合你的身体数据与今日餐单，给出个性化点评与可执行的小建议。通用营养科普，不能替代医生或注册营养师。</p>' +
+        '<div class="ai-actions">' +
+        '<button class="btn btn-primary btn-sm" data-action="cloud-ai-ask"' + (A.busy ? ' disabled' : '') + '>' + icon('sparkle') + (A.busy ? '生成中…' : (A.text ? '重新生成' : '生成 AI 建议')) + '</button>' +
+        (A.busy ? '<button class="btn btn-ghost btn-sm" data-action="cloud-ai-stop">' + icon('stop') + '停止</button>' : '') +
+        '<span class="ai-tag">云端 AI · 流式生成</span></div>' +
+        ((A.text || A.busy) ? '<div class="ai-out" id="cloud-ai-out" aria-live="polite">' + (A.text ? esc(A.text) : '<span class="ai-wait">正在结合你的数据与餐单思考…</span>') + '</div>' : '') +
+        (A.stopped && !A.busy ? '<div class="ai-note">已停止生成' + (A.text ? '，以上是已生成的内容' : '') + '</div>' : '') +
+        (A.err ? '<div class="ai-err" role="alert">' + icon('alert') + '<span>' + esc(A.err) + '</span>' +
+          (A.kind === 'login_required' ? '<button class="btn btn-ghost btn-sm" data-action="cloud-open-login">去登录</button>' : '') + '</div>' : '');
+    }
+    return '<div class="diet-ai card" id="diet-ai-card">' +
+      '<div class="ai-head"><span class="ai-ico">' + icon('sparkle') + '</span><div><b>AI 饮食建议</b><span>结合你的身体数据与今日餐单</span></div></div>' +
+      body + '</div>';
+  }
+  function cloudAiPatch() {
+    if (state.view !== 'knowledge' || state.kTab !== 'diet') return;
+    const card = $('#diet-ai-card');
+    if (!card || !card.parentNode) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = aiCardHTML();
+    if (tmp.firstChild) card.parentNode.replaceChild(tmp.firstChild, card);
+  }
+  function cloudAiAsk() {
+    const c = cloud(); const A = CLOUD.ai;
+    if (A.busy) return;
+    if (!CLOUD.on || !c) { toast('当前是本地离线版，AI 饮食建议不可用'); return; }
+    if (cloudIsOffline()) { A.err = '当前没有网络，联网后再试'; A.kind = 'network'; A.stopped = false; cloudAiPatch(); return; }
+    const D = dietData();
+    const goalKey = dietGoalKey();
+    const tg = dietTargets(goalKey);
+    const pick = dietPickMenu(D, goalKey);
+    const goalLabel = { lose: '减脂', maintain: '维持体重', gain: '增肌' }[goalKey] || '健康饮食';
+    let prompt = '我的身体数据：' + (tg.sex === 'm' ? '男' : '女') + '，' + Math.round(tg.age) + ' 岁，身高 ' + Math.round(tg.height) + 'cm，体重 ' + (Math.round(tg.weight * 10) / 10) + 'kg；目标：' + goalLabel + '。\n';
+    prompt += '每日目标：约 ' + tg.target + ' 千卡，蛋白质 ' + tg.protein + 'g，碳水 ' + tg.carb + 'g，脂肪 ' + tg.fat + 'g。\n';
+    if (pick && pick.menu && pick.meals && pick.meals.length) {
+      prompt += '我今天的餐单（' + (pick.menu.title || goalLabel + '示例餐单') + '，估算约 ' + Math.round(pick.kcal) + ' 千卡）：\n';
+      pick.meals.forEach(function (m) {
+        prompt += '- ' + m.name + (m.time ? '（' + m.time + '）' : '') + '：' + m.dishes.map(function (d) { return d.n; }).join('、') + '\n';
+      });
+    } else {
+      prompt += '我还没有确定今天的餐单，请按这个目标给我一日三餐的搭配思路。\n';
+    }
+    prompt += '请用简体中文回答：先用一句话点评我今天的餐单或目标，再给 3 条具体、今天就能照着做的改进建议；总字数控制在 180 字以内，不要用表格或 Markdown 标题。';
+    const sys = '你是「自在练 FitFree」的注册运动营养顾问，回答务实、友善、可执行。只提供一般性营养科普，不做疾病诊断，不推荐药物、代餐或极端节食；遇到孕产期、未成年人、糖尿病、肾病、痛风、进食障碍等特殊情况，提醒先咨询医生或注册营养师。';
+    A.busy = true; A.text = ''; A.err = ''; A.kind = ''; A.stopped = false;
+    A.ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    cloudAiPatch();
+    c.askAI({
+      system: sys, prompt: prompt, temperature: 0.6,
+      signal: A.ctrl ? A.ctrl.signal : undefined,
+      onDelta: function (delta, text) {
+        A.text = text;
+        const out = $('#cloud-ai-out');
+        if (out) out.textContent = text;
+      }
+    }).then(function (r) {
+      A.busy = false; A.ctrl = null;
+      if (r && typeof r.text === 'string' && r.text) A.text = r.text;
+      if (r && r.ok) { A.err = ''; A.kind = ''; A.stopped = false; }
+      else if (r && r.aborted) { A.err = ''; A.kind = ''; A.stopped = true; }
+      else {
+        A.err = (r && r.error && r.error.message) || 'AI 生成失败，请稍后重试';
+        A.kind = (r && r.error && r.error.kind) || '';
+        if (A.kind === 'login_required') A.err = '登录后即可使用 AI 建议';
+      }
+      cloudAiPatch();
+    }).catch(function () {
+      A.busy = false; A.ctrl = null; A.stopped = false;
+      A.err = 'AI 生成失败，请稍后重试'; A.kind = 'unknown';
+      cloudAiPatch();
+    });
+  }
+  function cloudAiStop() {
+    const A = CLOUD.ai;
+    if (A.ctrl) { try { A.ctrl.abort(); } catch (e) { /* ignore */ } }
+  }
+
+  /* ============================================================
+     游客模式 & 身体打卡（登录专属）
+     - 游客模式 = 未登录：训练 / 跟练 / 饮食 / AI 饮食建议 / 本地记录全部可用，数据只存本机
+     - 登录账号：额外解锁云端同步 +「身体打卡」（按日记录体重、体脂、围度、状态）+「身体变化」曲线
+     - 打卡数据存云端 fitfree_body_logs（RLS 按 auth.uid() 隔离）；本机仅按账号 id 缓存一份供离线查看，退出即清理
+     ============================================================ */
+  const LOG_CACHE_PREFIX = STORE_KEY + ':logs:';
+  const BLOG_ENERGY = ['', '很累', '有点累', '一般', '不错', '很好'];
+
+  function logCacheGet(uid) { try { const raw = localStorage.getItem(LOG_CACHE_PREFIX + uid); const arr = raw ? JSON.parse(raw) : null; return Array.isArray(arr) ? arr : null; } catch (e) { return null; } }
+  function logCacheSet(uid, logs) { try { if (uid) localStorage.setItem(LOG_CACHE_PREFIX + uid, JSON.stringify(logs || [])); } catch (e) { /* ignore */ } }
+  function logCacheClearAll() { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.indexOf(LOG_CACHE_PREFIX) === 0) localStorage.removeItem(k); } } catch (e) { /* ignore */ } }
+  function logNum(v) { if (v === null || v === undefined || v === '') return null; const n = Number(v); return isFinite(n) ? n : null; }
+  function logDateKey(ts) {
+    const d = new Date(ts || Date.now());
+    const p = (n) => (n < 10 ? '0' + n : '' + n);
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function logToday() { return logDateKey(Date.now()); }
+  function logFromCloudRow(row) {
+    if (!row || !row.log_date) return null;
+    const date = String(row.log_date).slice(0, 10);
+    return { date: date, weight: logNum(row.weight), bodyFat: logNum(row.body_fat), waist: logNum(row.waist), hip: logNum(row.hip), chest: logNum(row.chest), arm: logNum(row.arm), thigh: logNum(row.thigh), energy: logNum(row.energy) || 0, note: row.note ? String(row.note) : '', updatedAt: row.updated_at || '' };
+  }
+  function logSortDesc(list) { return (list || []).slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); }
+  function logLoggedIn() { return !!(CLOUD.on && CLOUD.user); }
+  function logFind(date) { for (let i = 0; i < state.logs.length; i++) if (state.logs[i].date === date) return state.logs[i]; return null; }
+  function applyLogsFromCloud(rows) {
+    const map = {};
+    (rows || []).forEach((row) => { const l = logFromCloudRow(row); if (l) map[l.date] = l; });
+    state.logs = logSortDesc(Object.keys(map).map((k) => map[k]));
+    if (CLOUD.user && CLOUD.user.id) logCacheSet(CLOUD.user.id, state.logs);
+  }
+  /* 退出登录 / 会话失效：清掉身体打卡缓存，关闭打卡相关弹层（游客模式下不保留任何打卡数据） */
+  function cloudDropLogs() {
+    logCacheClearAll();
+    state.logs = [];
+    CLOUD.logsErr = ''; CLOUD.logsLoading = false; CLOUD.logSaving = false; CLOUD.logDeleting = '';
+    const before = state.sheetStack.length;
+    state.sheetStack = state.sheetStack.filter((s) => s.type !== 'bodylog' && s.type !== 'trend');
+    if (state.sheetStack.length !== before) renderSheet();
+  }
+  function cloudOpenLogin() {
+    if (!CLOUD.on) { toast('当前是本地离线版，请从线上地址打开后再登录'); return; }
+    cloudResetLogin();
+    pushSheet({ type: 'login' });
+  }
+  function logStats() {
+    const list = state.logs || [];
+    const withW = list.filter((l) => l.weight != null).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const wLatest = withW.length ? withW[withW.length - 1] : null;
+    const wFirst = withW.length ? withW[0] : null;
+    let streak = 0;
+    if (list.length) {
+      const day = 86400000;
+      let t = new Date(logToday() + 'T00:00:00').getTime();
+      if (!logFind(logToday())) t -= day;   /* 今天还没打卡时从昨天往前数 */
+      for (let i = 0; i < 400; i++) {
+        if (logFind(logDateKey(t))) { streak++; t -= day; } else break;
+      }
+    }
+    let minW = null, maxW = null;
+    withW.forEach((l) => { if (minW == null || l.weight < minW) minW = l.weight; if (maxW == null || l.weight > maxW) maxW = l.weight; });
+    return {
+      count: list.length, latest: list[0] || null, wLatest: wLatest, wFirst: wFirst, withWCount: withW.length,
+      delta: (wLatest && wFirst && withW.length > 1) ? (wLatest.weight - wFirst.weight) : 0, minW: minW, maxW: maxW, streak: streak
+    };
+  }
+  function blogDeltaText(d) { return (d > 0 ? '+' : '') + (Math.round(d * 10) / 10) + 'kg'; }
+
+  /* ---------- 体重变化曲线（纯 SVG，零依赖） ---------- */
+  function logChartSVG() {
+    const pts = (state.logs || []).filter((l) => l.weight != null).slice().sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-30);
+    if (pts.length < 2) return '';
+    const W = 640, H = 210, PL = 42, PR = 18, PT = 22, PB = 28;
+    const toT = (d) => new Date(d + 'T00:00:00').getTime();
+    const t0 = toT(pts[0].date), t1 = toT(pts[pts.length - 1].date);
+    const spanT = Math.max(1, t1 - t0);
+    let min = Math.min.apply(null, pts.map((p) => p.weight));
+    let max = Math.max.apply(null, pts.map((p) => p.weight));
+    if (max - min < 1) { const c = (max + min) / 2; min = c - 0.5; max = c + 0.5; }
+    const pad = (max - min) * 0.15;
+    min -= pad; max += pad;
+    const X = (p) => PL + (toT(p.date) - t0) / spanT * (W - PL - PR);
+    const Y = (w) => PT + (max - w) / (max - min) * (H - PT - PB);
+    const line = pts.map((p) => X(p).toFixed(1) + ',' + Y(p.weight).toFixed(1)).join(' ');
+    const baseY = (H - PB).toFixed(1);
+    const area = line + ' ' + X(pts[pts.length - 1]).toFixed(1) + ',' + baseY + ' ' + X(pts[0]).toFixed(1) + ',' + baseY;
+    const grid = [0, 0.5, 1].map((r) => {
+      const gy = (PT + r * (H - PT - PB)).toFixed(1);
+      const val = (max - r * (max - min)).toFixed(1);
+      return '<line class="grid" x1="' + PL + '" y1="' + gy + '" x2="' + (W - PR) + '" y2="' + gy + '"/>' +
+        '<text x="' + (PL - 7) + '" y="' + (Number(gy) + 4).toFixed(1) + '" text-anchor="end">' + val + '</text>';
+    }).join('');
+    const last = pts[pts.length - 1];
+    const dots = pts.map((p) => '<circle class="dot' + (p === last ? ' last' : '') + '" cx="' + X(p).toFixed(1) + '" cy="' + Y(p.weight).toFixed(1) + '" r="' + (p === last ? 4.6 : 3) + '"/>').join('');
+    const lx = X(last), ly = Y(last.weight);
+    const anchor = lx > W - 92 ? 'end' : (lx < PL + 40 ? 'start' : 'middle');
+    const md = (d) => { const a = d.split('-'); return (+a[1]) + '/' + (+a[2]); };
+    return '<svg class="blog-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="体重变化曲线">' +
+      grid + '<polygon class="area" points="' + area + '"/>' +
+      '<polyline class="line" points="' + line + '"/>' + dots +
+      '<text class="last" x="' + Math.min(W - PR, Math.max(PL, lx)).toFixed(1) + '" y="' + Math.max(13, ly - 11).toFixed(1) + '" text-anchor="' + anchor + '">' + last.weight + 'kg</text>' +
+      '<text class="axis" x="' + PL + '" y="' + (H - 9) + '" text-anchor="start">' + md(pts[0].date) + '</text>' +
+      '<text class="axis" x="' + (W - PR) + '" y="' + (H - 9) + '" text-anchor="end">' + md(last.date) + '</text>' +
+      '</svg>';
+  }
+
+  /* ---------- 「我的」页 · 身体打卡卡片（游客只显示登录引导，不影响其它功能） ---------- */
+  function bodyLogCardHTML() {
+    let title, text, actions = '', badge = 'heart', done = false;
+    if (!CLOUD.on) {
+      title = '身体打卡 · 需登录账号';
+      text = '登录账号后，可以每天记录体重、体脂与围度，自动生成身体变化曲线。当前是本地离线版（' + ((cloud() && cloud().isWeb) ? '本地预览' : 'APK / exe / 本地文件') + '），打卡功能不可用；训练、饮食等其它功能照常使用。';
+    } else if (!CLOUD.user) {
+      title = '身体打卡 · 登录后可用';
+      text = '每天记录体重、体脂与腰围，按日打卡并生成身体变化曲线。游客模式下不提供这项记录，也不影响其它功能的使用；登录账号即可解锁（同时开启云端同步）。';
+      actions = '<div class="up-actions"><button class="btn btn-primary btn-sm" data-action="cloud-open-login">' + icon('login') + '登录 / 注册</button></div>';
+    } else {
+      const st = logStats();
+      done = st.count > 0;
+      title = '身体打卡 · 记录身体变化';
+      if (!st.count) text = '还没有打卡记录。记下今天的体重，之后每天打卡就能看到身体变化曲线。';
+      else {
+        let s = '已累计打卡 ' + st.count + ' 天' + (st.streak > 0 ? '，连续 ' + st.streak + ' 天' : '') + '。';
+        if (st.wLatest) {
+          s += '最近 ' + st.wLatest.date + '：' + st.wLatest.weight + 'kg';
+          if (st.withWCount > 1) s += '，较首次 ' + blogDeltaText(st.delta);
+          s += '。';
+        }
+        text = s;
+      }
+      if (CLOUD.logsErr) text += '（云端读取失败：' + CLOUD.logsErr + '）';
+      const today = logFind(logToday());
+      actions = '<div class="up-actions">' +
+        '<button class="btn btn-primary btn-sm" data-action="blog-open">' + icon('add-square') + (today ? '更新今日打卡' : '今日打卡') + '</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="blog-trend">' + icon('trend-up') + '身体变化' + (st.count ? '（' + st.count + '）' : '') + '</button></div>';
+    }
+    return '<div class="card install-card update-card cloud-card blog-card" id="blog-card">' +
+      '<span class="ic-badge' + (done ? ' done' : '') + '">' + icon(badge) + '</span>' +
+      '<div class="ic-main"><b>' + esc(title) + '</b><p>' + esc(text) + '</p>' + actions + '</div></div>';
+  }
+
+  /* ---------- 打卡表单弹层 ---------- */
+  function bodyLogSheetHTML() {
+    const L = CLOUD.log;
+    const today = logToday();
+    const date = (L.date && L.date <= today) ? L.date : today;
+    const exist = logFind(date);
+    const energyChips = [1, 2, 3, 4, 5].map((v) => '<button type="button" class="chip' + (L.energy === v ? ' active' : '') + '" data-action="blog-energy" data-v="' + v + '">' + BLOG_ENERGY[v] + '</button>').join('');
+    const v = (x) => (x == null ? '' : esc(String(x)));
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="身体打卡">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">身体打卡</span><span class="pill accent">' + icon('heart') + '登录专属</span></div>' +
+      '<div class="sheet-scroll"><div class="blog-form">' +
+      '<h2>记录今天的身体状态</h2>' +
+      '<p class="blog-sub">每天一条。体重会同步更新到你的身体数据并一起云端保存；保存后自动生成变化曲线。</p>' +
+      '<div class="field"><label for="blog-date">日期</label><input class="input" id="blog-date" type="date" max="' + today + '" min="' + logDateKey(Date.now() - 364 * 86400000) + '" value="' + esc(date) + '"></div>' +
+      '<div class="field"><label for="blog-weight">体重（必填）</label><div class="input-wrap"><input class="input" id="blog-weight" type="number" inputmode="decimal" step="0.1" min="20" max="300" placeholder="例如 58.5" value="' + v(L.weight) + '"><span class="unit">kg</span></div></div>' +
+      '<div class="field-row">' +
+      '<div class="field"><label for="blog-bodyfat">体脂率</label><div class="input-wrap"><input class="input" id="blog-bodyfat" type="number" inputmode="decimal" step="0.1" min="3" max="70" placeholder="选填" value="' + v(L.bodyFat) + '"><span class="unit">%</span></div></div>' +
+      '<div class="field"><label for="blog-waist">腰围</label><div class="input-wrap"><input class="input" id="blog-waist" type="number" inputmode="decimal" step="0.1" min="30" max="200" placeholder="选填" value="' + v(L.waist) + '"><span class="unit">cm</span></div></div>' +
+      '</div>' +
+      '<div class="field"><label>今天的状态</label><div class="chips blog-energy">' + energyChips + '</div></div>' +
+      '<div class="field"><label for="blog-note">备注</label><input class="input" id="blog-note" type="text" maxlength="80" placeholder="选填，如：晨起空腹 / 练后 / 生理期" value="' + esc(L.note || '') + '"></div>' +
+      (exist ? '<p class="blog-exist">' + icon('info') + '<span>' + esc(date) + ' 已有打卡，保存会更新为这次填写的值。</span></p>' : '') +
+      '<div class="cl-msg' + (L.err ? ' err' : (L.notice ? ' ok' : '')) + '" id="blog-msg" role="status" aria-live="polite">' + esc(L.err || L.notice || '') + '</div>' +
+      '<button class="btn btn-primary btn-block blog-save" id="blog-save" data-action="blog-save"' + (CLOUD.logSaving ? ' disabled' : '') + '>' + icon('check') + (CLOUD.logSaving ? '保存中…' : (exist ? '更新打卡' : '保存打卡')) + '</button>' +
+      '<p class="cl-note">打卡记录保存在你的云端账号下（只有你自己能读写）；游客模式不记录、退出登录后本机也不再保留。</p>' +
+      '</div></div></div></div>';
+  }
+
+  /* ---------- 身体变化弹层（统计 + 曲线 + 历史 + 删除） ---------- */
+  function trendSheetHTML() {
+    const st = logStats();
+    const list = state.logs || [];
+    const rows = list.slice(0, 60).map(function (l, i) {
+      const prev = list[i + 1];
+      let delta = '';
+      if (l.weight != null && prev && prev.weight != null) {
+        const d = Math.round((l.weight - prev.weight) * 10) / 10;
+        delta = '<span class="bl-delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">' + (d > 0 ? '+' : '') + d + '</span>';
+      }
+      const parts = [];
+      if (l.bodyFat != null) parts.push('体脂 ' + l.bodyFat + '%');
+      if (l.waist != null) parts.push('腰围 ' + l.waist + 'cm');
+      if (l.hip != null) parts.push('臀围 ' + l.hip + 'cm');
+      if (l.energy) parts.push('状态 ' + BLOG_ENERGY[l.energy]);
+      if (l.note) parts.push(l.note);
+      const d = new Date(l.date + 'T00:00:00');
+      const wd = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+      return '<div class="bl-row">' +
+        '<div class="bl-date"><b>' + (d.getMonth() + 1) + '月' + d.getDate() + '日</b><span>周' + wd + '</span></div>' +
+        '<div class="bl-main"><div class="bl-w"><b>' + (l.weight != null ? l.weight + ' kg' : '未记体重') + '</b>' + delta + '</div>' +
+        (parts.length ? '<div class="bl-sub">' + esc(parts.join(' · ')) + '</div>' : '') + '</div>' +
+        '<button class="icon-btn bl-del" data-action="blog-del" data-date="' + esc(l.date) + '" aria-label="删除这天的打卡"' + (CLOUD.logDeleting === l.date ? ' disabled' : '') + '>' + icon('trash') + '</button>' +
+        '</div>';
+    }).join('');
+    let summary = '';
+    if (st.count) {
+      summary = '<div class="blog-sum">' +
+        '<div><span>打卡</span><b>' + st.count + '<small>天</small></b></div>' +
+        '<div><span>最新体重</span><b>' + (st.wLatest ? st.wLatest.weight + '<small>kg</small>' : '—') + '</b></div>' +
+        '<div><span>较首次</span><b>' + (st.withWCount > 1 ? (st.delta > 0 ? '+' : '') + (Math.round(st.delta * 10) / 10) + '<small>kg</small>' : '—') + '</b></div>' +
+        '<div><span>连续打卡</span><b>' + st.streak + '<small>天</small></b></div></div>';
+    }
+    const chart = logChartSVG();
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<div class="sheet-panel" role="dialog" aria-modal="true" aria-label="身体变化">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">身体变化</span><span class="pill accent">' + icon('heart') + '登录专属</span></div>' +
+      '<div class="sheet-scroll"><div class="blog-trend">' +
+      (!st.count
+        ? '<div class="empty"><b>还没有打卡记录</b>记下第一天的体重，开始积累身体变化<br><br><button class="btn btn-primary btn-sm" data-action="blog-open">' + icon('add-square') + '今日打卡</button></div>'
+        : summary +
+          (chart
+            ? '<div class="blog-chart">' + chart + '<p class="blog-chart-note">体重变化曲线（按日期，最近 ' + Math.min(30, st.withWCount) + ' 次体重记录' + (st.minW != null ? ' · 最低 ' + st.minW + ' / 最高 ' + st.maxW + ' kg' : '') + '）</p></div>'
+            : '<p class="blog-chart-empty">' + icon('info') + '<span>记录 2 次以上体重后，这里会画出变化曲线。</span></p>') +
+          '<div class="blog-hist"><div class="sec-head"><div><h2><span class="dot"></span>打卡记录</h2><div class="sec-sub">共 ' + list.length + ' 天' + (list.length > 60 ? '，展示最近 60 条' : '') + '</div></div></div>' + rows + '</div>' +
+          '<button class="btn btn-primary btn-block blog-save" data-action="blog-open">' + icon('add-square') + (logFind(logToday()) ? '更新今日打卡' : '今日打卡') + '</button>') +
+      '</div></div></div></div>';
+  }
+
+  /* ---------- 打卡 / 读取 / 删除：都要求已登录（游客不写任何打卡数据） ---------- */
+  function logFillDraft(date) {
+    const L = CLOUD.log;
+    const l = logFind(date);
+    const st = logStats();
+    L.date = date; L.err = ''; L.notice = '';
+    if (l) {
+      L.weight = l.weight == null ? '' : l.weight;
+      L.bodyFat = l.bodyFat == null ? '' : l.bodyFat;
+      L.waist = l.waist == null ? '' : l.waist;
+      L.hip = l.hip == null ? '' : l.hip;
+      L.energy = l.energy || 0;
+      L.note = l.note || '';
+    } else {
+      L.weight = (st.wLatest && st.wLatest.weight != null) ? st.wLatest.weight : (state.user.weight || '');
+      L.bodyFat = ''; L.waist = ''; L.hip = ''; L.energy = 0; L.note = '';
+    }
+  }
+  function cloudOpenLog() {
+    const cur = state.sheetStack[state.sheetStack.length - 1];
+    if (cur && cur.type === 'bodylog') { renderSheet(); return; }
+    logFillDraft(logToday());
+    pushSheet({ type: 'bodylog' });
+  }
+  function syncLogUI() {
+    const L = CLOUD.log;
+    const msg = $('#blog-msg');
+    if (msg) { msg.textContent = L.err || L.notice || ''; msg.className = 'cl-msg' + (L.err ? ' err' : (L.notice ? ' ok' : '')); }
+    const btn = $('#blog-save');
+    if (btn) { btn.disabled = !!CLOUD.logSaving; btn.innerHTML = icon('check') + (CLOUD.logSaving ? '保存中…' : (logFind(L.date || logToday()) ? '更新打卡' : '保存打卡')); }
+  }
+  function cloudRefreshLogs() {
+    const c = cloud();
+    if (!logLoggedIn() || !c) return;
+    const uid = CLOUD.user.id;
+    if (cloudIsOffline()) { const cached = logCacheGet(uid); if (cached && !state.logs.length) state.logs = logSortDesc(cached); return; }
+    CLOUD.logsLoading = true;
+    c.pullLogs().then(function (rows) {
+      CLOUD.logsLoading = false; CLOUD.logsErr = '';
+      applyLogsFromCloud(rows);
+      const top = state.sheetStack[state.sheetStack.length - 1];
+      if (top && top.type === 'trend') renderSheet();
+      refreshCloudUI();
+    }).catch(function (err) {
+      CLOUD.logsLoading = false;
+      const e = (err && err.message) ? err : { message: '打卡记录读取失败' };
+      if (e.kind === 'unauthenticated') { CLOUD.user = null; cloudDropLogs(); toast('登录状态已失效，请重新登录'); refreshCloudUI(); return; }
+      if (e.kind === 'network' || e.kind === 'offline') { const cached = logCacheGet(uid); if (cached && !state.logs.length) state.logs = logSortDesc(cached); }
+      CLOUD.logsErr = e.message || '打卡记录读取失败';
+      const top = state.sheetStack[state.sheetStack.length - 1];
+      if (top && top.type === 'trend') renderSheet();
+      refreshCloudUI();
+    });
+  }
+  function cloudSaveLog() {
+    const c = cloud(); const L = CLOUD.log;
+    if (CLOUD.logSaving) return;
+    if (!logLoggedIn() || !c) { L.err = '请先登录账号后再打卡'; L.notice = ''; syncLogUI(); return; }
+    if (cloudIsOffline()) { L.err = '当前没有网络，联网后再打卡保存'; L.notice = ''; syncLogUI(); return; }
+    const today = logToday();
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(L.date || '') ? L.date : today;
+    if (date > today) { L.err = '打卡日期不能晚于今天'; L.notice = ''; syncLogUI(); return; }
+    const weight = parseFloat(L.weight);
+    if (!isFinite(weight) || weight < 20 || weight > 300) { L.err = '请填写正确的体重（20–300 kg）'; L.notice = ''; syncLogUI(); return; }
+    const row = { log_date: date, weight: Math.round(weight * 10) / 10, updated_at: new Date().toISOString() };
+    if (L.bodyFat !== '' && L.bodyFat != null) {
+      const v = parseFloat(L.bodyFat);
+      if (!isFinite(v) || v < 3 || v > 70) { L.err = '体脂率请填写 3–70 之间的数字'; L.notice = ''; syncLogUI(); return; }
+      row.body_fat = Math.round(v * 10) / 10;
+    }
+    if (L.waist !== '' && L.waist != null) {
+      const v = parseFloat(L.waist);
+      if (!isFinite(v) || v < 30 || v > 200) { L.err = '腰围请填写 30–200 cm 之间的数字'; L.notice = ''; syncLogUI(); return; }
+      row.waist = Math.round(v * 10) / 10;
+    }
+    if (L.hip !== '' && L.hip != null) {
+      const v = parseFloat(L.hip);
+      if (!isFinite(v) || v < 40 || v > 200) { L.err = '臀围请填写 40–200 cm 之间的数字'; L.notice = ''; syncLogUI(); return; }
+      row.hip = Math.round(v * 10) / 10;
+    }
+    if (L.energy) row.energy = Math.round(Number(L.energy)) || 0;
+    if (L.note && String(L.note).trim()) row.note = String(L.note).trim().slice(0, 80);
+    CLOUD.logSaving = true; L.err = ''; L.notice = '';
+    syncLogUI();
+    c.pushLog(row, cloudUserName()).then(function () {
+      CLOUD.logSaving = false;
+      const saved = {
+        date: date, weight: row.weight,
+        bodyFat: row.body_fat == null ? null : row.body_fat, waist: row.waist == null ? null : row.waist, hip: row.hip == null ? null : row.hip,
+        chest: null, arm: null, thigh: null, energy: row.energy || 0, note: row.note || '', updatedAt: row.updated_at
+      };
+      /* 同一天更新时，这次没填的可选项沿用该日旧值（云端 upsert 也不会清空未发送的列） */
+      const old = logFind(date);
+      if (old) ['bodyFat', 'waist', 'hip', 'chest', 'arm', 'thigh'].forEach(function (k) { if (saved[k] == null && old[k] != null) saved[k] = old[k]; });
+      state.logs = logSortDesc(state.logs.filter(function (l) { return l.date !== date; }).concat([saved]));
+      if (CLOUD.user && CLOUD.user.id) logCacheSet(CLOUD.user.id, state.logs);
+      /* 打卡体重同步为「当前体重」，并推送云端档案 */
+      if (Math.abs((Number(state.user.weight) || 0) - row.weight) >= 0.05) { state.user.weight = row.weight; saveState(); cloudTouchProfile(); }
+      L.notice = '已保存';
+      /* 保存后切到「身体变化」，立刻能看到曲线更新 */
+      const base = state.sheetStack.filter(function (s) { return s.type !== 'bodylog' && s.type !== 'trend'; });
+      state.sheetStack = base.concat([{ type: 'trend' }]);
+      renderSheet();
+      refreshCloudUI();
+      toast('已记录 ' + date + ' 的打卡 · ' + row.weight + ' kg');
+    }).catch(function (err) {
+      CLOUD.logSaving = false;
+      const e = (err && err.message) ? err : { message: '打卡保存失败，请稍后重试' };
+      if (e.kind === 'unauthenticated') { CLOUD.user = null; cloudDropLogs(); toast('登录状态已失效，请重新登录'); refreshCloudUI(); return; }
+      L.err = e.message || '打卡保存失败，请稍后重试';
+      L.notice = '';
+      syncLogUI();
+    });
+  }
+  function cloudDeleteLog(date) {
+    const c = cloud(); const uid = CLOUD.user && CLOUD.user.id;
+    if (!logLoggedIn() || !c || !date || CLOUD.logDeleting) return;
+    if (cloudIsOffline()) { toast('当前没有网络，联网后再删除'); return; }
+    CLOUD.logDeleting = date;
+    const top = state.sheetStack[state.sheetStack.length - 1];
+    if (top && top.type === 'trend') renderSheet();
+    c.deleteLog(date).then(function () {
+      CLOUD.logDeleting = '';
+      state.logs = state.logs.filter(function (l) { return l.date !== date; });
+      if (uid) logCacheSet(uid, state.logs);
+      const t2 = state.sheetStack[state.sheetStack.length - 1];
+      if (t2 && t2.type === 'trend') renderSheet();
+      refreshCloudUI();
+      toast('已删除 ' + date + ' 的打卡');
+    }).catch(function (err) {
+      CLOUD.logDeleting = '';
+      const e = (err && err.message) ? err : { message: '删除失败，请稍后重试' };
+      if (e.kind === 'unauthenticated') { CLOUD.user = null; cloudDropLogs(); toast('登录状态已失效，请重新登录'); refreshCloudUI(); return; }
+      const t2 = state.sheetStack[state.sheetStack.length - 1];
+      if (t2 && t2.type === 'trend') renderSheet();
+      toast(e.message || '删除失败，请稍后重试');
+    });
+  }
+
+  /* ================= 用户操作：动作路由 ================= */
+  function handleAction(action, el) {
+    switch (action) {
+      case 'nav': {
+        const v = el.dataset.view;
+        if (v === 'knowledge' && el.dataset.tab) state.kTab = el.dataset.tab;
+        nav(v);
+        break;
+      }
+      case 'goto-part': {
+        const part = el.dataset.part;
+        if (!PARTS[part]) break;
+        state.bodyPart = part;
+        if (PARTS[part].side) state.bodySide = PARTS[part].side;
+        state.search = '';
+        state.diffFilter = 0;
+        state.bodyDemo = '';
+        nav('body');
+        break;
+      }
+      case 'goto-topic': {
+        const id = el.dataset.topic;
+        state.openTopics[id] = true; saveState();
+        state.kTab = 'cards';
+        nav('knowledge');
+        setTimeout(() => {
+          const node = document.getElementById('topic-' + id);
+          if (node) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+        break;
+      }
+      case 'set-side':
+        state.bodySide = el.dataset.side === 'back' ? 'back' : 'front';
+        renderView();
+        break;
+      case 'set-part':
+        setPart(el.dataset.part);
+        break;
+      case 'part-demo':
+        state.bodyDemo = el.dataset.id || '';
+        renderView();
+        break;
+      case 'demo-angle': {
+        /* 多角度讲解：点视角说明 → 上方示范卡切到对应视角并把卡片滚回视野 */
+        const v = el.dataset.view;
+        const panel = el.closest('.sheet') || document;
+        const card = $('.ex-demo-sec .demo-card', panel) || $('.demo-card', panel);
+        if (!card || !window.FitAnim) break;
+        window.FitAnim.setViewIn(panel, v);
+        syncAngleNotes(panel);
+        const r = card.getBoundingClientRect();
+        if (r.top < 56 || r.bottom > window.innerHeight - 20) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        /* 开着「字幕跟读」时，切视角顺手把该视角的讲解读出来 */
+        const topItem = state.sheetStack[state.sheetStack.length - 1];
+        const curEx = topItem && topItem.type === 'ex' ? exMap[topItem.id] : null;
+        if (curEx && voiceRead() && voiceAvailable()) {
+          const txt = angleText(curEx, v);
+          if (txt) window.FitVoice.say('已切到' + (ANGLE_NAME[v] || '') + '视角。' + txt);
+        }
+        break;
+      }
+      case 'diff-filter':
+        state.diffFilter = Number(el.dataset.diff) || 0;
+        refreshBodyList();
+        break;
+      case 'plan-filter':
+        state.planFilter = el.dataset.filter || 'all';
+        renderView();
+        break;
+      case 'open-ex':
+        if (exMap[el.dataset.id]) pushSheet({ type: 'ex', id: el.dataset.id });
+        break;
+      case 'open-plan':
+        if (planMap[el.dataset.id]) pushSheet({ type: 'plan', id: el.dataset.id });
+        break;
+      case 'sheet-back':
+        popSheet();
+        break;
+      case 'close-sheet':
+        closeSheet();
+        break;
+      case 'start-plan':
+        if (planMap[el.dataset.id]) { beep(880, 0.06); startPlan(el.dataset.id); }
+        break;
+      case 'start-ex':
+        if (exMap[el.dataset.id]) { beep(880, 0.06); startExercise(el.dataset.id); }
+        break;
+      case 'toggle-topic': {
+        const id = el.dataset.id;
+        const open = !state.openTopics[id];
+        if (open) state.openTopics[id] = true; else delete state.openTopics[id];
+        saveState();
+        const card = el.closest('.topic');
+        if (card) { card.classList.toggle('open', open); el.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+        break;
+      }
+      case 'k-tab':
+        state.kTab = el.dataset.tab || 'cards';
+        renderView();
+        break;
+      case 'diet-goal': {
+        const dg = el.dataset.goal;
+        if (dg !== 'lose' && dg !== 'maintain' && dg !== 'gain') break;
+        state.dietGoal = dg;
+        state.dietMenu = -1;   /* 换目标回到「今日推荐」 */
+        saveState();
+        cloudTouchProfile();
+        renderView();
+        break;
+      }
+      case 'diet-shuffle': {
+        const DM = dietData();
+        const list = (DM && DM.menus && DM.menus[dietGoalKey()]) || [];
+        if (!list.length) break;
+        const cur = dietPickMenu(DM, dietGoalKey());
+        state.dietMenu = cur ? (cur.idx + 1) % list.length : 0;
+        saveState();
+        renderView();
+        break;
+      }
+      case 'diet-cat':
+        state.dietCat = el.dataset.cat || 'all';
+        saveState();
+        renderView();
+        break;
+      case 'set-user': {
+        const key = el.dataset.key, val = el.dataset.val;
+        if (key === 'sex' || key === 'goal') { state.user[key] = val; saveState(); cloudTouchProfile(); renderView(); }
+        break;
+      }
+      case 'set-goal':
+        state.weeklyGoal = clamp(Number(el.dataset.val) || 3, 1, 7);
+        saveState();
+        cloudTouchProfile();
+        renderView();
+        toast('每周目标已设为 ' + state.weeklyGoal + ' 次');
+        break;
+      case 'quiz-answer': {
+        const qi = Number(el.dataset.q), oi = Number(el.dataset.o);
+        if (state.quiz.answers[qi] != null) break;
+        state.quiz.answers[qi] = oi;
+        saveState();
+        cloudTouchProfile();
+        renderView();
+        break;
+      }
+      case 'quiz-reset':
+        state.quiz.answers = {};
+        saveState();
+        cloudTouchProfile();
+        renderView();
+        break;
+      case 'ask-reset':
+        state.modal = { title: '清空所有训练记录？', text: '将删除全部 ' + state.records.length + ' 条训练记录，且无法恢复。体重参数与设置会保留。', confirmText: '确认清空', cancelText: '再想想' };
+        renderModal();
+        break;
+      case 'modal-cancel':
+        state.modal = null;
+        renderModal();
+        break;
+      case 'modal-confirm': {
+        state.records = [];
+        state.recordsClearedAt = Date.now();
+        state.modal = null;
+        saveState();
+        cloudSetProfileAt(Date.now());
+        renderModal();
+        renderSidebar();
+        renderView();
+        toast('训练记录已清空');
+        cloudClearRecords();   /* 已登录时同步删除云端记录，其它设备也不会再把旧记录带回来 */
+        break;
+      }
+      case 'player-toggle': {
+        const p = state.player;
+        if (!p || p.finished) break;
+        p.paused = !p.paused;
+        p.lastTick = performance.now();
+        if (window.FitAnim) window.FitAnim.setForcePaused(p.paused);
+        renderPlayerControls();
+        updatePlayerClock();
+        syncMusic();   /* 暂停 → 音乐淡出；继续 → 淡入并重新对齐节拍 */
+        break;
+      }
+      case 'player-skip':
+        advancePlayer();
+        break;
+      case 'player-exit':
+        exitPlayer();
+        break;
+      case 'player-home':
+        leavePlayerTo('home');
+        break;
+      case 'player-records':
+        leavePlayerTo('me');
+        break;
+      case 'player-again':
+        againPlayer();
+        break;
+      case 'toggle-haptics':
+        setHaptics(!MOBILE.haptics);
+        break;
+      case 'music-toggle':
+        setMusic(!MUSIC.on);
+        break;
+      case 'music-style': {
+        const sv = el.dataset.val || '';
+        MUSIC.style = (sv && window.FitMusic && window.FitMusic.hasStyle(sv)) ? sv : '';
+        try { localStorage.setItem(STORE_KEY + ':musicStyle', MUSIC.style); } catch (err) { /* ignore */ }
+        syncMusic();
+        renderView();
+        toast(MUSIC.style && window.FitMusic ? '训练音乐风格：' + window.FitMusic.styleName(MUSIC.style) : '训练音乐风格：随课程主题自动切换');
+        break;
+      }
+      case 'voice-read':
+        setVoiceRead(!voiceRead());
+        break;
+      case 'voice-test':
+        if (window.FitVoice) {
+          if (window.FitVoice.speaking()) window.FitVoice.stop();
+          else window.FitVoice.say('你好，我是你的语音教练。发力时呼气，下放时吸气；动作做到最胀的那一拍，就是发力峰值。');
+        }
+        break;
+      case 'voice-pick': {
+        if (!window.FitVoice) break;
+        const nm = el.dataset.val || '';
+        window.FitVoice.setVoice(nm);
+        renderView();
+        const list = window.FitVoice.voices();
+        const picked = list.filter((v) => v.name === nm)[0];
+        window.FitVoice.say('你好，现在由' + (picked ? picked.short : '默认') + '为你讲解动作。');
+        break;
+      }
+      case 'voice-rate': {
+        if (!window.FitVoice) break;
+        window.FitVoice.setRate(Number(el.dataset.val) || 1.05);
+        renderView();
+        const picked = window.FitVoice.rateLabel();
+        window.FitVoice.say('语速已切换为' + picked + '。发力时呼气，下放时吸气。');
+        toast('语速：' + picked);
+        break;
+      }
+      case 'speak-detail': {
+        const topItem = state.sheetStack[state.sheetStack.length - 1];
+        const curEx = topItem && topItem.type === 'ex' ? exMap[topItem.id] : null;
+        if (curEx) speakDetail(curEx, el);
+        break;
+      }
+      case 'stop-voice':
+        stopVoiceAll();
+        break;
+      case 'music-vol': {
+        const mv = clamp(Number(el.dataset.val) || 0, 0, 2);
+        MUSIC.vol = mv;
+        try { localStorage.setItem(STORE_KEY + ':musicVol', String(mv)); } catch (err) { /* ignore */ }
+        if (window.FitMusic) window.FitMusic.setVolume(musicVolume());
+        renderView();
+        toast('训练音乐音量：' + MUSIC_VOL_LABEL[mv]);
+        break;
+      }
+      case 'check-update':
+        checkUpdate(true);
+        break;
+      case 'apply-update':
+        applyUpdate(false);
+        break;
+      case 'toggle-update-push':
+        toggleUpdatePush();
+        break;
+      case 'test-update-push':
+        testUpdatePush();
+        break;
+      case 'dismiss-update':
+        UPDATE.dismissed = UPDATE.remote || UPDATE.current;
+        renderUpdateBar();
+        toast('已稍后提醒 · 下次切到后台或重新打开时会自动更新');
+        break;
+      case 'install-app':
+        runInstallPrompt();
+        break;
+      case 'open-install-guide':
+        pushSheet({ type: 'install' });
+        break;
+      case 'dismiss-install-tip': {
+        state.installTipDismissed = true;
+        saveState();
+        const tip = el.closest('.install-tip');
+        if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+        break;
+      }
+      /* ---------------- 云服务：登录 / 同步 / AI 饮食建议 ---------------- */
+      case 'cloud-open-login':
+        if (!CLOUD.on) { toast('当前是本地离线版，请从线上地址打开后再登录'); break; }
+        cloudResetLogin();
+        pushSheet({ type: 'login' });
+        break;
+      case 'cloud-login-channel': {
+        const ch = el.dataset.ch === 'phone' ? 'phone' : 'email';
+        const L = CLOUD.login;
+        if (L.channel === ch) break;
+        stopLoginCooldown();
+        L.channel = ch; L.code = ''; L.sent = false; L.sentTarget = '';
+        L.verificationId = ''; L.isExistingUser = false; L.err = ''; L.notice = '';
+        L.sending = false; L.verifying = false; L.wxBusy = false;
+        renderSheet();
+        break;
+      }
+      case 'cloud-send-code':
+        cloudSendCode();
+        break;
+      case 'cloud-verify':
+        cloudVerify();
+        break;
+      case 'cloud-wechat-login':
+        cloudWechatLogin();
+        break;
+      case 'cloud-logout':
+        cloudLogout();
+        break;
+      case 'cloud-sync':
+        cloudSync(true);
+        break;
+      case 'cloud-ai-ask':
+        cloudAiAsk();
+        break;
+      case 'cloud-ai-stop':
+        cloudAiStop();
+        break;
+      /* ---------------- 身体打卡（仅登录账号可用；游客只看到登录引导） ---------------- */
+      case 'blog-open':
+        if (!logLoggedIn()) { toast(CLOUD.on ? '登录账号后即可使用身体打卡' : '当前是本地离线版，登录账号后可用身体打卡'); if (CLOUD.on) cloudOpenLogin(); break; }
+        cloudOpenLog();
+        break;
+      case 'blog-trend':
+        if (!logLoggedIn()) { toast(CLOUD.on ? '登录账号后即可查看身体变化' : '当前是本地离线版，登录账号后可用身体打卡'); if (CLOUD.on) cloudOpenLogin(); break; }
+        pushSheet({ type: 'trend' });
+        cloudRefreshLogs();
+        break;
+      case 'blog-energy': {
+        const v = Number(el.dataset.v) || 0;
+        CLOUD.log.energy = CLOUD.log.energy === v ? 0 : v;
+        CLOUD.log.err = '';
+        renderSheet();
+        break;
+      }
+      case 'blog-save':
+        cloudSaveLog();
+        break;
+      case 'blog-del':
+        cloudDeleteLog(el.dataset.date || '');
+        break;
+      default:
+        break;
+    }
+  }
+
+  /* ================= 全局事件 ================= */
+  document.addEventListener('click', function (e) {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    const region = t.closest('.region');
+    if (region && region.dataset.part) {
+      const part = region.dataset.part;
+      if (state.bodyPart !== part) setPart(part);
+      return;
+    }
+    /* 示范卡自带的语音按钮：统一切换全局「字幕跟读」开关 */
+    if (t.closest('[data-demo-act="voice"]')) {
+      setVoiceRead(!voiceRead());
+      return;
+    }
+    /* 示范卡自带的视角按钮（anim.js 内部处理切换）：同步「多角度讲解」列表选中态，并在跟读开启时朗读视角讲解 */
+    if (t.closest('[data-demo-act="view"]')) {
+      const vbtn = t.closest('[data-demo-act="view"]');
+      const demoPanel = t.closest('.sheet');
+      if (demoPanel) syncAngleNotes(demoPanel);
+      const topItem = state.sheetStack[state.sheetStack.length - 1];
+      const curEx = topItem && topItem.type === 'ex' ? exMap[topItem.id] : null;
+      if (curEx && voiceRead() && voiceAvailable()) {
+        const v = vbtn.getAttribute('data-view');
+        const txt = angleText(curEx, v);
+        if (txt) window.FitVoice.say('已切到' + (ANGLE_NAME[v] || '') + '视角。' + txt);
+      }
+      return;
+    }
+    const el = t.closest('[data-action]');
+    if (!el) return;
+    if (el.disabled) return;
+    handleAction(el.dataset.action, el);
+  });
+
+  document.addEventListener('pointermove', function (e) {
+    const tip = $('#bm-hover');
+    if (!tip) return;
+    const stage = $('#bm-stage');
+    const region = e.target instanceof Element ? e.target.closest('.region') : null;
+    if (region && stage) {
+      const rect = stage.getBoundingClientRect();
+      tip.textContent = region.dataset.label || '';
+      tip.style.left = (e.clientX - rect.left) + 'px';
+      tip.style.top = (e.clientY - rect.top) + 'px';
+      tip.classList.add('show');
+    } else {
+      tip.classList.remove('show');
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    if (t.id === 'ex-search') {
+      state.search = t.value || '';
+      const list = $('#ex-list');
+      if (list) list.innerHTML = exerciseListHTML();
+      return;
+    }
+    if (t.id === 'calc-age' || t.id === 'calc-height' || t.id === 'calc-weight') {
+      const key = t.id === 'calc-age' ? 'age' : t.id === 'calc-height' ? 'height' : 'weight';
+      state.user[key] = t.value;
+      saveState();
+      cloudTouchProfile();
+      updateCalc();
+      return;
+    }
+    /* 登录面板：只更新内存里的输入值与错误提示，不整块重绘，避免输入框失焦 */
+    if (t.id === 'cloud-target') {
+      const L = CLOUD.login;
+      if (L.channel === 'phone') L.phone = t.value; else L.email = t.value;
+      if (L.err || L.notice) { L.err = ''; L.notice = ''; syncLoginUI(); }
+      return;
+    }
+    if (t.id === 'cloud-code') {
+      const L = CLOUD.login;
+      L.code = t.value;
+      if (L.err) { L.err = ''; syncLoginUI(); }
+    }
+    /* 身体打卡表单：只更新草稿并清错误，不整块重绘，避免输入框失焦 */
+    if (t.id === 'blog-weight' || t.id === 'blog-bodyfat' || t.id === 'blog-waist' || t.id === 'blog-hip' || t.id === 'blog-note') {
+      const key = t.id === 'blog-weight' ? 'weight' : t.id === 'blog-bodyfat' ? 'bodyFat' : t.id === 'blog-waist' ? 'waist' : t.id === 'blog-hip' ? 'hip' : 'note';
+      CLOUD.log[key] = t.value;
+      if (CLOUD.log.err) { CLOUD.log.err = ''; syncLogUI(); }
+      return;
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    const t = e.target;
+    if (t instanceof Element && t.id === 'calc-activity') {
+      state.user.activity = parseFloat(t.value) || 1.375;
+      saveState();
+      cloudTouchProfile();
+      updateCalc();
+    }
+    if (t instanceof Element && t.id === 'blog-date') {
+      /* 切换打卡日期：用该日已有记录（或最近体重）回填表单 */
+      if (!CLOUD.logSaving) { logFillDraft(t.value || logToday()); renderSheet(); }
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (state.modal) { state.modal = null; renderModal(); return; }
+    if (state.sheetStack.length) { popSheet(); return; }
+    if (state.player && state.player.finished) { exitPlayer(); }
+  });
+
+  /* ================= 深链：#body/back、#ex/pushup-standard、#plan/core、#knowledge/calc、#play/hiit ================= */
+  let pendingPlay = null;
+  function applyHash() {
+    const h = decodeURIComponent((location.hash || '').replace(/^#\/?/, ''));
+    if (!h) return false;
+    const seg = h.split('/');
+    const v = seg[0], arg = seg[1];
+    let ok = false;
+    if (v === 'home' || v === 'plans' || v === 'me') { state.view = v; state.sheetStack = []; ok = true; }
+    else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
+    else if (v === 'body') {
+      state.view = 'body'; state.sheetStack = [];
+      if (arg && PARTS[arg]) { if (arg !== state.bodyPart) state.bodyDemo = ''; state.bodyPart = arg; state.bodySide = PARTS[arg].side || state.bodySide; }
+      ok = true;
+    }
+    else if (v === 'ex' && exMap[arg]) { state.view = 'body'; state.sheetStack = [{ type: 'ex', id: arg }]; ok = true; }
+    else if (v === 'plan' && planMap[arg]) { state.view = 'plans'; state.sheetStack = [{ type: 'plan', id: arg }]; ok = true; }
+    /* 播放路由：直接交给 runPendingPlay → startSession 替换旧 session，这里不能清播放器 */
+    else if (v === 'play' && planMap[arg]) { state.view = 'plans'; state.sheetStack = []; pendingPlay = { kind: 'plan', id: arg }; return true; }
+    if (!ok) return false;
+    dropPlayer();
+    return true;
+  }
+  function runPendingPlay() {
+    if (!pendingPlay) return;
+    const m = pendingPlay;
+    pendingPlay = null;
+    if (m.kind === 'plan') startPlan(m.id); else if (m.kind === 'ex') startExercise(m.id);
+  }
+  window.addEventListener('hashchange', function () {
+    if (applyHash()) { renderAll(); runPendingPlay(); window.scrollTo(0, 0); }
+  });
+
+  /* ================= 启动 ================= */
+  loadState();
+  cleanBustParam();
+  initPWA();
+  applyHash();
+  renderAll();
+  initCloud();   /* 云服务：处理登录回调、恢复会话、已登录则自动合并同步 */
+  runPendingPlay();
+})();
