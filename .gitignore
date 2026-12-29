@@ -10,6 +10,7 @@ android/project/fitfree.keystore
 desktop/build/
 desktop/dist/
 tests/shots/
+cloud-e2e-user.json
 *.log
 pyi.log
 node_modules/
