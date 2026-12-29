@@ -99,7 +99,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '2.6.0';
+  const APP_VERSION = '2.7.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -125,6 +125,8 @@
     modal: null,
     /* 首页安装提示条是否已被用户关闭（向后兼容：旧存档没有该字段，默认 false） */
     installTipDismissed: false,
+    /* 首页是否已明确选择「游客模式」：true 后首页显示紧凑的游客状态条（仍可随时登录）；登录后此标记保留 */
+    guestMode: false,
     /* 饮食搭配：当前浏览的目标（空 = 跟随身体数据里的目标）、餐单序号（-1 = 按日期自动轮换）、菜品分类 */
     dietGoal: '',
     dietMenu: -1,
@@ -143,6 +145,7 @@
       if (data.quiz && data.quiz.answers) state.quiz.answers = data.quiz.answers;
       if (data.openTopics && typeof data.openTopics === 'object') state.openTopics = data.openTopics;
       if (data.installTipDismissed === true) state.installTipDismissed = true;
+      if (data.guestMode === true) state.guestMode = true;
       if (data.dietGoal === 'lose' || data.dietGoal === 'maintain' || data.dietGoal === 'gain') state.dietGoal = data.dietGoal;
       if (typeof data.dietMenu === 'number') state.dietMenu = Math.round(data.dietMenu);
       if (typeof data.dietCat === 'string' && data.dietCat) state.dietCat = data.dietCat;
@@ -154,7 +157,7 @@
         user: state.user, weeklyGoal: state.weeklyGoal, records: state.records,
         recordsClearedAt: state.recordsClearedAt || 0,
         quiz: state.quiz.answers, openTopics: state.openTopics,
-        installTipDismissed: state.installTipDismissed,
+        installTipDismissed: state.installTipDismissed, guestMode: state.guestMode,
         dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat
       }));
     } catch (err) { /* ignore */ }
@@ -616,6 +619,79 @@
   }
   function planById(id) { return planMap[id]; }
 
+  /* ---------- 首页：使用方式与账号卡（游客模式 / 用户登录 / 已登录账号） ----------
+     四种形态：
+     1) 在线版检查登录状态中 → 简短提示
+     2) 本地离线版（APK / exe / 本地预览 / GitHub Pages 镜像）→ 游客模式使用中 + 登录说明
+     3) 在线版未登录：未选择过 → 两张选择卡（游客模式 / 用户登录）；已选过游客 → 紧凑游客状态条 + 登录入口
+     4) 在线版已登录 → 账号、同步状态、打卡摘要 + 今日打卡 / 身体变化 / 立即同步 / 我的 */
+  function homeModeHTML() {
+    const c = cloud();
+    if (CLOUD.on && !CLOUD.ready) {
+      return '<div class="home-mode is-checking" id="home-mode" aria-live="polite">' +
+        '<span class="hm-badge">' + icon('user') + '</span>' +
+        '<div class="hm-main"><div class="hm-title"><b>正在检查登录状态…</b></div>' +
+        '<p>马上就好：已登录会显示你的账号与打卡摘要，未登录会给出游客模式与登录入口。</p></div></div>';
+    }
+    if (!CLOUD.on) {
+      const isWeb = !!(c && c.isWeb);
+      const text = isWeb
+        ? '当前地址没有接入云端服务（本地预览或 GitHub Pages 镜像）：游客模式全部功能照常可用，数据只保存在这台设备。想开启云端同步与身体打卡，请从线上主站打开并登录。'
+        : '当前从本地打开（APK / exe / 本地文件）：游客模式全部功能照常可用，数据只保存在这台设备。从线上主站打开并登录后，可云端同步训练记录并解锁身体打卡。';
+      return '<div class="home-mode is-offline" id="home-mode">' +
+        '<span class="hm-badge">' + icon('user') + '</span>' +
+        '<div class="hm-main"><div class="hm-title"><b>游客模式 · 本地离线版</b><span class="hm-tag on">使用中</span></div>' +
+        '<p>' + text + '</p>' +
+        '<div class="hm-actions"><button class="btn btn-ghost btn-sm" data-action="cloud-open-login">' + icon('login') + '登录 / 注册<span class="hm-btn-note">线上版可用</span></button></div></div></div>';
+    }
+    if (CLOUD.user) {
+      let line;
+      if (CLOUD.syncing) line = '正在同步云端数据…';
+      else if (CLOUD.state === 'offline') line = '当前没有网络，联网后会自动同步' + (CLOUD.pending ? '（有改动待上传）' : '');
+      else if (CLOUD.state === 'error') line = '同步失败：' + (CLOUD.error || '请稍后重试') + (CLOUD.pending ? '（本机改动已保留，稍后自动重试）' : '');
+      else if (CLOUD.pending) line = '有改动正在上传…';
+      else if (CLOUD.lastSync) line = '已同步 · ' + fmtHm(CLOUD.lastSync);
+      else line = '已登录，点「立即同步」拉取或上传云端数据';
+      const st = logStats();
+      const logLine = st.count
+        ? '身体打卡 ' + st.count + ' 天' + (st.streak > 0 ? ' · 连续 ' + st.streak + ' 天' : '') + (st.wLatest ? ' · 最近 ' + st.wLatest.weight + 'kg' : '')
+        : '还没有身体打卡：记下今天的体重，开始积累身体变化';
+      const today = logFind(logToday());
+      const bad = CLOUD.state === 'error' || CLOUD.state === 'offline';
+      return '<div class="home-mode is-user" id="home-mode">' +
+        '<span class="hm-badge done">' + icon('cloud') + '</span>' +
+        '<div class="hm-main"><div class="hm-title"><b>已登录 · ' + esc(cloudIdentity(CLOUD.user)) + '</b><span class="hm-tag' + (bad ? ' warn' : ' on') + '">' + (bad ? '待同步' : '云端同步') + '</span></div>' +
+        '<p>' + esc(line) + '。' + esc(logLine) + '。</p>' +
+        '<div class="hm-actions">' +
+        '<button class="btn btn-primary btn-sm" data-action="blog-open">' + icon('add-square') + (today ? '更新今日打卡' : '今日打卡') + '</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="blog-trend">' + icon('trend-up') + '身体变化</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="cloud-sync"' + (CLOUD.syncing ? ' disabled' : '') + '>' + icon('rotate') + (CLOUD.syncing ? '同步中…' : '立即同步') + '</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="nav" data-view="me">' + icon('user') + '我的主页</button>' +
+        '</div></div></div>';
+    }
+    if (state.guestMode) {
+      return '<div class="home-mode is-guest" id="home-mode">' +
+        '<span class="hm-badge">' + icon('user') + '</span>' +
+        '<div class="hm-main"><div class="hm-title"><b>游客模式 · 使用中</b><span class="hm-tag on">本地存储</span></div>' +
+        '<p>正在以游客身份使用：跟练、动作教学、饮食搭配、AI 建议与本地训练记录全部可用，数据只保存在这台设备。登录后自动把本机记录合并上传，并解锁云端同步、身体打卡与身体变化曲线。</p>' +
+        '<div class="hm-actions"><button class="btn btn-primary btn-sm" data-action="cloud-open-login">' + icon('login') + '登录 / 注册</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="home-mode-reset">' + icon('swap') + '重新选择' + '</button>' +
+        '<span class="hm-hint">游客模式不含身体打卡，不影响其它功能</span></div></div></div>';
+    }
+    return '<div class="home-mode is-choose" id="home-mode">' +
+      '<div class="hm-head"><span class="hm-eyebrow">选择使用方式</span><b>游客模式直接开练，登录账号解锁完整服务</b></div>' +
+      '<div class="hm-opts">' +
+      '<div class="hm-opt guest"><span class="hm-opt-ico">' + icon('user') + '</span>' +
+      '<div class="hm-opt-main"><b>游客模式<small>免登录 · 即开即用</small></b>' +
+      '<p>跟练、动作教学、饮食搭配、AI 饮食建议与本地训练记录全部可用；数据只保存在这台设备，不含身体打卡。</p>' +
+      '<button class="btn btn-ghost btn-sm" data-action="home-guest">' + icon('bolt') + '以游客模式开始</button></div></div>' +
+      '<div class="hm-opt login"><span class="hm-opt-ico">' + icon('cloud') + '</span>' +
+      '<div class="hm-opt-main"><b>用户登录<small>邮箱 / 手机验证码 · 微信</small></b>' +
+      '<p>训练记录与身体档案云端同步、换设备也能恢复；解锁按日身体打卡（体重 / 体脂 / 围度 / 状态）与身体变化曲线。</p>' +
+      '<button class="btn btn-primary btn-sm" data-action="cloud-open-login">' + icon('login') + '登录 / 注册</button></div></div>' +
+      '</div></div>';
+  }
+
   function viewHome() {
     const now = new Date();
     const hr = now.getHours();
@@ -634,12 +710,19 @@
       '<circle class="ring-fill" cx="95" cy="95" r="80" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/></svg>' +
       '<div class="ring-center"><div class="ring-num">' + done + '<small>/' + goal + '</small></div><div class="ring-label">本周训练 · 次</div></div></div>';
 
+    /* 首页按钮扩展（第三颗随账号状态变化）：
+       已登录 → 今日打卡；在线未登录 → 登录 / 注册；本地离线版 → 今日吃什么（本地可用的快捷入口） */
+    let heroExtra;
+    if (CLOUD.on && CLOUD.user) heroExtra = '<button class="btn btn-ghost" data-action="blog-open">' + icon('add-square') + '今日打卡</button>';
+    else if (CLOUD.on) heroExtra = '<button class="btn btn-ghost" data-action="cloud-open-login">' + icon('login') + '登录 / 注册</button>';
+    else heroExtra = '<button class="btn btn-ghost" data-action="nav" data-view="knowledge" data-tab="diet">' + icon('food') + '今日吃什么</button>';
+
     const hero = '<section class="hero"><div class="hero-content">' +
       '<div class="hero-eyebrow"><span class="live"></span>今日推荐 · ' + rec.name + '</div>' +
       '<h2>把身体，练成<em>你喜欢的样子</em>。</h2>' +
       '<p class="hero-desc">' + rec.desc + '</p>' +
       '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="' + rec.id + '">' + icon('play') + '开始今日训练</button>' +
-      '<button class="btn btn-ghost" data-action="nav" data-view="body">' + icon('body') + '浏览动作库</button></div>' +
+      '<button class="btn btn-ghost" data-action="nav" data-view="body">' + icon('body') + '浏览动作库</button>' + heroExtra + '</div>' +
       '<div class="hero-rec">' + icon('timer') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · ' + DIFF_LABEL[rec.level] + '</span></div>' +
       '</div>' + ring + '</section>';
 
@@ -718,7 +801,7 @@
       title: greet + '，今天也要好好练',
       sub: '无器材、不限场地，把碎片时间变成看得见的变化',
       right: '<span class="pill accent">' + icon('flame') + '连续打卡 ' + streak + ' 天</span>'
-    }) + installTipHTML() + hero + stats + office + parts + hot + dietTeaser + teasers + footNote();
+    }) + installTipHTML() + hero + homeModeHTML() + stats + office + parts + hot + dietTeaser + teasers + footNote();
   }
 
   /* ================= 练哪里（身体地图 + 动作库） ================= */
@@ -2604,7 +2687,8 @@
   /* ---------- 界面刷新：只在相关页面重绘，不打断输入 ---------- */
   function refreshCloudUI() {
     if (state.player) return;
-    if (state.view === 'me') { renderView(); return; }
+    /* 首页的「使用方式与账号」卡也随登录态 / 同步状态 / 打卡摘要变化，需一起重绘 */
+    if (state.view === 'me' || state.view === 'home') { renderView(); return; }
     if (state.view === 'knowledge' && state.kTab === 'diet' && !CLOUD.ai.busy) renderView();
   }
 
@@ -3005,7 +3089,18 @@
         if (!session || !session.id) return;
         const isNew = !CLOUD.user || CLOUD.user.id !== session.id;
         CLOUD.user = session; CLOUD.ready = true;
-        if (isNew) { CLOUD.state = 'idle'; CLOUD.error = ''; cloudSync(false); }
+        if (isNew) {
+          CLOUD.state = 'idle'; CLOUD.error = ''; cloudSync(false);
+          /* 其它标签页 / 登录面板还没关时收到登录态：顺手收起登录面板，避免停在已登录的登录表单上 */
+          const topSheet = state.sheetStack[state.sheetStack.length - 1];
+          if (topSheet && topSheet.type === 'login') {
+            stopLoginCooldown();
+            const L = CLOUD.login;
+            L.sending = false; L.verifying = false; L.wxBusy = false; L.err = ''; L.notice = '';
+            closeSheet();
+            toast('登录成功，正在同步云端数据…');
+          }
+        }
         refreshCloudUI();
       });
     }
@@ -3853,6 +3948,18 @@
         if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
         break;
       }
+      /* ---------------- 首页：游客模式 / 用户登录（账号与同步仍在云服务模块） ---------------- */
+      case 'home-guest':
+        state.guestMode = true;
+        saveState();
+        renderView();
+        toast('已进入游客模式：全部功能直接用，数据只保存在本机');
+        break;
+      case 'home-mode-reset':
+        state.guestMode = false;
+        saveState();
+        renderView();
+        break;
       /* ---------------- 云服务：登录 / 同步 / AI 饮食建议 ---------------- */
       case 'cloud-open-login':
         if (!CLOUD.on) { toast('当前是本地离线版，请从线上地址打开后再登录'); break; }
