@@ -133,9 +133,9 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
     };
   });
   ck('模拟新版本 3.0.1：点检查更新后顶部弹出更新浮条', clicked && upd.bar && /发现新版本/.test(upd.barTxt) && /3\.0\.1/.test(upd.barTxt), { barTxt: upd.barTxt });
-  ck('版本卡同步显示可一键更新', /2\.9\.1/.test(upd.cardTxt), { cardTxt: upd.cardTxt });
+  ck('版本卡同步显示可一键更新', /3\.0\.1/.test(upd.cardTxt), { cardTxt: upd.cardTxt });
   ck('已开启推送且已授权：发出系统通知「自在练有新版本 v3.0.1」（带立即更新/稍后提醒按钮）',
-    upd.notified.length === 1 && /自在练有新版本/.test(upd.notified[0].title) && /2\.9\.1/.test(upd.notified[0].title) && /模拟线上发布/.test(upd.notified[0].body),
+    upd.notified.length === 1 && /自在练有新版本/.test(upd.notified[0].title) && /3\.0\.1/.test(upd.notified[0].title) && /模拟线上发布/.test(upd.notified[0].body),
     upd.notified[0] || null);
 
   ck('全程无控制台错误 / 无 4xx 失败请求', errs.length === 0 && bad.length === 0, { errs: errs.slice(0, 4), bad: bad.slice(0, 4) });

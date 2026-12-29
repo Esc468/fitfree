@@ -104,7 +104,7 @@ const readCard = (p) => p.evaluate(() => {
   await A.p.evaluate(() => document.querySelector('#view .update-card [data-action="check-update"]').click());
   await sleep(600);
   card = await readCard(A.p);
-  ok(/已是最新版本 · v3\.0\.0/.test(card.toast) && /（本地离线版）已是最新版本 · 上次检查/.test(card.text) && !/发现线上新版本/.test(card.text) && card.actions.indexOf('local-download') < 0, '手动检查（线上同为 2.9.0）→ 提示已是最新版本，下载按钮收起', { toast: card.toast, head: card.text.slice(0, 40) });
+  ok(/已是最新版本 · v3\.0\.0/.test(card.toast) && /（本地离线版）已是最新版本 · 上次检查/.test(card.text) && !/发现线上新版本/.test(card.text) && card.actions.indexOf('local-download') < 0, '手动检查（线上同为 3.0.0）→ 提示已是最新版本，下载按钮收起', { toast: card.toast, head: card.text.slice(0, 40) });
 
   A.state.mode = 'bad';
   await A.p.evaluate(() => document.querySelector('#view .update-card [data-action="check-update"]').click());

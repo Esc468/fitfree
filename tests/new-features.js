@@ -53,7 +53,9 @@ function waitPort(url, tries) {
   /* ---- A 数据完整性 ---- */
   const data = await page.evaluate(() => {
     const D = window.FIT_DETAIL || {};
-    const ids = Object.keys(window.FIT_ANIM || {});
+    const _sp = window.FitAnim.specs();
+    // 使用教学（guide）是动态讲解示范，不算动作库条目
+    const ids = Object.keys(window.FIT_ANIM || {}).filter((id) => !(_sp[id] && _sp[id].guide === true));
     const bad = [];
     const topOk = [];
     ids.forEach((id) => {
@@ -69,7 +71,7 @@ function waitPort(url, tries) {
       if (!allowTop && d.views.top) bad.push(id + ':top-should-not');
     });
     const sample = D['pushup-standard'];
-    const titles = Object.keys(window.FIT_ANIM || {}).map((id) => window.FitAnim.specs()[id].name);
+    const titles = ids.map((id) => _sp[id].name);
     const music = window.FitMusic ? window.FitMusic.matchBpm(116, '下放 2 秒 · 推起 1 秒', false, '力量') : 0;
     return { total: ids.length, detailCount: Object.keys(D).length, bad, topCount: topOk.length, sample: sample && { main: sample.main, n: sample.muscles.length, top: !!sample.views.top }, music, hasMusic: !!window.FitMusic, names: titles.length };
   });
@@ -181,7 +183,7 @@ function waitPort(url, tries) {
       checkBtn: !!v.querySelector('[data-action="check-update"]')
     };
   });
-  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v2\.9\.0/.test(me.updateText) && me.checkBtn, me);
+  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v3\.0\.0/.test(me.updateText) && me.checkBtn, me);
 
   /* 音量切换 */
   await page.evaluate(() => document.querySelector('#view .music-card [data-action="music-vol"][data-val="0"]').click());
@@ -363,7 +365,7 @@ function waitPort(url, tries) {
   });
   check('预缓存包含新资源（anim-detail.js / music.js / voice.js / version.json）', cachedN.n >= 17 && cachedN.hasDetail && cachedN.hasMusic && cachedN.hasVoice && cachedN.hasVer, cachedN);
 
-  /* 模拟线上二次部署：升到 2.9.1 / sw v11 */
+  /* 模拟线上二次部署：升到 3.0.1 / sw v17 */
   const bump = (file, from, to) => {
     const p = path.join(tmpSite, file);
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').split(from).join(to));
