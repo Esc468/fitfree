@@ -5,6 +5,7 @@
   1. 在空闲端口启动本地静态 HTTP 服务（内嵌完整站点，无需 Python / 无需联网）
   2. 自动打开默认浏览器
   3. 打印本机地址与局域网地址 + 扫码二维码，手机同 WiFi 可直接访问
+  4. 联网时会检查线上最新版本（GitHub Pages 的 version.json），发现新版可下载新 exe 或打开在线版
 
 可选参数：
   --port N       指定端口（默认从 8089 起自动找空闲端口）
@@ -56,6 +57,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=site_dir(), **kwargs)
+
+    def do_GET(self):
+        # 首页注入「本地离线版」标记：应用据此在联网时检查线上新版本（下载新版 exe 或打开在线版）
+        if self.path.split('?', 1)[0] in ('/', '/index.html'):
+            try:
+                with open(os.path.join(site_dir(), 'index.html'), 'r', encoding='utf-8') as f:
+                    html = f.read()
+                marker = '<script>window.__FITFREE_LOCAL_BUILD__="exe";</script>'
+                if marker not in html:
+                    html = html.replace('<head>', '<head>\n' + marker, 1)
+                body = html.encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('Cache-Control', 'no-cache')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            except Exception:
+                pass
+        super().do_GET()
 
     def guess_type(self, path):
         ext = os.path.splitext(path)[1].lower()

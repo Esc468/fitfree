@@ -11,7 +11,7 @@
 | --- | --- | --- | --- | --- |
 | **线上主站** | <https://zizailian-fitness.app.workbuddy.host/?sharecode=NQXYNZXRKM> | WorkBuddy 发布（同一目录 `fitfree/`） | ✅ 可用 | 在 WorkBuddy 侧**重新发布同一目录** |
 | **GitHub Pages 镜像** | <https://esc468.github.io/fitfree/> | GitHub 仓库 `main` 分支根目录 | ⛔ 自动停用（页面显示「本地离线版」） | `git push` 后 Actions **自动部署**，约 1 分钟 |
-| 本地 / APK / exe | — | 本地文件 / 安装包 | ⛔ 自动停用 | 重新打包安装 |
+| 本地 / APK / exe | — | 本地文件 / 安装包 | ⛔ 自动停用 | 重新打包安装；或联网检测到线上新版后「下载新版」/「打开在线版」（v2.8.0+，见 §5） |
 
 - 云能力开关在 `js/cloud.js`：只有**正式发布域名**（或测试桩 `window.__FIT_CLOUD_TEST__ === true`）才启用；其他来源（`file://`、`127.0.0.1` 本地预览、GitHub Pages 镜像、APK / exe 的 `file:///android_asset`）自动停用，且**不会发出任何云端请求**，界面显示「游客模式 · 本地离线版」。
 - 除云能力外，镜像上的所有功能（跟练、动作教学、饮食搭配、本地记录、**热更新与更新推送**）都可用——因为镜像读的是同一份 `version.json` 与 `sw.js`。
@@ -58,9 +58,9 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 
 1. 读取 `git status`，判断改动里有没有**站点资源**（`index.html`、`manifest.webmanifest`、`css/`、`js/`、`icons/`）。
 2. **有站点资源改动**时自动升版：
-   - 版本号 +1（默认补丁版本：`2.7.0 → 2.7.1`；`--minor` → `2.8.0`；`--major` → `3.0.0`）；
+   - 版本号 +1（默认补丁版本：`2.8.0 → 2.8.1`；`--minor` → `2.9.0`；`--major` → `3.0.0`）；
    - 三处同步改写：`js/app.js` 的 `APP_VERSION`、`sw.js` 的 `VERSION`、`version.json` 的 `version`；
-   - `sw.js` 的 `CACHE` 顺延（`fitfree-shell-v13 → v14`），`version.json` 的 `cache` 同步；
+   - `sw.js` 的 `CACHE` 顺延（`fitfree-shell-v14 → v15`），`version.json` 的 `cache` 同步；
    - `version.json` 写入当天 `build` 日期，`notes` 前插 `-m` 的文字（最多保留 4 条，**第 1 条就是手机端更新通知与更新浮条展示的要点**）；
    - `README.md` 里的旧版本号 / 旧缓存名全局替换为新值。
 3. **没有站点资源改动**（只改了 README / docs / tests / scripts / 工作流）：只提示「无需递增版本」，照常提交推送。
@@ -71,7 +71,7 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 | 参数 | 作用 |
 | --- | --- |
 | `-m "说明"`（或 `--message "说明"`） | 更新说明：写入 `version.json` 的 `notes[0]`、commit 标题与 tag 注释；不传时为 `vX 更新` |
-| `--minor` | 次版本 +1（新增功能，如 `2.7.0 → 2.8.0`） |
+| `--minor` | 次版本 +1（新增功能，如 `2.8.0 → 2.9.0`） |
 | `--major` | 主版本 +1（不兼容的大改） |
 | `--sync` | 强制「只同步、不升版」；若此时还有站点资源改动，脚本只提示不升版但仍会提交推送，随后会被 Actions 的版本守卫拦下——**有站点改动时不要加 `--sync`** |
 | `--dry-run` | 只预览：打印会不会升版、升到多少、改动了哪些文件；不写文件、不提交、不推送 |
@@ -141,8 +141,19 @@ node scripts/release.mjs --dry-run --minor -m "预览"
 注意：
 
 - 镜像同样支持热更新与更新推送；但登录 / 云同步 / 身体打卡只在主站可用。
-- **本地 APK / exe / 双击 `index.html`**：热更新自动停用，版本卡只显示当前版本，需要重新安装新包。
 - `version.json` 内容异常或断网时不会误报「已是最新版本」，会明确提示检查失败或等联网后自动重试。
+
+### 本地离线版（APK / exe）如何同步线上新版（v2.8.0+）
+
+APK / exe 没有可用的 Service Worker，不能热更新，但联网时会自动检查线上新版：
+
+1. 启动 1.2 秒后、恢复联网、回到前台以及「我的 → 版本与更新 → 检查更新」时，读取 **GitHub Pages 镜像的 `version.json`**（<https://esc468.github.io/fitfree/version.json>，带 CORS，不携带任何账号数据；APK 为 `file://` 页面、exe 由启动器注入 `window.__FITFREE_LOCAL_BUILD__='exe'` 标记来识别为本地版）。
+2. 线上版本比本机新 → 顶部浮条「发现线上新版本 vX · 下载新版」+「我的 → 版本与更新」显示更新说明与按钮：
+   - **下载新版**：打开 GitHub Releases 最新安装包（APK → `FitFree.apk`，exe → `FitFree.exe`），覆盖安装即可，本机训练记录保留；
+   - **打开在线版**：直达线上主站（始终最新，登录后手机与电脑云同步）。
+3. 点浮条上的关闭 → 同一版本不再弹浮条（`localStorage['fitfree.v1:localUpdateDismissed']`），版本卡里仍可下载；线上版本号再变大时会重新提示。
+4. 断网 / 版本文件异常时明确提示，不会误报「已是最新版本」；线上主站与镜像（有 SW）仍走热更新，不受这条逻辑影响。
+5. 注意：本地版与在线版是不同来源，**数据不互通**（本地记录只在本机）；想跨设备同步请用主站登录账号。
 
 ---
 
@@ -160,17 +171,17 @@ node scripts/release.mjs --dry-run --minor -m "预览"
 
 ```js
 // js/app.js
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.8.0';
 
 // sw.js
-const CACHE = 'fitfree-shell-v13';   // 每次改站点资源 +1
-const VERSION = '2.7.0';
+const CACHE = 'fitfree-shell-v14';   // 每次改站点资源 +1
+const VERSION = '2.8.0';
 
 // version.json
-{ "version": "2.7.0", "build": "2026-12-30", "cache": "fitfree-shell-v13", "notes": ["更新要点"] }
+{ "version": "2.8.0", "build": "2026-12-30", "cache": "fitfree-shell-v14", "notes": ["更新要点"] }
 ```
 
-然后 `git add -A && git commit -m "release: v2.7.0 — 说明" && git tag v2.7.0 && git push origin HEAD --tags`，并确认 Actions 通过。新增 / 删除静态文件时还要同步 `sw.js` 的 `ASSETS` 清单。
+然后 `git add -A && git commit -m "release: v2.8.0 — 说明" && git tag v2.8.0 && git push origin HEAD --tags`，并确认 Actions 通过。新增 / 删除静态文件时还要同步 `sw.js` 的 `ASSETS` 清单。
 
 ---
 
@@ -224,3 +235,25 @@ const VERSION = '2.7.0';
 | `tests/` | 回归与端到端脚本（`tests/README.md`） |
 | `android/`、`desktop/` | APK 与 Windows 启动器工程（离线包构建说明各见其 `README.md`） |
 | `dist/FitFree.apk` | 已构建好的 Android 安装包 |
+
+---
+
+## 12. 安装包上传到 GitHub Releases（软件本体）
+
+源码在仓库根目录，**安装包（软件本体）随每次发版挂到 GitHub Releases**，手机与 PC 下载同一个版本页：
+
+- 发布页：<https://github.com/Esc468/fitfree/releases/latest>
+- 安卓安装包：<https://github.com/Esc468/fitfree/releases/latest/download/FitFree.apk>
+- Windows 启动器：<https://github.com/Esc468/fitfree/releases/latest/download/FitFree.exe>（约 40MB，单文件，双击即用）
+
+> 「下载新版」按钮走的就是上面两条 `releases/latest/download/…` 固定链接，所以只要把资产挂到**最新** Release，旧版 APK / exe 也能一键找到新包。
+
+发版后上传步骤（tag `vX.Y.Z` 已由 `release.mjs` 推送）：
+
+1. 重新构建安装包：APK 用 `apk-build/build.sh`（或工作区 `build-sites.sh`，产物替换 `dist/FitFree.apk` 并提交），exe 用 `desktop/` 下 `python -m PyInstaller FitFree.spec --noconfirm`。
+2. 打开 <https://github.com/Esc468/fitfree/releases/new>，Tag 选刚推的 `vX.Y.Z`，标题写 `自在练 FitFree vX.Y.Z`，正文填 `version.json` 里的 `notes`。
+3. 把 `FitFree.apk` 与 `FitFree.exe` 拖进附件区（文件名保持原样，大小写一致），点 **Publish release**。
+4. 自检：`https://github.com/Esc468/fitfree/releases/latest/download/FitFree.apk` 能直接下载；本地版「我的 → 检查更新」能发现新版本号。
+5. 若某次不想升版本号、只补传附件，在该 tag 的 Release 上点 **Edit → 上传附件 → Update release** 即可（`releases/latest` 始终指向最新 tag）。
+
+发布顺序建议：`release.mjs` 推送 → Actions 通过（镜像已生效）→ 构建并上传 APK / exe 到 Release → 重新发布主站 → 用线上版与本地版各点一次「检查更新」确认。

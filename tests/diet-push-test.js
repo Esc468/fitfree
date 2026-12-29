@@ -263,7 +263,7 @@ function check(name, ok, extra) {
     tried: sessionStorage.getItem('fitfree.autoUpdate'),
     version: (document.querySelector('.update-card .ic-main b') || {}).textContent || ''
   }));
-  check('点「一键更新」→ 立即重载一次并清理 _u 参数，页面正常', navN === 2 && afterReload.search === '' && !/_u=/.test(afterReload.url) && afterReload.hash === '#me' && afterReload.alive && /v2\.6\.0/.test(afterReload.version || ''), { navN, afterReload });
+  check('点「一键更新」→ 立即重载一次并清理 _u 参数，页面正常', navN === 2 && afterReload.search === '' && !/_u=/.test(afterReload.url) && afterReload.hash === '#me' && afterReload.alive && /v2\.8\.0/.test(afterReload.version || ''), { navN, afterReload });
   await sleep(1800);
   const barAgain = await pb.evaluate(() => ({ bar: (document.querySelector('#update-bar-root .update-bar') || {}).textContent || '', tried: sessionStorage.getItem('fitfree.autoUpdate') }));
   check('重载后新版本仍在（60 秒防循环生效，不会无限刷新）', /发现新版本 v9\.9\.9/.test(barAgain.bar || ''), barAgain);

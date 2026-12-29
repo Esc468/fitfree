@@ -1,4 +1,4 @@
-/* 自在练 FitFree v2.7.0：游客模式 + 登录专属「身体打卡 / 身体变化」端到端验证（正式发布域名 + 真实邮箱验证码） */
+/* 自在练 FitFree v2.8.0：游客模式 + 登录专属「身体打卡 / 身体变化」端到端验证（正式发布域名 + 真实邮箱验证码） */
 const puppeteer = require('puppeteer-core');
 const https = require('https');
 const fs = require('fs');

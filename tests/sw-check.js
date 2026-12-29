@@ -1,4 +1,4 @@
-/* SW v13：注册、预缓存清单（含 anim-detail.js / music.js / voice.js / version.json）、离线打开 */
+/* SW v14：注册、预缓存清单（含 anim-detail.js / music.js / voice.js / version.json）、离线打开 */
 const puppeteer = require('puppeteer-core');
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const BASE = 'http://127.0.0.1:8089/index.html';
@@ -37,7 +37,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log('预缓存缺少:', missing.length ? missing.join(',') : '无');
   console.log('错误:', errs.length ? errs.join(' | ') : '无');
   await browser.close();
-  const ok = info.active && info.ctrl && info.keys.indexOf('fitfree-shell-v13') >= 0 && info.items.length >= 17 && !missing.length &&
+  const ok = info.active && info.ctrl && info.keys.indexOf('fitfree-shell-v14') >= 0 && info.items.length >= 17 && !missing.length &&
     offline.anim && offline.count === 49 && offline.detail === 49 && offline.music && offline.voice && !errs.length;
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(2); });

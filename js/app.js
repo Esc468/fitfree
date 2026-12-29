@@ -99,7 +99,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '2.7.0';
+  const APP_VERSION = '2.8.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -1921,6 +1921,108 @@
   const UPDATE_PUSH_KEY = STORE_KEY + ':updatePush';
   try { UPDATE.push = localStorage.getItem(UPDATE_PUSH_KEY) === '1'; } catch (err) { UPDATE.push = false; }
 
+  /* ================= 本地离线版（APK / exe）检测线上新版 =================
+     本地离线版没有可用的 Service Worker，不能热更新；联网时读取线上 version.json
+     （GitHub Pages 镜像，带 CORS）并与本机 APP_VERSION 比较：
+       · 线上更新 → 顶部浮条「发现线上新版本 vX · 下载新版」+「我的」版本卡给出更新说明与按钮
+       · 下载新版 → 打开 GitHub Releases 最新安装包（APK 对应 FitFree.apk / exe 对应 FitFree.exe）
+       · 打开在线版 → 直达线上主站（始终最新，登录后手机与电脑云同步）
+     线上版（主站 / 镜像）不走这条路径，仍用上面的 SW 热更新。 */
+  const LOCAL_ONLINE_MANIFEST = 'https://esc468.github.io/fitfree/version.json';
+  const LOCAL_ONLINE_SITE = 'https://zizailian-fitness.app.workbuddy.host/?sharecode=NQXYNZXRKM';
+  const LOCAL_RELEASE_LATEST = 'https://github.com/Esc468/fitfree/releases/latest';
+  const LOCAL_RELEASE_APK = 'https://github.com/Esc468/fitfree/releases/latest/download/FitFree.apk';
+  const LOCAL_RELEASE_EXE = 'https://github.com/Esc468/fitfree/releases/latest/download/FitFree.exe';
+  const LOCAL_DISMISS_KEY = STORE_KEY + ':localUpdateDismissed';
+  const LOCAL_MARK = (typeof window !== 'undefined' && window.__FITFREE_LOCAL_BUILD__) || '';
+  const LOCALUPD = { status: 'idle', remote: '', notes: [], checkedAt: 0, checking: null, dismissed: '' };
+  try { LOCALUPD.dismissed = localStorage.getItem(LOCAL_DISMISS_KEY) || ''; } catch (err) { LOCALUPD.dismissed = ''; }
+  /** 是否本地离线版：Android APK（file://）、exe 启动器（注入 __FITFREE_LOCAL_BUILD__）或没有 SW 的环境 */
+  function isLocalBuild() { return LOCAL_MARK === 'exe' || LOCAL_MARK === 'apk' || !updateSupported(); }
+  function localPlatform() {
+    if (LOCAL_MARK === 'exe') return 'exe';
+    if (LOCAL_MARK === 'apk' || location.protocol === 'file:') return 'apk';
+    return 'web';
+  }
+  function localDownloadURL() {
+    const p = localPlatform();
+    if (p === 'exe') return LOCAL_RELEASE_EXE;
+    if (p === 'apk') return LOCAL_RELEASE_APK;
+    return LOCAL_RELEASE_LATEST;
+  }
+  /** 站外链接：优先新标签打开；被拦截时退回同页跳转（Android WebView 壳会交给系统浏览器） */
+  function openExternal(url) {
+    try {
+      const w = window.open(url, '_blank', 'noopener');
+      if (w) return;
+    } catch (err) { /* 继续尝试同页跳转 */ }
+    try { location.href = url; } catch (err2) { /* ignore */ }
+  }
+  function downloadLocalUpdate() {
+    const url = localDownloadURL();
+    if (typeof toast === 'function') toast('正在打开最新安装包下载页…');
+    openExternal(url);
+  }
+  function openOnlineSite() {
+    openExternal(LOCAL_ONLINE_SITE);
+  }
+  function dismissLocalUpdate() {
+    LOCALUPD.dismissed = LOCALUPD.remote || '';
+    try { if (LOCALUPD.dismissed) localStorage.setItem(LOCAL_DISMISS_KEY, LOCALUPD.dismissed); } catch (err) { /* ignore */ }
+    renderUpdateBar();
+    toast('已稍后提醒 · 可在「我的 → 版本与更新」下载新版或打开在线版');
+  }
+  /** 本地离线版：联网检查线上 version.json（manual=true 为手动点「检查更新」） */
+  function checkLocalUpdate(manual) {
+    if (!isLocalBuild()) return Promise.resolve(false);
+    if (LOCALUPD.checking) return LOCALUPD.checking;
+    /* 明确离线：不发起必然失败的请求 */
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
+      LOCALUPD.checkedAt = Date.now();
+      if (manual) { LOCALUPD.status = 'offline'; refreshMeForUpdate(); toast('当前没有网络，联网后会自动检查线上新版本'); }
+      return Promise.resolve(false);
+    }
+    if (manual) { LOCALUPD.status = 'checking'; refreshMeForUpdate(); }
+    let p = null;
+    try {
+      p = fetch(LOCAL_ONLINE_MANIFEST + '?t=' + Date.now(), { cache: 'no-store', mode: 'cors', credentials: 'omit' });
+    } catch (err) { p = null; }
+    const req = (p && typeof p.then === 'function')
+      ? p.then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; })
+      : Promise.resolve(null);
+    LOCALUPD.checking = req.then(function (data) {
+      LOCALUPD.checking = null;
+      LOCALUPD.checkedAt = Date.now();
+      const remote = data && data.version ? String(data.version) : '';
+      const notes = data && data.notes && data.notes.length ? data.notes : [];
+      if (!remote) {
+        const offline = (typeof navigator.onLine === 'boolean' && !navigator.onLine);
+        LOCALUPD.status = offline ? 'offline' : 'error';
+        refreshMeForUpdate();
+        if (manual) toast(offline ? '当前没有网络，联网后会自动检查线上新版本' : '检查线上新版本失败，请稍后重试');
+        return false;
+      }
+      if (isNewerVersion(remote, UPDATE.current)) {
+        LOCALUPD.status = 'new';
+        LOCALUPD.remote = remote;
+        LOCALUPD.notes = notes;
+        if (LOCALUPD.dismissed !== remote) LOCALUPD.dismissed = '';
+        renderUpdateBar();
+        refreshMeForUpdate();
+        if (manual) toast('发现线上新版本 v' + remote);
+        return true;
+      }
+      LOCALUPD.status = 'latest';
+      LOCALUPD.remote = '';
+      LOCALUPD.notes = [];
+      renderUpdateBar();
+      refreshMeForUpdate();
+      if (manual) toast('已是最新版本 · v' + UPDATE.current);
+      return false;
+    });
+    return LOCALUPD.checking;
+  }
+
   function fmtHm(ts) {
     if (!ts) return '--:--';
     const d = new Date(ts);
@@ -1965,7 +2067,7 @@
     renderUpdateBar();
   }
   function toggleUpdatePush() {
-    if (!updateSupported()) { toast('当前是本地离线版，无需在线更新'); return; }
+    if (isLocalBuild()) { toast('本地离线版请用「下载新版」或「打开在线版」更新'); return; }
     if (IS_WECHAT) { toast('微信内置浏览器收不到系统通知：点右上角「…」选「在浏览器打开」后再开启'); refreshMeForUpdate(); return; }
     if (!pushAvailable() || !UPDATE.reg || typeof UPDATE.reg.showNotification !== 'function') {
       toast('当前浏览器不支持系统通知，新版提示会显示在应用顶部');
@@ -2035,7 +2137,7 @@
   }
   /** 「我的」版本卡：发一条测试通知，确认手机通知栏能收到（排查推送是否被系统拦截） */
   function testUpdatePush() {
-    if (!updateSupported()) { toast('当前是本地离线版，无需在线更新'); return; }
+    if (isLocalBuild()) { toast('本地离线版请用「下载新版」或「打开在线版」更新'); return; }
     if (IS_WECHAT) { toast('微信内置浏览器收不到系统通知：请用浏览器打开或添加到主屏幕后再试'); refreshMeForUpdate(); return; }
     if (!pushAvailable()) { toast('当前浏览器不支持系统通知，新版会显示在应用顶部'); refreshMeForUpdate(); return; }
     if (!UPDATE.push || pushPerm() !== 'granted') { toast('请先开启「新版本推送」并允许通知权限'); refreshMeForUpdate(); return; }
@@ -2052,6 +2154,21 @@
   function renderUpdateBar() {
     const root = $('#update-bar-root');
     if (!root) return;
+    /* 本地离线版（APK / exe）：线上有更新时显示「下载新版」浮条；与在线热更新浮条互斥 */
+    if (isLocalBuild()) {
+      const showLocal = LOCALUPD.status === 'new' && LOCALUPD.remote && LOCALUPD.dismissed !== LOCALUPD.remote &&
+        !(state.player && !state.player.finished);
+      if (!showLocal) { if (root.innerHTML) root.innerHTML = ''; return; }
+      const ln = LOCALUPD.notes[0] || '线上已有新版本，下载新安装包覆盖安装即可，也可以直接打开在线版';
+      root.innerHTML = '<div class="update-bar local-new" role="status" aria-live="polite">' +
+        '<span class="ub-ico">' + icon('sparkle') + '</span>' +
+        '<div class="ub-main"><b>发现线上新版本 v' + esc(LOCALUPD.remote) + '</b>' +
+        '<span class="ub-note">' + esc(ln) + '</span></div>' +
+        '<button class="btn btn-primary btn-sm" data-action="local-download">下载新版</button>' +
+        '<button class="icon-btn ub-x" data-action="dismiss-local-update" aria-label="稍后更新">' + icon('x') + '</button>' +
+        '</div>';
+      return;
+    }
     const applying = UPDATE.applying || UPDATE.status === 'applying';
     const show = UPDATE.ready && CAN_USE_SW && (applying || UPDATE.dismissed !== (UPDATE.remote || UPDATE.current)) &&
       !(state.player && !state.player.finished);
@@ -2151,7 +2268,7 @@
   function applyUpdate(silent) {
     if (UPDATE.applying || UPDATE.reloading) return;
     if (state.player && !state.player.finished) { if (!silent) toast('训练进行中，完成或结束后再更新'); return; }
-    if (!updateSupported()) { if (!silent) toast('当前是本地离线版 v' + UPDATE.current + '，无需在线更新'); return; }
+    if (isLocalBuild()) { if (!silent) toast('本地离线版 v' + UPDATE.current + '：请用「下载新版」或「打开在线版」更新'); return; }
     UPDATE.applying = true;
     UPDATE.status = 'applying';
     renderUpdateBar();
@@ -2184,6 +2301,7 @@
 
   /** 检查更新：manual=true 为「我的」页手动点「检查更新」 */
   function checkUpdate(manual) {
+    if (isLocalBuild()) return checkLocalUpdate(manual);   /* 本地离线版：改查线上新版，下载新安装包或打开在线版 */
     UPDATE.checkedAt = Date.now();
     if (!updateSupported()) {
       UPDATE.status = 'local';
@@ -2256,8 +2374,42 @@
     return UPDATE.checking;
   }
 
+  /** 「我的」页版本卡（本地离线版 APK / exe）：当前版本 + 检查线上新版 + 下载新版 / 打开在线版 */
+  function localUpdateCardHTML() {
+    const st = LOCALUPD.status;
+    const isNew = st === 'new' && !!LOCALUPD.remote;
+    const plat = localPlatform();
+    const where = plat === 'exe' ? 'Windows · exe' : (plat === 'apk' ? 'Android · APK' : '本地打开');
+    let status;
+    if (isNew) {
+      status = '发现线上新版本 v' + LOCALUPD.remote + '：点「下载新版」获取最新安装包（覆盖安装即可，训练记录仍保留在本机）；也可以直接「打开在线版」，始终是最新版本，登录后手机与电脑云同步。';
+    } else if (st === 'checking') {
+      status = '正在检查线上新版本…';
+    } else if (st === 'latest') {
+      status = '已是最新版本 · 上次检查 ' + fmtHm(LOCALUPD.checkedAt);
+    } else if (st === 'offline') {
+      status = '当前没有网络。联网后再点「检查更新」，或等应用自动检查线上新版本。';
+    } else if (st === 'error') {
+      status = '检查线上新版本失败，可能是网络不稳定。稍后再点「检查更新」重试。';
+    } else {
+      status = '本地离线版（' + where + '）：不联网也能用。联网时会自动检查线上新版本，发现新版可下载新安装包，或直接打开在线版（始终最新，登录后手机与电脑云同步）。';
+    }
+    const notes = isNew && LOCALUPD.notes.length
+      ? '<ul class="up-notes">' + LOCALUPD.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '';
+    const actions = '<div class="up-actions">' +
+      (isNew ? '<button class="btn btn-primary btn-sm" data-action="local-download">' + icon('update') + '下载新版</button>' : '') +
+      '<button class="btn btn-ghost btn-sm" data-action="check-update"' + (st === 'checking' ? ' disabled' : '') + '>' + icon('rotate') + (st === 'checking' ? '检查中…' : '检查更新') + '</button>' +
+      '<button class="btn btn-ghost btn-sm" data-action="local-open-online">' + icon('cloud') + '打开在线版</button>' +
+      '</div>';
+    return '<div class="card install-card update-card">' +
+      '<span class="ic-badge">' + icon('update') + '</span>' +
+      '<div class="ic-main"><b>版本与更新 · v' + UPDATE.current + '（本地离线版）</b><p>' + esc(status) + '</p>' + notes + actions + '</div>' +
+      '</div>';
+  }
+
   /** 「我的」页版本卡：当前版本 + 检查更新 + 一键更新 + 新版本推送开关 */
   function updateCardHTML() {
+    if (isLocalBuild()) return localUpdateCardHTML();
     const online = updateSupported();
     const ready = UPDATE.ready;
     const ps = pushStatus();
@@ -2407,9 +2559,22 @@
     registerServiceWorker();
     bindInstallEvents();
     /* 热更新：启动后轻量检查一次，之后每 20 分钟 & 每次回到前台再查 */
-    UPDATE.status = updateSupported() ? 'idle' : 'local';
+    const localBuild = isLocalBuild();
+    UPDATE.status = localBuild ? 'local' : 'idle';
     UPDATE.bootAt = Date.now();
-    if (updateSupported()) {
+    if (localBuild) {
+      /* 本地离线版：启动后同样轻量检查线上新版（只读线上 version.json，不发任何云请求） */
+      setTimeout(function () { checkLocalUpdate(false); }, 1200);
+      setInterval(function () {
+        if (document.visibilityState === 'visible' && !state.player && navigator.onLine !== false) checkLocalUpdate(false);
+      }, UPDATE_POLL_MS);
+      window.addEventListener('online', function () {
+        if (navigator.onLine !== false) checkLocalUpdate(false);
+      });
+      window.addEventListener('pageshow', function (e) {
+        if (e && e.persisted && navigator.onLine !== false) checkLocalUpdate(false);
+      });
+    } else if (updateSupported()) {
       setTimeout(function () { checkUpdate(false); }, 1200);
       setInterval(function () {
         if (document.visibilityState === 'visible' && !state.player && navigator.onLine !== false) checkUpdate(false);
@@ -3920,6 +4085,15 @@
       }
       case 'check-update':
         checkUpdate(true);
+        break;
+      case 'local-download':
+        downloadLocalUpdate();
+        break;
+      case 'local-open-online':
+        openOnlineSite();
+        break;
+      case 'dismiss-local-update':
+        dismissLocalUpdate();
         break;
       case 'apply-update':
         applyUpdate(false);
