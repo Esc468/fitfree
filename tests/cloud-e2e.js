@@ -75,7 +75,7 @@ async function uiLogin(page, mb) {
   });
   ok(env.keys.indexOf('getSession') > -1 && env.keys.indexOf('askAI') > -1 && env.keys.indexOf('pushRecords') > -1, '接入层导出 Auth/Database/LLM 能力', env.keys.length);
   ok(Array.isArray(env.models) && env.models.length > 0, '云端模型列表可读（运行时取 model id）', env.models);
-  ok(/v3\.0\.0/.test(env.version), '线上版本为 3.0.1', env.version.trim().slice(0, 60));
+  ok(/v3\.0\.1/.test(env.version), '线上版本为 3.0.1', env.version.trim().slice(0, 60));
 
   /* --- 我的页：云同步卡与登录面板 --- */
   await page.evaluate(() => document.querySelector('[data-action="nav"][data-view="me"]').click());
