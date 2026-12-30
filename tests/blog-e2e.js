@@ -73,7 +73,7 @@ const blogState = (page) => page.evaluate(() => ({
     };
   });
   ok(home0.opts === 2 && home0.guest && home0.login, '线上首页：未登录首屏显示「游客模式 / 用户登录」两张选择卡', home0);
-  ok(home0.hero.length === 3 && /登录 \/ 注册/.test(home0.hero[2]), '线上首页：hero 按钮扩展为 3 颗（第三颗为登录 / 注册）', home0.hero);
+  ok(home0.hero.length === 3 && /先热身/.test(home0.hero[1]) && /训练页/.test(home0.hero[2]), '线上首页：hero 精简为 3 颗（开始今日训练 / 先热身 / 进入训练页）', home0.hero);
   await page.evaluate(() => document.querySelector('#home-mode [data-action="home-guest"]').click());
   await page.waitForFunction(() => /is-guest/.test((document.querySelector('#home-mode') || {}).className || ''), { timeout: 8000 });
   const homeGuest = await page.evaluate(() => ({

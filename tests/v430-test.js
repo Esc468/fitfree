@@ -94,7 +94,7 @@ function check(name, ok, extra) {
     knowLink: !!document.querySelector('.hub-link[data-view="knowledge"]')
   }));
   check('首页 hero 新增「先热身」按钮', hub.heroWarm && /先热身/.test(hub.heroTxt), { btns: hub.heroBtns, txt: hub.heroTxt.trim() });
-  check('首页入口卡：「热身激活」（5 张入口卡 + 4 行快捷入口，知识挪到快捷入口）', hub.warmTile && /热身激活/.test(hub.warmTileTxt) && hub.tiles === 5 && hub.links === 4 && hub.knowLink, { tiles: hub.tiles, links: hub.links });
+  check('首页入口卡：「热身激活」（4 张入口卡 + 4 个快捷芯片，知识在快捷芯片里）', hub.warmTile && /热身激活/.test(hub.warmTileTxt) && hub.tiles === 4 && hub.links === 4 && hub.knowLink, { tiles: hub.tiles, links: hub.links });
 
   await page.evaluate(() => document.querySelector('.hero-actions [data-view="warm"]').click());
   await sleep(800);
@@ -249,7 +249,7 @@ function check(name, ok, extra) {
     const r = w ? w.getBoundingClientRect() : null;
     return { warm: !!w, inView: r ? r.right <= 391 && r.width > 60 : false, sw: document.documentElement.scrollWidth, iw: window.innerWidth, tiles: document.querySelectorAll('.hub-tile').length };
   });
-  check('移动端首页：hero「先热身」按钮可见且不溢出', mh.warm && mh.inView && mh.sw <= mh.iw && mh.tiles === 5, mh);
+  check('移动端首页：hero「先热身」按钮可见且不溢出', mh.warm && mh.inView && mh.sw <= mh.iw && mh.tiles === 4, mh);
   await pm.evaluate(() => document.querySelector('.hero-actions [data-view="warm"]').click());
   await sleep(900);
   const mw = await pm.evaluate(() => {

@@ -14,8 +14,8 @@ let pass = 0, fail = 0;
 const ok = (c, m, extra) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m + (extra !== undefined ? ' | ' + JSON.stringify(extra) : '')); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const NEW_VER = { version: '4.3.1', build: '2026-12-30', cache: 'fitfree-shell-v28', notes: ['本地版更新实测：支持检测线上新版', '第二条更新说明'] };
-const SAME_VER = { version: '4.3.0', build: '2026-12-30', cache: 'fitfree-shell-v27', notes: ['当前版本'] };
+const NEW_VER = { version: '4.4.1', build: '2026-12-30', cache: 'fitfree-shell-v29', notes: ['本地版更新实测：支持检测线上新版', '第二条更新说明'] };
+const SAME_VER = { version: '4.4.0', build: '2026-12-30', cache: 'fitfree-shell-v28', notes: ['当前版本'] };
 
 async function makePage(b, mark) {
   const ctx = await b.createBrowserContext();
@@ -104,7 +104,7 @@ const readCard = (p) => p.evaluate(() => {
   await A.p.evaluate(() => document.querySelector('#view .update-card [data-action="check-update"]').click());
   await sleep(600);
   card = await readCard(A.p);
-  ok(/已是最新版本 · v4\.3\.0/.test(card.toast) && /（本地离线版）已是最新版本 · 上次检查/.test(card.text) && !/发现线上新版本/.test(card.text) && card.actions.indexOf('local-download') < 0, '手动检查（线上同为 4.3.0）→ 提示已是最新版本，下载按钮收起', { toast: card.toast, head: card.text.slice(0, 40) });
+  ok(/已是最新版本 · v4\.3\.0/.test(card.toast) && /（本地离线版）已是最新版本 · 上次检查/.test(card.text) && !/发现线上新版本/.test(card.text) && card.actions.indexOf('local-download') < 0, '手动检查（线上同为 4.4.0）→ 提示已是最新版本，下载按钮收起', { toast: card.toast, head: card.text.slice(0, 40) });
 
   A.state.mode = 'bad';
   await A.p.evaluate(() => document.querySelector('#view .update-card [data-action="check-update"]').click());
@@ -125,7 +125,7 @@ const readCard = (p) => p.evaluate(() => {
   await sleep(600);
   card = await readCard(A.p);
   bar = await readBar(A.p);
-  ok(/发现线上新版本 v4\.3\.1/.test(card.toast) && /发现线上新版本 v4\.3\.1/.test(card.text) && card.actions.indexOf('local-download') >= 0, '恢复联网后手动检查 → 再次发现 v4.3.0 并给出下载按钮', card.toast);
+  ok(/发现线上新版本 v4\.3\.1/.test(card.toast) && /发现线上新版本 v4\.3\.1/.test(card.text) && card.actions.indexOf('local-download') >= 0, '恢复联网后手动检查 → 再次发现 v4.4.0 并给出下载按钮', card.toast);
   ok(A.errs.length === 0, 'exe 流程 0 控制台错误 / 0 页面异常', A.errs.slice(0, 3));
   await A.ctx.close();
 

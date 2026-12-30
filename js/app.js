@@ -115,7 +115,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.3.0';
+  const APP_VERSION = '4.4.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -1286,7 +1286,7 @@
     return '<span class="diff" data-d="' + d + '"><span class="bars"><i></i><i></i><i></i></span>' + DIFF_LABEL[d] + '</span>';
   }
   function topbar(o) {
-    return '<div class="topbar"><div><div class="eyebrow">' + o.eyebrow + '</div><h1>' + o.title + '</h1><p>' + o.sub + '</p></div>' +
+    return '<div class="topbar' + (o.cls ? ' ' + o.cls : '') + '"><div><div class="eyebrow">' + o.eyebrow + '</div><h1>' + o.title + '</h1><p>' + o.sub + '</p></div>' +
       '<div class="topbar-right">' + (o.right || '') + '</div></div>';
   }
   function footNote() {
@@ -1585,10 +1585,20 @@
       '<circle class="ring-fill" cx="95" cy="95" r="80" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/></svg>' +
       '<div class="ring-center"><div class="ring-num">' + done + '<small>/' + goal + '</small></div><div class="ring-label">本周训练 · 次</div></div></div>';
   }
-  /** 首页最上面的「主页选择」：三个器械卡片，当前页面高亮 */
+  /** 首页最上面的「主页选择」：三个器械卡片，当前页面高亮
+   *  v4.4：compact=true 只输出一行三段胶囊（首页底部「训练页」行用），点一下进入对应器械的训练页 */
   function equipChooserHTML(compact) {
     const cur = equipKey();
     const gc = gearCounts();
+    if (compact) {
+      const seg = EQUIP.map(function (e) {
+        const on = e.key === cur;
+        return '<button type="button" class="equip-card' + (on ? ' active' : '') + '" data-action="equip-pick" data-equip="' + e.key + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + e.desc + '">' +
+          '<span class="eq-ico">' + icon(e.icon) + '</span><b>' + e.name + '</b>' +
+          '<span class="eq-state">' + (on ? '当前' : '') + '</span></button>';
+      }).join('');
+      return '<section class="equip-choose compact" id="equip-choose" aria-label="训练页 · 选择器械"><div class="equip-cards">' + seg + '</div></section>';
+    }
     const cards = EQUIP.map(function (e) {
       const n = e.key === 'none' ? gc.home : e.key === 'dumbbell' ? gc.dumbbell : gc.band;
       const on = e.key === cur;
@@ -1775,46 +1785,48 @@
     const rec = eq === 'dumbbell' ? (planById('dumbbell-full') || recommendedPlan()) : eq === 'band' ? (planById('band-tone') || recommendedPlan()) : recommendedPlan();
     const st = planStats(rec);
 
-    let heroExtra;
-    if (CLOUD.on && CLOUD.user) heroExtra = '<button class="btn btn-ghost" data-action="blog-open">' + icon('add-square') + '今日打卡</button>';
-    else if (CLOUD.on) heroExtra = '<button class="btn btn-ghost" data-action="cloud-open-login">' + icon('login') + '登录 / 注册</button>';
-    else heroExtra = '<button class="btn btn-ghost" data-action="nav" data-view="knowledge" data-tab="diet">' + icon('food') + '今日吃什么</button>';
-
+    /* 今日推荐：一张卡说清今天练什么，只放两颗按钮（主行动 + 训练页） */
     const hero = '<section class="hero hub-hero"><div class="hero-content">' +
       '<div class="hero-eyebrow"><span class="live"></span>今日推荐 · ' + rec.name + '</div>' +
       '<h2>把身体，练成<em>你喜欢的样子</em>。</h2>' +
       '<p class="hero-desc">' + rec.desc + '</p>' +
       '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="' + rec.id + '">' + icon('play') + '开始今日训练</button>' +
       '<button class="btn btn-ghost" data-action="nav" data-view="warm">' + icon('flame') + '先热身</button>' +
-      '<button class="btn btn-ghost" data-action="home-train">' + icon(em.icon) + '进入' + em.name + '训练页</button>' + heroExtra + '</div>' +
+      '<button class="btn btn-ghost" data-action="home-train">' + icon(em.icon) + '进入' + em.name + '训练页</button></div>' +
       '<div class="hero-rec">' + icon('timer') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · ' + DIFF_LABEL[rec.level] + '</span></div>' +
       '</div>' + weekRingHTML() + '</section>';
 
+    /* 四个常用入口：一排紧凑卡片 */
     const g1 = '<div class="hub-grid">' +
-      hubTile({ wide: true, tone: 'accent', icon: 'motion', title: '体感跟练', sub: '摄像头识别骨骼 · 8 个动感游戏', view: 'motion', meta: '双排行榜' }) +
-      hubTile({ icon: 'flame', title: '热身激活', sub: '练前 3–8 分钟 · AI 按部位定制', view: 'warm', meta: (window.FitWarm ? window.FitWarm.ROUTINES.length : 10) + ' 套' }) +
-      hubTile({ icon: 'dumbbell', title: '跟练课程', sub: '计时器自动切换动作与休息', view: 'plans', meta: PLANS.length + ' 套' }) +
-      hubTile({ icon: 'body', title: '动作库', sub: '分部位动态示范与逐帧讲解', view: 'body', meta: EXERCISES.length + ' 个' }) +
-      hubTile({ icon: 'sparkle', title: 'AI 套餐', sub: '初 / 中 / 高档 · 自选几样、一天几练', view: 'combo', meta: '离线可用' }) +
+      hubTile({ tone: 'accent', icon: 'motion', title: '体感跟练', sub: '摄像头识别 · 8 个游戏', view: 'motion', meta: '双排行榜' }) +
+      hubTile({ icon: 'flame', title: '热身激活', sub: '按部位 · 3–8 分钟', view: 'warm', meta: (window.FitWarm ? window.FitWarm.ROUTINES.length : 10) + ' 套' }) +
+      hubTile({ icon: 'dumbbell', title: '跟练课程', sub: '计时器自动跟练', view: 'plans', meta: PLANS.length + ' 套' }) +
+      hubTile({ icon: 'sparkle', title: 'AI 套餐', sub: '初 / 中 / 高档 · 自选几样', view: 'combo', meta: '离线可用' }) +
       '</div>';
 
-    const g2 = '<div class="hub-links">' +
-      hubLink({ action: 'goto-rank', icon: 'target', title: '排行榜', sub: '姿势标准分 · 连续训练分' }) +
-      hubLink({ action: 'open-plan', id: 'office', icon: 'clock', title: '上班也能练', sub: '办公室久坐轻健身 · 椅子上的 4 个小动作' }) +
-      hubLink({ icon: 'book', title: '知识 · 计算', sub: '原理 · 误区 · 热量与饮食计算', view: 'knowledge' }) +
-      hubLink({ icon: 'user', title: '我的', sub: '训练记录 · 身体打卡 · 主题 · 投屏', view: 'me' }) +
+    /* 底部一张「工具条」卡：训练页 / 发现 / 饮食，三行细条，不再各占一个大板块 */
+    const diet = homeDietEntryHTML();
+    const dock = '<div class="hub-dock">' +
+      '<div class="hd-row hd-equip"><span class="hd-label">' + icon('dumbbell') + '训练页</span>' + equipChooserHTML(true) + '</div>' +
+      '<div class="hd-row hd-more"><span class="hd-label">' + icon('dots') + '发现</span>' +
+        '<div class="hub-links">' +
+        hubLink({ action: 'goto-rank', icon: 'target', title: '排行榜', sub: '姿势标准分 · 连续训练分' }) +
+        hubLink({ action: 'open-plan', id: 'office', icon: 'clock', title: '上班也能练', sub: '办公室久坐轻健身 · 椅子上的 4 个小动作' }) +
+        hubLink({ icon: 'book', title: '知识 · 计算', sub: '原理 · 误区 · 热量与饮食计算', view: 'knowledge' }) +
+        hubLink({ icon: 'user', title: '我的', sub: '训练记录 · 身体打卡 · 主题 · 投屏', view: 'me' }) +
+        '</div></div>' +
+      (diet ? '<div class="hd-row hd-diet"><span class="hd-label">' + icon('food') + '饮食</span>' + diet + '</div>' : '') +
       '</div>';
 
     return topbar({
+      cls: 'hub-top',
       eyebrow: fmtShortDate(now),
       title: greetWord() + '，今天想练点什么？',
-      sub: '首页只放入口：点一下卡片就进去，动作、课程、体感、排行榜各有自己的页面',
+      sub: '',
       right: '<span class="pill accent">' + icon('flame') + '连续打卡 ' + streak + ' 天</span>'
     }) + installTipHTML() + homeModeHTML() + hero +
-      '<div class="hub-sec-head"><h2><span class="dot"></span>开始练</h2><span>点卡片进入</span></div>' + g1 +
-      '<div class="hub-sec-head"><h2><span class="dot"></span>逛逛</h2><span>更多内容在独立页面</span></div>' + g2 +
-      '<div class="hub-diet"><div class="hub-sec-head"><h2><span class="dot"></span>今天吃什么</h2><span>一日搭配照着吃</span></div>' + homeDietEntryHTML() + '</div>' +
-      '<div class="hub-equip-wrap">' + equipChooserHTML(true) + '</div>' + footNote();
+      '<div class="hub-sec-head"><h2><span class="dot"></span>今天练什么</h2><span>点卡片进去</span></div>' + g1 +
+      dock + footNote();
   }
 
   /** 首页入口：默认交互式总览；进入训练页后按「主页选择」分发到 无器材 / 哑铃 / 拉力绳 三个页面 */

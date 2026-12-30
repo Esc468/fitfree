@@ -37,7 +37,7 @@ function check(name, ok, extra) {
     parts: document.querySelectorAll('.part-tile').length, posters: document.querySelectorAll('.poster-card').length,
     office: document.querySelectorAll('.home-office').length, teasers: document.querySelectorAll('.know-teaser').length,
     diet: !!document.querySelector('.home-diet'), trainBack: !!document.querySelector('.train-back'),
-    equip: Array.from(document.querySelectorAll('#equip-choose .equip-card')).map((n) => n.getAttribute('data-equip') + ':' + /当前器械|当前页面/.test(n.textContent)),
+    equip: Array.from(document.querySelectorAll('#equip-choose .equip-card')).map((n) => n.getAttribute('data-equip') + ':' + /当前/.test(n.textContent)),
     active: (document.querySelector('#equip-choose .equip-card.active') || {}).getAttribute ? document.querySelector('#equip-choose .equip-card.active').getAttribute('data-equip') : '',
     extra: document.querySelectorAll('.hub-equip-wrap .ec-extra').length,
     heroBtns: document.querySelectorAll('.hero-actions .btn').length,
@@ -46,10 +46,10 @@ function check(name, ok, extra) {
 
   /* ---------- A 总览 ---------- */
   const h0 = await snap();
-  check('总览：5 张入口卡 + 4 行快捷入口 + hero + 本周圆环', h0.tiles === 5 && h0.links === 4 && h0.hero === 1 && h0.ring, h0);
+  check('总览：4 张入口卡 + 4 个快捷芯片 + hero + 本周圆环', h0.tiles === 4 && h0.links === 4 && h0.hero === 1 && h0.ring, h0);
   check('总览不再堆叠：无部位格 / 课程海报 / 办公室区块 / 知识速览', h0.parts === 0 && h0.posters === 0 && h0.office === 0 && h0.teasers === 0, h0);
-  check('总览：器械卡 3 张（只标当前器械，不重复放 AI 套餐 / 体感按钮）', h0.equip.join('|') === 'none:true|dumbbell:true|band:true' || (h0.equip.length === 3 && h0.equip[0] === 'none:true' && h0.extra === 0), { equip: h0.equip, extra: h0.extra });
-  check('总览：hero 4 颗按钮（含「先热身」）+ 今日吃什么入口 + 桌面无横向溢出', h0.heroBtns === 4 && h0.diet && h0.sw <= h0.iw, { btns: h0.heroBtns, sw: h0.sw });
+  check('总览：训练页三段胶囊 3 个（只给当前器械标「当前」，不重复放 AI 套餐 / 体感按钮）', h0.equip.join('|') === 'none:true|dumbbell:false|band:false' && h0.extra === 0, { equip: h0.equip, extra: h0.extra });
+  check('总览：hero 3 颗按钮（开始今日训练 / 先热身 / 训练页）+ 饮食入口 + 桌面无横向溢出', h0.heroBtns === 3 && h0.diet && h0.sw <= h0.iw, { btns: h0.heroBtns, sw: h0.sw });
   await page.screenshot({ path: path.join(SHOTS, 'v420-hub-desktop.png'), fullPage: true });
 
   /* 点「今天吃什么」→ 饮食页 */
@@ -61,7 +61,7 @@ function check(name, ok, extra) {
   const home = async () => { await page.evaluate(() => { const b = document.querySelector('.nav-item[data-view="home"]') || document.querySelector('[data-action="nav"][data-view="home"]'); if (b) b.click(); }); await sleep(500); };
   await home();
   const back1 = await snap();
-  check('从其它页面点「首页」：回到的是总览页（不保留训练页）', back1.tiles === 5 && !back1.trainBack, { tiles: back1.tiles, trainBack: back1.trainBack });
+  check('从其它页面点「首页」：回到的是总览页（不保留训练页）', back1.tiles === 4 && !back1.trainBack, { tiles: back1.tiles, trainBack: back1.trainBack });
 
   /* ---------- B 入口跳转 ---------- */
   const tile = async (view) => { await page.evaluate((v) => { const b = document.querySelector('.hub-tile[data-view="' + v + '"]'); if (b) b.click(); }, view); await sleep(700); };
@@ -75,9 +75,10 @@ function check(name, ok, extra) {
   check('入口「跟练课程」→ 课程页（15 套课程卡）', pl.cards === 15 && /跟练/.test(pl.tab), pl);
   await home();
 
-  await tile('body');
+  await page.evaluate(() => document.querySelector('.nav-item[data-view="body"]').click());
+  await sleep(700);
   const bd = await page.evaluate(() => ({ layout: !!document.querySelector('.body-layout'), ex: document.querySelectorAll('#ex-list .ex-card').length, tab: (document.querySelector('.nav-item.active') || document.querySelector('.tab-item.active') || {}).textContent || '' }));
-  check('入口「动作库」→ 练哪里页（身体地图 + 动作列表）', bd.layout && bd.ex > 0 && /练哪里/.test(bd.tab), bd);
+  check('动作库并入底栏「练哪里」（身体地图 + 动作列表），首页不再重复放入口卡', bd.layout && bd.ex > 0 && /练哪里/.test(bd.tab), bd);
   await home();
 
   await tile('combo');
@@ -132,7 +133,7 @@ function check(name, ok, extra) {
   await page.evaluate(() => document.querySelector('.train-back').click());
   await sleep(500);
   const bk = await snap();
-  check('训练页「返回首页」→ 回到总览', bk.tiles === 5 && !bk.trainBack, { tiles: bk.tiles, back: bk.trainBack });
+  check('训练页「返回首页」→ 回到总览', bk.tiles === 4 && !bk.trainBack, { tiles: bk.tiles, back: bk.trainBack });
 
   /* 点哑铃卡 → 哑铃训练页（旧版完整画面） */
   await page.evaluate(() => document.querySelector('#equip-choose .equip-card[data-equip="dumbbell"]').click());
@@ -146,11 +147,11 @@ function check(name, ok, extra) {
   await page.evaluate(() => document.querySelector('.train-back').click());
   await sleep(600);
   const persist = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('fitfree.v1') || '{}'); return { tiles: document.querySelectorAll('.hub-tile').length, active: (document.querySelector('#equip-choose .equip-card.active') || {}).getAttribute('data-equip') || '', equip: s.equip, gear: s.gearFilter }; });
-  check('返回总览：总览记住当前器械（拉力绳），器械筛选联动', persist.tiles === 5 && persist.active === 'band' && persist.equip === 'band' && persist.gear === 'band', persist);
+  check('返回总览：总览记住当前器械（拉力绳），器械筛选联动', persist.tiles === 4 && persist.active === 'band' && persist.equip === 'band' && persist.gear === 'band', persist);
   await page.reload({ waitUntil: 'networkidle2' });
   await sleep(800);
   const again = await page.evaluate(() => ({ tiles: document.querySelectorAll('.hub-tile').length, back: !!document.querySelector('.train-back'), hero: !!document.querySelector('.hub-hero') }));
-  check('刷新后仍停留在总览（不会强制回到上次的训练页）', again.tiles === 5 && !again.back && again.hero, again);
+  check('刷新后仍停留在总览（不会强制回到上次的训练页）', again.tiles === 4 && !again.back && again.hero, again);
   check('桌面端 0 控制台错误 / 0 页面异常', errs.length === 0, errs.slice(0, 3));
 
   /* ---------- D 移动端 390 ---------- */
@@ -170,8 +171,8 @@ function check(name, ok, extra) {
     const over = Array.from(document.querySelectorAll('#view *')).filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).map((n) => n.className || n.tagName);
     return { tiles: ts, links: document.querySelectorAll('.hub-link').length, sw: document.documentElement.scrollWidth, iw: window.innerWidth, over: over.slice(0, 5), rows: document.querySelectorAll('.tab-item').length };
   });
-  check('移动端总览：5 张入口卡 + 4 行快捷入口，无横向溢出', m0.tiles.length === 5 && m0.links === 4 && m0.sw <= m0.iw && m0.over.length === 0 && m0.rows === 6, m0);
-  check('移动端入口卡两列排布（首张宽卡跨两列）', m0.tiles[0].w > m0.tiles[1].w * 1.6 && m0.tiles[1].right <= 391, m0.tiles.map((t) => t.w));
+  check('移动端总览：4 张入口卡 + 4 个快捷芯片，无横向溢出', m0.tiles.length === 4 && m0.links === 4 && m0.sw <= m0.iw && m0.over.length === 0 && m0.rows === 6, m0);
+  check('移动端入口卡 2×2 等宽排布（不再有跨列宽卡）', m0.tiles[0].w === m0.tiles[1].w && m0.tiles[2].w === m0.tiles[0].w && m0.tiles[1].right <= 391, m0.tiles.map((t) => t.w));
   await pm.screenshot({ path: path.join(SHOTS, 'v420-hub-mobile.png'), fullPage: true });
   /* 点卡片进页面 → 回首页 */
   await pm.evaluate(() => document.querySelector('.hub-tile[data-view="plans"]').click());
@@ -181,7 +182,7 @@ function check(name, ok, extra) {
   await pm.evaluate(() => document.querySelector('.tab-item[data-view="home"]').click());
   await sleep(600);
   const m2 = await pm.evaluate(() => ({ tiles: document.querySelectorAll('.hub-tile').length, sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
-  check('移动端点底栏「首页」→ 回到总览', m2.tiles === 5 && m2.sw <= m2.iw, m2);
+  check('移动端点底栏「首页」→ 回到总览', m2.tiles === 4 && m2.sw <= m2.iw, m2);
   /* 移动端进入训练页再返回 */
   await pm.evaluate(() => document.querySelector('[data-action="home-train"]').click());
   await sleep(800);
@@ -190,11 +191,11 @@ function check(name, ok, extra) {
   await pm.evaluate(() => document.querySelector('.train-back').click());
   await sleep(600);
   const m4 = await pm.evaluate(() => ({ tiles: document.querySelectorAll('.hub-tile').length, back: !!document.querySelector('.train-back') }));
-  check('移动端训练页「返回首页」→ 回到总览', m4.tiles === 5 && !m4.back, m4);
+  check('移动端训练页「返回首页」→ 回到总览', m4.tiles === 4 && !m4.back, m4);
   check('移动端 0 控制台错误 / 0 页面异常', errM.length === 0, errM.slice(0, 3));
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.2.0 首页交互式总览：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.2.0 首页交互式总览（v4.4 精简后回归）：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })();

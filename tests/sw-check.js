@@ -37,7 +37,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log('预缓存缺少:', missing.length ? missing.join(',') : '无');
   console.log('错误:', errs.length ? errs.join(' | ') : '无');
   await browser.close();
-  const ok = info.active && info.ctrl && info.keys.indexOf('fitfree-shell-v27') >= 0 && info.items.length >= 23 && !missing.length &&
+  const ok = info.active && info.ctrl && info.keys.indexOf('fitfree-shell-v28') >= 0 && info.items.length >= 23 && !missing.length &&
     offline.anim && offline.count === 90 && offline.detail === 87 && offline.music && offline.voice && !errs.length;
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(2); });

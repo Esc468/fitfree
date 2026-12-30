@@ -86,7 +86,7 @@ const readHome = (p) => p.evaluate(() => {
   ok(s.id && /\bis-choose\b/.test(s.cls) && s.opts === 2, '在线未登录：首页显示使用方式选择卡（游客模式 / 用户登录 两张）', s.cls);
   ok(/选择使用方式/.test(s.text) && /游客模式/.test(s.text) && /用户登录/.test(s.text), '选择卡文案写明游客模式与用户登录的权益差异', s.text.slice(0, 70));
   ok(s.actions.indexOf('home-guest') >= 0 && s.actions.indexOf('cloud-open-login') >= 0, '选择卡内两个按钮：以游客模式开始 / 登录注册', s.actions);
-  ok(s.heroBtns.length === 4 && s.heroBtns[1] === 'nav:warm' && s.heroBtns[3] === 'cloud-open-login', 'hero 按钮扩展为 4 颗：开始今日训练 / 先热身 / 进入训练页 / 登录注册', s.heroBtns);
+  ok(s.heroBtns.length === 3 && s.heroBtns[1] === 'nav:warm' && s.heroBtns[2] === 'home-train', 'hero 精简为 3 颗：开始今日训练 / 先热身 / 进入训练页（登录入口在选择卡里）', s.heroBtns);
   ok(s.overflow <= 0, '390 宽无横向溢出', s.overflow);
 
   /* 2) 点「以游客模式开始」→ 紧凑游客状态条 + 持久化 */
@@ -97,7 +97,7 @@ const readHome = (p) => p.evaluate(() => {
   ok(s.stored.guestMode === true, '选择结果写入本地存档 guestMode=true', s.stored.guestMode);
   ok(s.actions.indexOf('cloud-open-login') >= 0 && s.actions.indexOf('home-mode-reset') >= 0, '游客状态条保留「登录 / 注册」与「重新选择」入口', s.actions);
   ok(/已进入游客模式/.test(s.toast), '给出进入游客模式的提示', s.toast);
-  ok(s.heroBtns.length === 4 && s.heroBtns[3] === 'cloud-open-login', '未登录时 hero 第四颗仍是登录注册', s.heroBtns);
+  ok(s.heroBtns.length === 3 && s.heroBtns[2] === 'home-train', '未登录时 hero 保持 3 颗（登录入口在状态条里，不重复占位）', s.heroBtns);
 
   await p.reload({ waitUntil: 'networkidle2' });
   await sleep(900);
@@ -122,7 +122,7 @@ const readHome = (p) => p.evaluate(() => {
   ok(/身体打卡 2 天/.test(s.text) && /连续 2 天/.test(s.text) && /58\.8kg/.test(s.text), '账号卡展示身体打卡摘要（天数 / 连续 / 最近体重）', s.text.slice(0, 120));
   ok(/已同步|正在同步|已登录/.test(s.text) && /云端同步|待同步/.test(s.text), '账号卡展示云端同步状态', s.text.slice(0, 80));
   ok(['blog-open', 'blog-trend', 'cloud-sync', 'nav:me'].every((a) => s.actions.indexOf(a) >= 0), '已登录账号卡按钮：今日打卡 / 身体变化 / 立即同步 / 我的主页', s.actions);
-  ok(s.heroBtns.length === 4 && s.heroBtns[3] === 'blog-open', '已登录时 hero 第四颗变为「今日打卡」', s.heroBtns);
+  ok(s.heroBtns.length === 3 && s.heroBtns[2] === 'home-train', '已登录时 hero 保持 3 颗（今日打卡在账号卡里）', s.heroBtns);
   ok(s.overflow <= 0, '已登录卡片 390 宽无横向溢出', s.overflow);
 
   /* 4) 首页直接打开今日打卡 / 身体变化 / 我的主页 */
@@ -195,15 +195,15 @@ const readHome = (p) => p.evaluate(() => {
   s = await readHome(p2);
   ok(/\bis-offline\b/.test(s.cls) && /游客模式 · 本地离线版/.test(s.title), '本地离线版：首页显示「游客模式 · 本地离线版」', { cls: s.cls, title: s.title });
   ok(s.actions.indexOf('cloud-open-login') >= 0 && s.actions.indexOf('home-guest') < 0 && s.opts === 0, '本地离线版：无选择卡 / 无游客按钮，仅保留登录说明入口', s.actions);
-  ok(s.heroBtns.length === 4 && s.heroBtns[3] === 'nav:knowledge', '本地离线版：hero 第四颗为「今日吃什么」本地快捷入口', s.heroBtns);
+  ok(s.heroBtns.length === 3 && s.heroBtns[2] === 'home-train', '本地离线版：hero 保持 3 颗，饮食入口在底部工具条', s.heroBtns);
   await p2.evaluate(() => document.querySelector('#home-mode [data-action="cloud-open-login"]').click());
   await sleep(300);
   s = await readHome(p2);
   ok(/本地离线版/.test(s.toast) && !s.sheet, '本地离线版点登录：只提示需从线上地址打开，不打开登录面板', s.toast);
-  await p2.evaluate(() => document.querySelector('.hero-actions [data-view="knowledge"]').click());
+  await p2.evaluate(() => document.querySelector('.hub-link[data-view="knowledge"]').click());
   await sleep(500);
   const diet = await p2.evaluate(() => ({ active: (document.querySelector('.subtabs button.active') || {}).textContent || '', diet: !!document.querySelector('.diet-wrap') }));
-  ok(diet.active === '饮食' && diet.diet, '本地离线版 hero「今日吃什么」直达饮食页', diet);
+  ok(diet.active === '饮食' && diet.diet, '本地离线版「知识 · 计算」快捷芯片直达知识页（默认饮食）', diet);
   ok(s.overflow <= 0, '本地离线版 390 宽无横向溢出', s.overflow);
   ok(errs2.length === 0, '本地离线版 0 控制台错误 / 0 页面异常', errs2.slice(0, 3));
   await ctx2.close();

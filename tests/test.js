@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.reload({ waitUntil: 'load' });
   check('首页加载：标题', (await page.title()).includes('自在练'));
   check('首页：hero 存在', await count('.hero') === 1);
-  check('首页：交互式总览（5 张入口卡 + 4 行快捷入口，不再堆叠课程 / 部位 / 知识板块）', await count('.hub-tile') === 5 && await count('.hub-link') === 4 && await count('.part-tile') === 0 && await count('.poster-row') === 0);
+  check('首页：精简总览（4 张入口卡 + 4 个快捷芯片 + 工具条，不再堆叠课程 / 部位 / 知识板块）', await count('.hub-tile') === 4 && await count('.hub-link') === 4 && await count('.part-tile') === 0 && await count('.poster-row') === 0);
   check('首页：器械卡 3 张（无器材 / 哑铃 / 拉力绳）', await count('#equip-choose .equip-card') === 3, await count('#equip-choose .equip-card'));
   let o = await overflow();
   check('首页：桌面无横向溢出', o.sw <= o.iw + 1, o.sw + '/' + o.iw);
@@ -50,7 +50,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('训练页：桌面无横向溢出', ot.sw <= ot.iw + 1, ot.sw + '/' + ot.iw);
   await page.click('.train-back');
   await sleep(300);
-  check('点「返回首页」回到交互式总览', await count('.hub-tile') === 5 && await count('.train-back') === 0);
+  check('点「返回首页」回到精简总览', await count('.hub-tile') === 4 && await count('.train-back') === 0);
 
   /* ---------- 2. 练哪里 ---------- */
   await page.click('.nav-item[data-view="body"]');
