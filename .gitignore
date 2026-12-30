@@ -16,3 +16,4 @@ pyi.log
 node_modules/
 .DS_Store
 Thumbs.db
+blog-e2e-user.json

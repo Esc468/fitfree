@@ -1,9 +1,9 @@
-/* v4.9.0 办公室轻健身（1–2 分钟独立小锻炼）+「牛马一分钟 · 工位跟练」节奏游戏 端到端验证：
+/* v4.10.0 办公室轻健身（1–2 分钟独立小锻炼）+「牛马一分钟 · 工位跟练」节奏游戏 端到端验证：
    A 数据：11 个 1–2 分钟小锻炼（60 / 90 / 120 秒），动作全部来自动作库（办公室 8 个坐姿动作）；100 拍谱面（24 / 36 / 40 三段）
    B 页面：#office 视图（牛马一分钟 hero + 分类筛选 + 11 张卡片 + 看示范 + 开始跟练走播放器 + 完成写记录）
    C 游戏：DOM 结构、自动跟练（不用点屏幕，音块踩线自动完美）、暂停继续、慢练 0.8×、音效开关、结算评级 + 最佳成绩 + 记录、再来一遍、关闭、深链 #office/game
    D 移动端 390：0 横向溢出、游戏布局贴底不溢出、自动跟练照常自动计分
-   E 版本号 / SW 缓存名 / 预缓存 36 项（含 office.js / office-game.js / 5 个小游戏插画）
+   E 版本号 / SW 缓存名 / 预缓存 37 项（含 office.js / office-game.js / 5 个小游戏插画）
    运行前提：仓库根目录起静态服务，FIT_BASE 指向 index.html */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -404,20 +404,20 @@ function check(name, ok, extra) {
   const swSrc = fs.readFileSync(path.join(repo, 'sw.js'), 'utf8');
   const appSrc = fs.readFileSync(path.join(repo, 'js', 'app.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(repo, 'index.html'), 'utf8');
-  check('版本 4.9.0 / 缓存 fitfree-shell-v35（app.js / sw.js / version.json 一致）',
-    meta.version === '4.9.0' && meta.cache === 'fitfree-shell-v35' && /const CACHE = 'fitfree-shell-v35'/.test(swSrc) && /const VERSION = '4\.9\.0'/.test(swSrc) && /const APP_VERSION = '4\.9\.0'/.test(appSrc),
+  check('版本 4.10.0 / 缓存 fitfree-shell-v36（app.js / sw.js / version.json 一致）',
+    meta.version === '4.10.0' && meta.cache === 'fitfree-shell-v36' && /const CACHE = 'fitfree-shell-v36'/.test(swSrc) && /const VERSION = '4\.10\.0'/.test(swSrc) && /const APP_VERSION = '4\.10\.0'/.test(appSrc),
     { v: meta.version, c: meta.cache });
   const assets = (swSrc.match(/const ASSETS = \[([\s\S]*?)\];/) || [])[1] || '';
   const list = (assets.match(/'([^']+)'/g) || []).map((s) => s.slice(1, -1));
   const need = ['./js/office.js', './js/office-game.js', './media/office/og-worker.webp', './media/office/og-calf.webp'];
-  check('SW 预缓存 36 项，含 office.js / office-game.js / 5 个小游戏的插画与肌肉小图',
-    list.length === 36 && need.every((x) => list.indexOf(x) > -1) && need.every((x) => fs.existsSync(path.join(repo, x.replace(/^\.\//, '')))),
+  check('SW 预缓存 37 项，含 office.js / office-game.js / 5 个小游戏的插画与肌肉小图',
+    list.length === 37 && need.every((x) => list.indexOf(x) > -1) && need.every((x) => fs.existsSync(path.join(repo, x.replace(/^\.\//, '')))),
     { n: list.length, miss: need.filter((x) => list.indexOf(x) < 0) });
   check('index.html 先加载 office.js → office-game.js，再加载 app.js',
     /js\/office\.js[\s\S]*js\/office-game\.js[\s\S]*js\/app\.js/.test(htmlSrc) && !/js\/app\.js[\s\S]*js\/office\.js/.test(htmlSrc.replace(/<script src="js\/office[\s\S]*?<\/script>/g, '')));
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.9.0 办公室轻健身 + 牛马一分钟游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.10.0 办公室轻健身 + 牛马一分钟游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

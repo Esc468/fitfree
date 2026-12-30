@@ -6,9 +6,9 @@
 'use strict';
 
 /* 改动资源后把版本号 +1，旧缓存会在 activate 时被清掉 */
-const CACHE = 'fitfree-shell-v35';
+const CACHE = 'fitfree-shell-v36';
 /* 应用版本号：与 version.json 的 version、js/app.js 的 APP_VERSION 保持一致 */
-const VERSION = '4.9.0';
+const VERSION = '4.10.0';
 
 /* 预缓存清单（相对 sw.js 所在目录解析） */
 const ASSETS = [
@@ -28,6 +28,7 @@ const ASSETS = [
   './js/coach.js',
   './js/warmup.js',
   './js/posture.js',
+  './js/lightfit.js',
   './js/office.js',
   './js/office-game.js',
   './js/motion.js',

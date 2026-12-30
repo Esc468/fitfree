@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.9.0';
+  const APP_VERSION = '4.10.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -2457,6 +2457,7 @@
       '</div>' +
       '<div class="motion-result" id="mo-result">' + motionResultHTML() + '</div>' +
       '</div>' +
+      lightSectionHTML() +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；每个动作都有标准幅度虚影提示</div></div></div>' +
       '<div class="motion-grid">' + cards + '</div>' +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>排行榜</h2><div class="sec-sub">姿势标准分看动作质量，连续训练分看坚持：每次训练都会更新你的名次</div></div></div>' +
@@ -3091,6 +3092,69 @@
         if (state.view === 'office') renderView();
         if (/^#office\/game(\/|$)/.test(location.hash)) {
           try { history.replaceState(null, '', location.pathname + location.search + '#office'); } catch (err) { /* ignore */ }
+        }
+      }
+    });
+    if (!res) toast('游戏加载中，请稍后再试');
+  }
+  /* ================= 睡前轻健身 · 爬楼（v4.10）：体感页的自动跟练小游戏 =================
+     数据与引擎在 js/lightfit.js（window.FitLight / window.FitLightGame）；
+     这里负责入口卡片、启动游戏、把完成记录写进训练档案。 */
+  function lightGameList() { return (window.FitLight && window.FitLight.GAMES) ? window.FitLight.GAMES : []; }
+  function lightSectionHTML() {
+    const L = window.FitLight;
+    const list = lightGameList();
+    if (!L || !list.length) return '';
+    const cards = list.map(function (g) {
+      const b = L.best(g.id);
+      const C = L.chart(g.id);
+      const secs = Math.round(C.endAt / 1000);
+      const dur = Math.floor(secs / 60) + ' 分 ' + (secs % 60) + ' 秒';
+      const ladder = C.floors.map(function (f) { return '<span>' + f.no + '</span>'; }).join('<i></i>');
+      return '<article class="lg-hcard" data-light="' + g.id + '">' +
+        '<div class="lgh-top"><span class="lgh-tag">' + icon('bolt') + g.tag + '</span>' +
+        (b ? '<span class="lgh-best">最佳 ' + b.score + ' 分 · ' + b.grade + ' 级</span>' : '<span class="lgh-best dim">还没爬过</span>') + '</div>' +
+        '<h3>' + g.name + '</h3>' +
+        '<p class="lgh-desc">' + g.desc + '</p>' +
+        '<div class="lgh-ladder" aria-hidden="true">' + ladder + '</div>' +
+        '<div class="lgh-meta"><span>' + icon('timer') + '约 ' + dur + '</span><span>' + icon('target') + g.total + ' 次 · 5 层爬楼</span><span>' + icon('motion') + '自动跟练 · 不用点屏幕</span></div>' +
+        '<div class="lgh-foot"><button type="button" class="btn btn-primary btn-sm" data-action="light-open" data-id="' + g.id + '">' + icon('play') + '开始爬楼</button>' +
+        '<span class="lgh-tip">' + g.tips[0] + '</span></div>' +
+        '</article>';
+    }).join('');
+    return '<div class="motion-sec-head lg-sec-head"><div><h2><span class="dot"></span>轻健身小游戏 · 爬楼</h2>' +
+      '<div class="sec-sub">睡前 1 分钟：臀桥 / 抬腿 / 卷腹 3 款自动跟练小游戏，从 1F 一路爬到 5F，跟着角色和口令做就行，不用点屏幕、离线可用</div></div></div>' +
+      '<div class="lg-cards">' + cards + '</div>';
+  }
+  function recordLightGame(r) {
+    if (!r) return;
+    const sec = Math.max(30, Math.round(r.elapsedSec || 60));
+    const minutes = Math.max(1, Math.round(sec / 60));
+    const g = window.FitLight ? window.FitLight.game(r.game) : null;
+    const kcal = Math.max(1, Math.round((sec / 60) * ((g && g.kcal) || 4)));
+    const rec = {
+      id: 'l' + Date.now(), name: '睡前轻健身 · ' + (r.short || '爬楼') + ' ' + (r.done || r.total || 0) + '/' + (r.total || 0),
+      date: Date.now(), minutes: minutes, kcal: kcal, workSec: sec, elapsedSec: sec
+    };
+    state.records.push(rec);
+    saveState();
+    cloudPushRecord(rec);
+    renderSidebar();
+    if (state.view === 'motion') renderView();
+  }
+  function openLightGame(gameId) {
+    const H = window.FitLightGame;
+    const L = window.FitLight;
+    if (!H || !L || H.isOpen()) return;
+    const gm = L.game(gameId || 'bridge');
+    beep(880, 0.06);
+    const res = H.open({
+      gameId: gm.id,
+      onFinish: function (r) { recordLightGame(r); },
+      onClose: function () {
+        if (state.view === 'motion') renderView();
+        if (/^#light(\/|$)/.test(location.hash)) {
+          try { history.replaceState(null, '', location.pathname + location.search + '#motion'); } catch (err) { /* ignore */ }
         }
       }
     });
@@ -3856,6 +3920,8 @@
   }
   /** 边缘内滑的统一返回：与 Android 返回键、系统手势保持同一套语义 */
   function gestureBack() {
+    const light = window.FitLightGame;
+    if (light && typeof light.isOpen === 'function' && light.isOpen()) { light.close(); return true; }
     const game = window.FitOfficeGame;
     if (game && typeof game.isOpen === 'function' && game.isOpen()) { game.close(); return true; }
     if (handleBack()) return true;   /* 弹窗 / 弹层 / 播放器（暂停 ↔ 退出） */
@@ -5181,6 +5247,7 @@
       }
     }
     if (window.FitOfficeGame && window.FitOfficeGame.isOpen()) window.FitOfficeGame.close();   /* 离开页面时收起工位游戏 */
+    if (window.FitLightGame && window.FitLightGame.isOpen()) window.FitLightGame.close();   /* 离开页面时收起睡前轻健身游戏 */
     if (SPEAK_GUIDE) stopVoiceAll();
     if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
     stopMirror(true);
@@ -6652,6 +6719,9 @@
       case 'office-game-open':
         openOfficeGame(state.officeGame);
         break;
+      case 'light-open':
+        openLightGame(el.dataset.id || 'bridge');
+        break;
       case 'warm-area': {
         const k = el.dataset.val;
         if (!window.FitWarm || !window.FitWarm.AREAS[k]) break;
@@ -7561,6 +7631,12 @@
     }
     else if (v === 'warm') { state.view = 'warm'; state.sheetStack = []; if (arg && window.FitWarm && window.FitWarm.byId(arg)) state.sheetStack = [{ type: 'warm', id: arg }]; ok = true; }
     else if (v === 'posture') { state.view = 'posture'; state.homeSub = ''; state.sheetStack = []; if (arg && window.FitPosture && window.FitPosture.byId(arg)) { state.postureCase = arg; state.sheetStack = [{ type: 'posture', id: arg }]; } ok = true; }
+    else if (v === 'light') {
+      state.view = 'motion'; state.homeSub = ''; state.sheetStack = [];
+      const lid = arg && window.FitLight && window.FitLight.GAMES.some(function (g) { return g.id === arg; }) ? arg : 'bridge';
+      pendingPlay = { kind: 'light', id: lid };
+      ok = true;
+    }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
       state.view = 'body'; state.sheetStack = [];
@@ -7582,6 +7658,7 @@
     if (m.kind === 'plan') startPlan(m.id);
     else if (m.kind === 'ex') startExercise(m.id);
     else if (m.kind === 'office-game') openOfficeGame(m.id);
+    else if (m.kind === 'light') openLightGame(m.id);
   }
   window.addEventListener('hashchange', function () {
     if (applyHash()) { renderAll(); runPendingPlay(); window.scrollTo(0, 0); }
