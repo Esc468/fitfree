@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.6.2';
+  const APP_VERSION = '4.7.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -3672,7 +3672,8 @@
    *  独立窗口的 popstate 与 Android APK 的 WebView 返回键共用。 */
   function handleBack() {
     if (state.modal) { state.modal = null; renderModal(); return true; }
-    if (state.sheetStack.length) { popSheet(); return true; }
+    /* 层级：弹窗(120) > 全屏播放器(100) > 弹层(80)。从课程弹层里点「开始跟练」后弹层仍留在播放器背后，
+       返回时先作用于看得见的播放器（首次暂停、再按退出），而不是悄悄弹掉背后的弹层 */
     if (state.player) {
       const p = state.player;
       if (!p.finished && !p.paused) {
@@ -3686,6 +3687,7 @@
       } else { exitPlayer(); }
       return true;
     }
+    if (state.sheetStack.length) { popSheet(); return true; }
     return false;
   }
   window.FitFreeBack = handleBack; /* 供 Android APK 的 WebView 壳 evaluateJavascript 调用 */
@@ -3697,6 +3699,140 @@
     /* 无覆盖层：不补哨兵，让系统正常退出应用 */
   }
   window.addEventListener('popstate', onPopState);
+
+  /* ================= 左缘右滑「返回上一页」（全局手势，全部页面 / 弹层 / 播放器 / 游戏通用） =================
+     - 手指从屏幕左侧边缘（≤ EDGE_BACK.w 像素）起滑、向右横移超过阈值即触发「返回上一页」；
+       从屏幕中间起滑、纵向滑动、滑动距离不足都不会触发
+     - 跟手提示：左缘滑出返回胶囊，随手指右移渐显，达到阈值变为强调色；松手执行，未达阈值回弹隐藏
+     - 返回顺序：牛马一分钟等全屏游戏 → 弹窗 / 弹层 / 播放器（首次滑暂停、再滑退出）→ 首页器械训练子页 → 应用内上一页
+     - 桌面端鼠标在左缘按住右拖同样生效（方便预览与电视大屏遥控） */
+  const EDGE_BACK = { active: false, id: null, x0: 0, y0: 0, dx: 0, th: 64, w: 24, el: null, mouse: false };
+  function edgeMetrics() {
+    const vw = window.innerWidth || 390;
+    EDGE_BACK.w = vw > 900 ? 36 : 24;
+    EDGE_BACK.th = Math.round(Math.min(96, Math.max(56, vw * 0.15)));
+  }
+  /** 左缘右滑的统一返回：与页面上的返回按钮、Android 返回键保持同一套语义 */
+  function gestureBack() {
+    const game = window.FitOfficeGame;
+    if (game && typeof game.isOpen === 'function' && game.isOpen()) { game.close(); return true; }
+    if (handleBack()) return true;   /* 弹窗 / 弹层 / 播放器（暂停 ↔ 退出） */
+    if (state.view === 'home' && state.homeSub === 'train') { nav('home'); return true; }
+    if (BACK.stack.length) {
+      let prev = null;
+      while (BACK.stack.length) {
+        const p = BACK.stack.pop();
+        if (p.view === state.view && (p.sub || '') === (state.homeSub || '')) continue;
+        prev = p; break;
+      }
+      BACK.busy = true;
+      if (prev) nav(prev.view, prev.sub || ''); else nav('home');
+      BACK.busy = false;
+      if (state.view === 'home') BACK.stack.length = 0;   /* 回到首页：清空更早的历史，避免反复回退到别的 tab */
+      return true;
+    }
+    if (state.view !== 'home') { BACK.busy = true; nav('home'); BACK.busy = false; return true; }   /* 深链直达：回首页 */
+    return false;
+  }
+  function edgeBackInit() {
+    if (typeof document === 'undefined' || !document.body || document.getElementById('edge-back')) return;
+    const el = document.createElement('div');
+    el.id = 'edge-back';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<span class="eb-ico">' + icon('arrow-left') + '</span><span class="eb-txt">返回上一页</span>';
+    document.body.appendChild(el);
+    EDGE_BACK.el = el;
+    function paint() {
+      const p = Math.min(1, EDGE_BACK.dx / EDGE_BACK.th);
+      /* 0 → 阈值：胶囊从屏外整段滑入（阈值刚好整颗可见）；超过阈值后阻尼再右移一点作确认反馈 */
+      const bw = EDGE_BACK.bw || 120;
+      const off = p * bw + Math.max(0, EDGE_BACK.dx - EDGE_BACK.th) * 0.35;
+      el.style.transform = 'translate3d(calc(-100% + ' + off.toFixed(1) + 'px), -50%, 0)';
+      el.style.opacity = String(Math.min(1, 0.18 + p * 0.92));
+      el.classList.toggle('ready', EDGE_BACK.dx >= EDGE_BACK.th);
+    }
+    function begin(x, y, id, mouse) {
+      if (EDGE_BACK.active) return false;
+      edgeMetrics();
+      if (!(x >= 0 && x <= EDGE_BACK.w)) return false;
+      EDGE_BACK.active = true; EDGE_BACK.id = id; EDGE_BACK.mouse = !!mouse;
+      EDGE_BACK.x0 = x; EDGE_BACK.y0 = y; EDGE_BACK.dx = 0;
+      EDGE_BACK.bw = el.offsetWidth || 120;
+      el.classList.remove('out');
+      el.style.transition = 'none';
+      paint();
+      document.body.classList.add('eb-drag');
+      return true;
+    }
+    function move(x, y) {
+      if (!EDGE_BACK.active) return false;
+      const dx = x - EDGE_BACK.x0, dy = y - EDGE_BACK.y0;
+      if (Math.abs(dy) > 56 && Math.abs(dy) > dx * 1.25) { finish(false); return false; }   /* 以纵向滑动为主：不拦截滚动 */
+      EDGE_BACK.dx = Math.max(0, dx);
+      paint();
+      return EDGE_BACK.dx > 4;
+    }
+    function finish(done) {
+      if (!EDGE_BACK.active) return;
+      const fire = done !== false && EDGE_BACK.dx >= EDGE_BACK.th;
+      EDGE_BACK.active = false; EDGE_BACK.id = null; EDGE_BACK.mouse = false;
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+      el.classList.remove('ready');
+      el.classList.add('out');
+      void el.offsetWidth;
+      setTimeout(function () { el.classList.remove('out'); }, 260);
+      document.body.classList.remove('eb-drag');
+      if (fire) {
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* 桌面浏览器无震动 */ }
+        gestureBack();
+      }
+    }
+    function inField(t) {
+      return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]'));
+    }
+    /* 触摸：左缘起滑 */
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1 || inField(e.target)) return;
+      const t = e.touches[0];
+      begin(t.clientX, t.clientY, t.identifier, false);
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!EDGE_BACK.active || EDGE_BACK.mouse) return;
+      let t = null;
+      for (let i = 0; i < e.touches.length; i++) if (e.touches[i].identifier === EDGE_BACK.id) { t = e.touches[i]; break; }
+      if (!t) t = e.touches[0];
+      if (!t) return;
+      if (move(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchend', function (e) {
+      if (!EDGE_BACK.active || EDGE_BACK.mouse) return;
+      for (let i = 0; i < e.touches.length; i++) if (e.touches[i].identifier === EDGE_BACK.id) return;
+      finish(true);
+    }, { passive: true });
+    document.addEventListener('touchcancel', function () {
+      if (!EDGE_BACK.active || EDGE_BACK.mouse) return;
+      finish(false);
+    }, { passive: true });
+    /* 桌面鼠标：左缘按住右拖 */
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || inField(e.target)) return;
+      begin(e.clientX, e.clientY, 'mouse', true);
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!EDGE_BACK.active || !EDGE_BACK.mouse) return;
+      if (move(e.clientX, e.clientY) && e.cancelable) e.preventDefault();
+    });
+    window.addEventListener('pointerup', function () {
+      if (!EDGE_BACK.active || !EDGE_BACK.mouse) return;
+      finish(true);
+    });
+    window.addEventListener('pointercancel', function () {
+      if (!EDGE_BACK.active || !EDGE_BACK.mouse) return;
+      finish(false);
+    });
+  }
 
   /* 手机锁屏 / 切到后台：setInterval 被节流，回来时 performance.now 差值会一次性
      扣掉几十秒。这里自动暂停并重置 lastTick，回到前台需手动继续。 */
@@ -4910,8 +5046,19 @@
     renderSheet();
     renderModal();
   }
+  /* 应用内返回栈：左缘右滑返回时按访问顺序回退（相邻同一页不重复压栈，最多 40 步） */
+  const BACK = { stack: [], busy: false };
   function nav(view, sub) {
     if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office') view = 'home';
+    if (!BACK.busy) {
+      const nextSub = (view === 'home' && sub === 'train') ? 'train' : '';
+      if (view === 'home' && !nextSub) {
+        BACK.stack.length = 0;   /* 回首页总览即回到根：清空历史，避免从别的 tab 点回首页后右滑又跳走 */
+      } else if (state.view !== view || (state.homeSub || '') !== nextSub) {
+        BACK.stack.push({ view: state.view, sub: state.homeSub || '' });
+        if (BACK.stack.length > 40) BACK.stack.shift();
+      }
+    }
     if (window.FitOfficeGame && window.FitOfficeGame.isOpen()) window.FitOfficeGame.close();   /* 离开页面时收起工位游戏 */
     if (SPEAK_GUIDE) stopVoiceAll();
     if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
@@ -7316,6 +7463,7 @@
   applyHash();
   if (state.tv) document.documentElement.setAttribute('data-tv', '1');
   renderAll();
+  edgeBackInit();   /* 左缘右滑返回上一页（全局手势） */
   initMediaSession();   /* 手机锁屏 / 通知栏 / 电脑媒体键控制伴奏 */
   initCloud();   /* 云服务：处理登录回调、恢复会话、已登录则自动合并同步 */
   initCast();    /* 电视投影：投屏码配对与跨窗口遥控 */
