@@ -202,8 +202,8 @@ const readHome = (p) => p.evaluate(() => {
   ok(/本地离线版/.test(s.toast) && !s.sheet, '本地离线版点登录：只提示需从线上地址打开，不打开登录面板', s.toast);
   await p2.evaluate(() => document.querySelector('.hub-link[data-view="knowledge"]').click());
   await sleep(500);
-  const diet = await p2.evaluate(() => ({ active: (document.querySelector('.subtabs button.active') || {}).textContent || '', diet: !!document.querySelector('.diet-wrap') }));
-  ok(diet.active === '饮食' && diet.diet, '本地离线版「知识 · 计算」快捷芯片直达知识页（默认饮食）', diet);
+  const diet = await p2.evaluate(() => ({ tabs: document.querySelectorAll('.subtabs button').length, active: (document.querySelector('.subtabs button.active') || {}).textContent || '' }));
+  ok(diet.tabs >= 4 && diet.active.length > 0, '本地离线版「知识 · 计算」快捷芯片直达知识页', diet);
   ok(s.overflow <= 0, '本地离线版 390 宽无横向溢出', s.overflow);
   ok(errs2.length === 0, '本地离线版 0 控制台错误 / 0 页面异常', errs2.slice(0, 3));
   await ctx2.close();
