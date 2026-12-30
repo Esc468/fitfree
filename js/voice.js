@@ -1,5 +1,5 @@
 /* ============================================================
-   自在练 FitFree · 语音讲解（系统 TTS，零音频文件、离线可用）
+   自在练 FitFree · 语音讲解（系统 TTS / 安卓原生 TTS，零音频文件、离线可用）
    ------------------------------------------------------------
    · 只讲中文：只使用普通话（zh-CN / zh-Hans）音色，台语、粤语、
      英语等其它语言配音一律不进入列表、也不会被选中；讲解稿里的
@@ -11,6 +11,15 @@
      不再一口气平铺直叙
    · 字幕跟读：示范 / 跟练换字幕时朗读「阶段 + 细分讲解」
    · 朗读期间自动压低背景音乐（人声闪避）；不支持的浏览器静默降级
+   · v4.5 修复「不出声」：
+       1) 安卓 APK 的 WebView 没有 Web Speech 语音合成（window.speechSynthesis
+          不存在），以前讲解完全静音 → 改走原生 TextToSpeech 桥（window.FitTTS）
+       2) Chromium / Safari 在 cancel() 后立刻 speak() 或引擎卡在 paused 时，
+          这一句会被「吞掉」且不触发 onstart / onend，队列从此永远卡死 →
+          增加 2.4 秒看门狗：没开口就复位引擎、重试一句再跳过
+       3) speechSynthesis.pause() 在 Windows Chrome / 安卓 Chrome 上不可靠（暂停后
+          再也出不了声）→ 朗读暂停改为「停掉当前句并记住位置，继续时重读该句」
+       4) 新增讲解音量（0～1，可静音，随设置持久化），系统 TTS 与原生 TTS 都生效
    ============================================================ */
 (function () {
   'use strict';
@@ -27,10 +36,13 @@
     read: false,          /* 字幕跟读开关（示范 / 跟练时自动朗读） */
     persona: 'warm',      /* 讲解人：warm / calm / lively */
     rate: 1.0,            /* 语速系数：0.92 慢 / 1.0 适中 / 1.12 快 */
+    volume: 1,            /* 讲解音量：0 静音 ～ 1 最大 */
     speaking: false,
     seq: 0,
     lastKey: '',
-    paused: false
+    paused: false,
+    hold: null,           /* 暂停中的朗读现场：{ items, start, hooks } */
+    stalled: 0            /* 被内核吞掉的句数（诊断用） */
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -40,18 +52,50 @@
         if (o.read === true || o.read === 1) S.read = true;
         if (typeof o.persona === 'string' && PERSONAE.filter(function (p) { return p.id === o.persona; }).length) S.persona = o.persona;
         if (typeof o.rate === 'number' && o.rate >= 0.8 && o.rate <= 1.3) S.rate = o.rate;
+        if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) S.volume = o.volume;
       }
     }
   } catch (err) { /* 存储不可用：用默认设置 */ }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ read: S.read, persona: S.persona, rate: S.rate })); } catch (err) { /* ignore */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ read: S.read, persona: S.persona, rate: S.rate, volume: S.volume })); } catch (err) { /* ignore */ }
   }
   function synth() { return window.speechSynthesis || null; }
-  function available() { return !!(synth() && typeof window.SpeechSynthesisUtterance !== 'undefined'); }
+  function clamp01(n) { n = Number(n); if (!isFinite(n)) return 1; return Math.max(0, Math.min(1, n)); }
   function clampRate(n) { return Math.max(0.6, Math.min(1.6, n)); }
   function clampPitch(n) { return Math.max(0.5, Math.min(1.7, n)); }
   function persona() { return PERSONAE.filter(function (p) { return p.id === S.persona; })[0] || PERSONAE[0]; }
+
+  /* ---------- 安卓原生 TTS 桥（APK / WebView 里 speechSynthesis 不存在时使用） ----------
+     Java 侧：window.FitTTS.speak(id, text, rate, pitch, volume) / stop() / ready()
+     回调：window.FitTTSNative.ready(ok) / ev(id, 'start'|'end'|'error') */
+  const NATIVE = (typeof window !== 'undefined' && window.FitTTS && typeof window.FitTTS.speak === 'function') ? window.FitTTS : null;
+  let nativeReady = false;
+  if (NATIVE) { try { nativeReady = typeof NATIVE.ready === 'function' ? !!NATIVE.ready() : true; } catch (err) { nativeReady = false; } }
+  const NCB = {};
+  let nseq = 0;
+  function nativeOn() { return !!(NATIVE && nativeReady); }
+  window.FitTTSNative = {
+    ready: function (ok) {
+      nativeReady = !!ok;
+      try { window.dispatchEvent(new CustomEvent('fitfree:voice')); } catch (err) { /* ignore */ }
+    },
+    ev: function (id, type) {
+      const cb = NCB[id];
+      if (!cb) return;
+      if (type === 'start') { if (cb.onstart) { try { cb.onstart(); } catch (err) { /* ignore */ } } return; }
+      delete NCB[id];
+      if (type === 'end') { if (cb.onend) { try { cb.onend(); } catch (err) { /* ignore */ } } }
+      else if (cb.onerror) { try { cb.onerror(); } catch (err) { /* ignore */ } }
+      else if (cb.onend) { try { cb.onend(); } catch (err) { /* ignore */ } }
+    }
+  };
+
+  function available() {
+    if (nativeOn()) return true;
+    return !!(synth() && typeof window.SpeechSynthesisUtterance !== 'undefined');
+  }
+  function personaById(id) { return PERSONAE.filter(function (p) { return p.id === id; })[0] || PERSONAE[0]; }
 
   /* 音色短名：去掉 Microsoft / Online (Natural) / - Chinese (Mainland) 之类的长后缀 */
   function shortName(v) {
@@ -205,40 +249,106 @@
     return h;
   }
 
+  /* ---------- 原生 TTS 朗读一句（安卓 APK 用） ---------- */
+  function nativeUtter(text, opts) {
+    const id = ++nseq;
+    let settled = false, started = false, wd = 0;
+    const clear = function () { if (wd) { clearTimeout(wd); wd = 0; } };
+    const finish = function (ok) {
+      if (settled) return;
+      settled = true; clear(); delete NCB[id];
+      S.speaking = false;
+      if (S.seq === 0 || !S.hooks) duck(false);
+      if (ok) { if (opts.onend) { try { opts.onend({}); } catch (err) { /* ignore */ } } }
+      else {
+        S.stalled++;
+        if (opts.onerror) { try { opts.onerror({ error: 'native' }); } catch (err) { /* ignore */ } }
+        else if (opts.onend) { try { opts.onend({}); } catch (err) { /* ignore */ } }
+      }
+    };
+    wd = setTimeout(function () { if (!started && !settled) finish(false); }, Math.max(1500, opts.timeout || 3000));
+    NCB[id] = {
+      onstart: function () {
+        if (settled) return;
+        started = true; clear();
+        S.speaking = true; S.paused = false; duck(true);
+        if (opts.onstart) { try { opts.onstart(); } catch (err) { /* ignore */ } }
+      },
+      onend: function () { finish(true); },
+      onerror: function () { finish(false); }
+    };
+    try {
+      try { if (typeof NATIVE.stop === 'function') NATIVE.stop(); } catch (err) { /* ignore */ }
+      NATIVE.speak(id, text, clampRate(opts.rate || S.rate), clampPitch(opts.pitch || persona().pitch), clamp01(S.volume));
+      return true;
+    } catch (err) {
+      delete NCB[id]; clear();
+      return false;
+    }
+  }
+
   /* 朗读一段文字；opts: { interrupt, onstart, onend, onerror, rate, pitch } */
   function utter(text, opts) {
     opts = opts || {};
-    const sy = synth();
     text = zhOnly(text);
-    if (!available() || !sy || !text) return false;
+    if (!text) return false;
+    if (nativeOn()) return nativeUtter(text, opts);
+    const sy = synth();
+    if (!sy || typeof window.SpeechSynthesisUtterance === 'undefined') return false;
     /* 只要中文：设备返回了语音列表但没有普通话音色时，宁可不读，也不用外语语音念中文稿 */
     let rawVoices = [];
     try { rawVoices = sy.getVoices() || []; } catch (err) { rawVoices = []; }
     if (rawVoices.length && !pickVoice()) return false;
     try {
       if (opts.interrupt) sy.cancel();
+      try { if (sy.paused) sy.resume(); } catch (err) { /* ignore */ }
       const u = new window.SpeechSynthesisUtterance(String(text));
       u.lang = 'zh-CN';
       u.rate = clampRate(opts.rate || S.rate);
       u.pitch = clampPitch(opts.pitch || persona().pitch);
-      u.volume = 1;
+      u.volume = clamp01(S.volume);
       const vn = pickVoice();
       if (vn) {
         const list = (synth().getVoices() || []);
         for (let i = 0; i < list.length; i++) if (list[i].name === vn) { u.voice = list[i]; break; }
       }
-      u.onstart = function () { S.speaking = true; S.paused = false; duck(true); if (opts.onstart) try { opts.onstart(); } catch (err) {} };
-      const done = function (ev) {
+      /* 看门狗：cancel 之后立刻 speak、或引擎卡在 paused 时，这一句可能被内核吞掉（既不 onstart
+         也不 onend），以前队列会永远停在这里 → 超时没开口就复位引擎并按失败推进，稍后重试 */
+      let settled = false, started = false, wd = 0;
+      const clear = function () { if (wd) { clearTimeout(wd); wd = 0; } };
+      wd = setTimeout(function () {
+        if (settled || started) return;
+        settled = true;
+        S.stalled++;
         S.speaking = false;
+        if (S._cur === u) S._cur = null;
+        try { sy.cancel(); if (sy.paused && sy.resume) sy.resume(); } catch (err) { /* ignore */ }
+        if (opts.onerror) { try { opts.onerror({ error: 'stalled' }); } catch (err) { /* ignore */ } }
+        else if (opts.onend) { try { opts.onend({ error: 'stalled' }); } catch (err) { /* ignore */ } }
+      }, Math.max(1400, opts.timeout || 2400));
+      u.onstart = function () {
+        if (settled) return;
+        started = true; clear();
+        S.speaking = true; S.paused = false; duck(true);
+        if (opts.onstart) { try { opts.onstart(); } catch (err) { /* ignore */ } }
+      };
+      const done = function (ev) {
+        if (settled) return;
+        settled = true; clear();
+        S.speaking = false;
+        if (S._cur === u) S._cur = null;
         if (S.seq === 0 || !S.hooks) duck(false);
-        if (opts.onend) try { opts.onend(ev); } catch (err) {}
+        if (opts.onend) { try { opts.onend(ev); } catch (err) { /* ignore */ } }
         else if (!S.hooks) duck(false);
       };
       u.onend = done;
       u.onerror = function (ev) {
+        if (settled) return;
+        settled = true; clear();
         S.speaking = false;
-        if (opts.onerror) try { opts.onerror(ev); } catch (err) {}
-        else if (opts.onend) try { opts.onend(ev); } catch (err) {}
+        if (S._cur === u) S._cur = null;
+        if (opts.onerror) { try { opts.onerror(ev); } catch (err) { /* ignore */ } }
+        else if (opts.onend) { try { opts.onend(ev); } catch (err) { /* ignore */ } }
       };
       S._cur = u;   /* 防止被垃圾回收后 onend 不触发 */
       sy.speak(u);
@@ -247,27 +357,29 @@
   }
 
   /* ---------- 自然朗读队列：一句一句读，句间停顿，音高语调略有起伏 ---------- */
-  const Q = { seq: 0, timer: 0, i: 0, items: [], hooks: null };
+  const Q = { seq: 0, timer: 0, i: 0, cur: -1, items: [], hooks: null };
 
   function stopQueue() {
     Q.seq++;
     Q.items = [];
     Q.i = 0;
+    Q.cur = -1;
     Q.hooks = null;
     if (Q.timer) { clearTimeout(Q.timer); Q.timer = 0; }
   }
 
   /* items: [{ key, t, gap }]；hooks: { onSection(key), onStart(), onEnd() } */
   function queueSpeak(items, hooks, interrupt) {
-    const sy = synth();
-    if (!available() || !sy || !items.length) return false;
+    if (!available() || !items.length) return false;
     stopQueue();
+    S.hold = null;
     const id = Q.seq;
     Q.items = items;
     Q.i = 0;
+    Q.cur = -1;
     Q.hooks = hooks || {};
     S.hooks = Q.hooks;                 /* 朗读过程中不让音乐在每个短句之间来回闪避 */
-    if (interrupt) { try { sy.cancel(); } catch (err) { /* ignore */ } }
+    if (interrupt) { try { const sy = synth(); if (sy && !nativeOn()) sy.cancel(); } catch (err) { /* ignore */ } }
     const p = persona();
     const baseRate = clampRate(S.rate * p.rate);
     let lastKey = null;
@@ -280,27 +392,43 @@
         const h = Q.hooks;
         Q.hooks = null;
         S.hooks = null;
+        S.hold = null;
         S.speaking = false;
+        Q.cur = -1;
         duck(false);
-        if (h && h.onEnd) try { h.onEnd(); } catch (err) {}
+        if (h && h.onEnd) { try { h.onEnd(); } catch (err) { /* ignore */ } }
         return;
       }
-      const it = Q.items[Q.i++];
+      const idx = Q.i++;
+      const it = Q.items[idx];
+      Q.cur = idx;
       if (Q.hooks && typeof it.key === 'string' && it.key !== lastKey) {
         lastKey = it.key;
-        if (Q.hooks.onSection) try { Q.hooks.onSection(it.key); } catch (err) {}
+        if (Q.hooks.onSection) { try { Q.hooks.onSection(it.key); } catch (err) { /* ignore */ } }
       }
       const h = hashOf(it.t);
       /* 用无符号右移取哈希位：h 是 32 位无符号数，带符号右移会变负数导致系数跑偏 */
       const rate = baseRate * (0.965 + ((h >>> 3) % 7) * 0.011);
       const pitch = clampPitch(p.pitch * (0.98 + ((h >>> 9) % 5) * 0.012));
+      const fail = function () {
+        if (id !== Q.seq) return;
+        Q.cur = -1;
+        /* 被内核吞掉 / 引擎报错：同一句最多重试一次（给引擎一点恢复时间），再不行跳下一句 */
+        if (!it.tries) {
+          it.tries = 1;
+          Q.i = idx;
+          Q.timer = setTimeout(step, 160);
+        } else {
+          Q.timer = setTimeout(step, 80);
+        }
+      };
       const ok = utter(it.t, {
         interrupt: false, rate: rate, pitch: pitch,
-        onstart: function () { if (!started) { started = true; if (Q.hooks && Q.hooks.onStart) try { Q.hooks.onStart(); } catch (err) {} } },
-        onend: function () { if (id === Q.seq) Q.timer = setTimeout(step, (it.gap || 160) + (h % 60)); },
-        onerror: function () { if (id === Q.seq) Q.timer = setTimeout(step, 120); }
+        onstart: function () { if (!started) { started = true; if (Q.hooks && Q.hooks.onStart) { try { Q.hooks.onStart(); } catch (err) { /* ignore */ } } } },
+        onend: function () { if (id !== Q.seq) return; Q.cur = -1; Q.timer = setTimeout(step, (it.gap || 160) + (h % 60)); },
+        onerror: fail
       });
-      if (!ok) step();
+      if (!ok) { Q.cur = -1; Q.timer = setTimeout(step, 30); }
       else S.speaking = true;      /* 有的内核不发 onstart，这里先标记为正在朗读，试听按钮才能切换成「停止」 */
     };
     /* Chromium / WebView 内核：cancel() 后同一轮事件里立刻 speak() 会被吞掉（点了没声音），
@@ -308,12 +436,13 @@
     const begin = function () {
       Q.timer = 0;
       if (id !== Q.seq) return;
-      try { if (sy.paused) sy.resume(); } catch (err) { /* ignore */ }
+      const sy = synth();
+      if (sy && !nativeOn()) { try { if (sy.paused) sy.resume(); } catch (err) { /* ignore */ } }
       S.paused = false;
       step();
     };
     if (interrupt) {
-      try { sy.cancel(); } catch (err) { /* ignore */ }
+      if (!nativeOn()) { try { const sy = synth(); if (sy) sy.cancel(); } catch (err) { /* ignore */ } }
       Q.timer = setTimeout(begin, 70);
     } else {
       step();
@@ -328,21 +457,35 @@
     duck(false);
     S.speaking = false;
     S.paused = false;
-    const sy = synth();
-    if (sy) { try { sy.cancel(); } catch (err) { /* ignore */ } }
+    S._cur = null;
+    if (nativeOn()) {
+      try { if (typeof NATIVE.stop === 'function') NATIVE.stop(); } catch (err) { /* ignore */ }
+      Object.keys(NCB).forEach(function (k) { delete NCB[k]; });
+    } else {
+      const sy = synth();
+      if (sy) { try { sy.cancel(); } catch (err) { /* ignore */ } }
+    }
   }
-  function stop() { seqCancel(); }
+  function stop() { seqCancel(); S.hold = null; }
   /* 是否正在读 / 排着要读（含打断后 70ms 的等待窗口），试听按钮据此切换「试听 ↔ 停止」 */
   function active() { return !!(S.speaking || Q.hooks || Q.i < Q.items.length || Q.timer); }
+  /* 暂停朗读：不调用 speechSynthesis.pause()（Windows Chrome / 安卓 Chrome 上暂停后容易再也出不了声），
+     而是停掉当前这一句、记住位置；继续时从被停的那一句重新读起 */
   function pause() {
-    const sy = synth();
-    if (!sy || !S.speaking) return;
-    try { sy.pause(); S.paused = true; } catch (err) { /* ignore */ }
+    if (!active()) { S.paused = true; return; }
+    const from = Q.cur >= 0 ? Q.cur : Math.min(Q.i, Q.items.length);
+    const snapshot = Q.hooks ? { items: Q.items.slice(), start: from, hooks: Q.hooks } : null;
+    seqCancel();
+    S.hold = snapshot;
+    S.paused = true;
   }
   function resume() {
-    const sy = synth();
-    if (!sy || !S.paused) return;
-    try { sy.resume(); S.paused = false; } catch (err) { /* ignore */ }
+    const h = S.hold;
+    S.paused = false;
+    if (!h) return;
+    S.hold = null;
+    if (!available() || h.start >= h.items.length) return;
+    queueSpeak(h.items.slice(h.start), h.hooks, true);
   }
 
   /* 直接朗读一句（试听 / 切换视角 / 明确点「听讲解」时用，不受开关限制）：会按标点切成短句自然读出 */
@@ -415,9 +558,18 @@
     return S.rate;
   }
   function rateLabel() { return S.rate <= 0.96 ? '慢' : S.rate <= 1.05 ? '适中' : '快'; }
+  /* 讲解音量 0～1：0 静音，≥0.45 可听清 */
+  function setVolume(v) {
+    S.volume = clamp01(v);
+    save();
+    try { window.dispatchEvent(new CustomEvent('fitfree:voice')); } catch (err) { /* ignore */ }
+    return S.volume;
+  }
+  function volume() { return S.volume; }
 
   const F = {
     available: available,
+    native: function () { return nativeOn(); },
     zhOnly: zhOnly,
     spoken: spoken,
     segment: segment,
@@ -433,9 +585,12 @@
     personae: function () { return PERSONAE.map(function (p) { return { id: p.id, name: p.name, hint: p.hint }; }); },
     persona: function () { return S.persona; },
     personaName: function () { return persona().name; },
+    personaById: function (id) { return personaById(id).name; },
     setPersona: setPersona,
     read: function () { return S.read; },
     setRead: setRead,
+    setVolume: setVolume,
+    volume: volume,
     say: say,
     speakSections: speakSections,
     stop: stop,
@@ -445,7 +600,7 @@
     holdCaptions: holdCaptions,
     speaking: function () { return S.speaking; },
     active: active,
-    state: function () { return { read: S.read, persona: S.persona, rate: S.rate, speaking: S.speaking, supported: available(), voices: voices().length }; }
+    state: function () { return { read: S.read, persona: S.persona, rate: S.rate, volume: S.volume, speaking: S.speaking, supported: available(), native: nativeOn(), stalled: S.stalled, voices: voices().length }; }
   };
   window.FitVoice = F;
 

@@ -8,6 +8,14 @@
 >
 > 仓库根目录就是可部署的站点源码；每次发版推送后 GitHub Actions 自动校验版本并部署镜像，手机端 PWA 联网即可收到新版本提示与系统通知。**完整操作手册见 [`docs/release-guide.md`](docs/release-guide.md)（GitHub Pages 与一键发版使用说明）**，下文「GitHub 仓库与自动同步」为速览版。
 
+## v4.5 更新要点
+
+- **讲解不出声的根因与修复**：① 安卓 APK 的 WebView 里没有 `speechSynthesis`，以前整段讲解直接静音 → 壳里新增原生 TTS 桥（`FitTTS.speak/stop/ready` + `FitTTSNative.ev` 回调，普通话 `TextToSpeech`），`js/voice.js` 自动识别并走原生朗读；② 桌面 Chrome / 安卓 Chrome 在 `cancel()` 后立刻 `speak()` 或引擎停在 paused 时会把句子吞掉且不回调，队列以前会永远停在那一句 → 新增 2.4 秒看门狗，没开口就复位引擎、记 `stalled` 并按失败重试（同一句最多重试一次）；③ 「暂停」不再依赖不可靠的 `speechSynthesis.pause()`，改为记住停在哪一句，继续时从那一句重读。`state()` 新增 `volume / native / stalled`，新增 `setVolume / volume / native / personaById`。
+- **伴奏与讲解音量各自可控**：「我的 → 语音讲解」新增 4 档音量（静音 / 轻 / 中 / 强）并显示百分比，`fitfree.v1:voice` 持久化；「训练音乐」档位改为按 `level` 判定并与 0～100 连续音量同步（`musicPct`）；**跟练播放器顶栏新增音量按钮**，展开浮层后伴奏、讲解各一根 0～100 滑杆，拖动即时生效（拖到 0 即静音），面板与滑杆均支持键盘与读屏标签。
+- **体感判定更符合人体**：`js/motion.js` 升到 4.2 —— 所有角度在等比例坐标里计算（按画面宽高比矫正，不再被 4:3 / 16:9 拉歪）；横向幅度一律以肩宽为基准（肩宽倍数）；重写 8 条规则：深蹲（膝角 + 髋降到膝水平 + 站直复位 + 膝盖内扣提示）、开合跳（手臂伸直过头 + 脚距 1.15×/1.75× 肩宽）、拳击（出拳伸直且拳在肩高附近 + 另一手必须屈肘护架，不再把侧平举误算出拳）、高抬腿（膝抬到髋附近或髋膝踝折叠 + 另一条腿支撑）、侧平举（外展超肩宽且与肩同高、不过头）、扩胸开合（双臂展开伸直按肩宽倍数）、侧腰拉伸（峰值倾角 ≥24° 记完美 + 髋保持水平）、波比跳（下蹲 + 站直双臂举过头才计）。
+- **镜头与画面更出彩**：摄像头优先请求 720P（1280×720 / 16:9 / 30fps）并在不支持时自动回退 640×480；新增构图教练 `frameCheck`（离远 / 太近 / 往左 / 往右 / 光线偏暗，按清晰中文提示）；摄像头小窗改为「视频 + 实时骨架描点」叠加（按 `object-fit: cover` 等比映射，不再错位），下方实时显示构图标签（达标活力绿 / 待调整琥珀色）；角色舞台新增动作残影与计次「完美」爆点。
+- **测试**：新增 `tests/v450-test.js`（原生 TTS 桥 / 看门狗 / 暂停重读 / 音量滑杆 / frameCheck / 构图小窗 / 移动端 390）；`tests/cloud-e2e.js`、`live-*.js`、`pages-check.js`、`sw-check.js`、`local-update-test.js`、`new-features.js`、`v400-test.js`、`v410-test.js` 同步版本断言（4.5.0 / `fitfree-shell-v29`，模拟下一版 4.5.1 / `fitfree-shell-v30`）；Service Worker 预缓存 23 项不变（仍是 `js/voice.js` + `js/motion.js`）。
+
 ## v4.4 更新要点
 
 - **首页精简重做（一屏「今日」）**：去掉「逛逛」4 行大列表、去掉「今天吃什么」整块卡片、去掉 5 张大方块入口卡，首页只留三件事——**今日推荐卡**（开始今日训练 / 先热身 / 进入训练页 + 本周圆环）、**今天练什么** 4 张紧凑入口卡（体感跟练 / 热身激活 / 跟练课程 / AI 套餐，2×2 等宽，去掉与底栏重复的「动作库」）、**底部工具条卡**（训练页三段胶囊 无器材 / 哑铃 / 拉力绳 · 发现 4 个芯片 排行榜 / 上班也能练 / 知识 · 计算 / 我的 · 饮食一行）。页面高度缩短约三分之一，桌面基本一屏放下。
@@ -326,14 +334,14 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 
 ```js
 // sw.js
-const CACHE = 'fitfree-shell-v28';  // 每次改动资源后 +1（发版脚本自动递增）
-const VERSION = '4.4.0';            // 与 version.json / js/app.js 保持一致
+const CACHE = 'fitfree-shell-v29';  // 每次改动资源后 +1（发版脚本自动递增）
+const VERSION = '4.5.0';            // 与 version.json / js/app.js 保持一致
 
 // js/app.js
-const APP_VERSION = '4.4.0';
+const APP_VERSION = '4.5.0';
 
 // version.json
-{ "version": "4.4.0", "build": "2026-12-30", "notes": ["这次更新的一句话说明"] }
+{ "version": "4.5.0", "build": "2026-12-30", "notes": ["这次更新的一句话说明"] }
 ```
 
 - 新 Service Worker 安装完成后**不会自动接管**，而是停在等待状态，等页面发来 `{ type: 'SKIP_WAITING' }`（或用户点「立即更新」/ 切后台自动更新）才激活；首次安装没有旧 SW 时会自然激活。

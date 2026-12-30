@@ -1,5 +1,5 @@
 /* ============================================================
-   自在练 FitFree · 体感健身引擎（v4.1）
+   自在练 FitFree · 体感健身引擎（v4.5）
    - FitMotion.GAMES      体感项目：深蹲 / 开合跳 / 拳击快打 / 高抬腿 / 侧平举 /
                           扩胸开合 / 侧腰拉伸 / 波比跳挑战（共 8 个）
    - FitMotion.createMirror 动态指导图「体感跟练」：摄像头骨骼实时驱动角色镜像（不计数）
@@ -47,191 +47,294 @@
     return null;
   }
 
-  /* ---------------- 几何工具 ---------------- */
+  /* ---------------- 几何工具 ----------------
+     v4.5：关键点 x / y 都是按画面宽高各自归一化的（x ∈ 0~1 表示宽度比例、y ∈ 0~1 表示高度比例），
+     两者单位不同。直接拿 x、y 算角度会被画幅比例拉歪（4:3 时竖直方向被拉长 33%，16:9 拉长 78%），
+     所以计算距离 / 角度前统一把 x 乘上画幅比 ar（宽/高），换算成「以画面高度为单位」的真实比例。 */
   function pt(pose, i) {
     if (!pose || !pose[i]) return null;
     var p = pose[i];
     if (p.score !== undefined && p.score < 0.2) return null;
     return p;
   }
-  function angle(a, b, c) {
+  function arOf(ar) { return (ar && ar > 0.45 && ar < 3.2) ? ar : 4 / 3; }
+  function angleA(a, b, c, ar) {
     if (!a || !b || !c) return null;
-    var v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
+    var A = arOf(ar);
+    var v1x = (a.x - b.x) * A, v1y = a.y - b.y, v2x = (c.x - b.x) * A, v2y = c.y - b.y;
     var d = (v1x * v2x + v1y * v2y) / ((Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y)) || 1);
     return Math.acos(Math.max(-1, Math.min(1, d))) * 180 / Math.PI;
   }
+  function angle(a, b, c) { return angleA(a, b, c, 1); }
   function avg(a, b) { if (a === null || a === undefined) return b === undefined ? null : b; if (b === null || b === undefined) return a; return (a + b) / 2; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  /* 以肩宽作为「人体尺度」：距离阈值都按肩宽倍数来定，离镜头远近都稳定 */
+  function bodyScale(pose, ar) {
+    var A = arOf(ar);
+    var lsh = pt(pose, 5), rsh = pt(pose, 6);
+    var shw = (lsh && rsh) ? Math.abs((rsh.x - lsh.x) * A) : 0;
+    if (shw >= 0.06) return shw;
+    var lh = pt(pose, 11), rh = pt(pose, 12);
+    var hw = (lh && rh) ? Math.abs((rh.x - lh.x) * A) : 0;
+    if (hw >= 0.06) return hw * 1.35;
+    return 0.22;
+  }
 
   /* ============================================================
-     规则引擎：每个规则 = { init(), step(pose, st, now) }
+     镜头构图教练（纯逻辑）：根据关键点判断人离镜头远近 / 是否偏中 / 有没有出画
+     返回 { status: ok|far|close|left|right|none, ok, text, height, cx }
+     ============================================================ */
+  function frameCheck(pose, ar) {
+    var A = arOf(ar);
+    if (!pose || !pose.length) return { status: 'none', ok: false, text: '站到镜头前，让全身进入画面', height: 0, cx: 0.5 };
+    var nose = pt(pose, 0) || pt(pose, 3) || pt(pose, 4);
+    var lsh = pt(pose, 5), rsh = pt(pose, 6), lhip = pt(pose, 11), rhip = pt(pose, 12);
+    var lank = pt(pose, 15), rank = pt(pose, 16), lk = pt(pose, 13), rk = pt(pose, 14);
+    if (!nose || !lsh || !rsh || !lhip || !rhip) return { status: 'none', ok: false, text: '站到镜头前，让全身进入画面', height: 0, cx: 0.5 };
+    var top = nose.y - 0.07;
+    var bottom;
+    if (lank && rank) bottom = Math.max(lank.y, rank.y);
+    else bottom = Math.max(lk ? lk.y : 0, rk ? rk.y : 0) + 0.13;
+    var height = bottom - top;
+    var cx = (lsh.x * A + rsh.x * A + lhip.x * A + rhip.x * A) / (4 * A);
+    var out = { status: 'ok', ok: true, text: '全身已入镜，动作识别中', height: Math.round(height * 100) / 100, cx: Math.round(cx * 100) / 100 };
+    if (height < 0.5) { out.status = 'far'; out.ok = false; out.text = '离镜头近一点，让身体占画面大部分'; }
+    else if (nose.y < 0.055 || bottom > 0.975 || height > 0.94) { out.status = 'close'; out.ok = false; out.text = '往后退半步，头顶和脚都要留在画面里'; }
+    else if (cx < 0.34) { out.status = 'left'; out.ok = false; out.text = '往画面右边挪一点，站到正中间'; }
+    else if (cx > 0.66) { out.status = 'right'; out.ok = false; out.text = '往画面左边挪一点，站到正中间'; }
+    return out;
+  }
+
+  /* ============================================================
+     规则引擎：每个规则 = { init(), step(pose, st, now, ar) }
      返回 { count?, quality?, cue?, pct?, lost? }；状态机 + 迟滞阈值 + 防抖
+     判定依据按人体运动学来：
+       · 角度在「等比例坐标」里算（x 乘画幅比），不再被 4:3 / 16:9 拉歪
+       · 横向幅度一律以肩宽为基准（肩宽倍数），不写死画面百分比
+       · 深蹲 / 波比：膝角 + 髋是否降到膝水平 + 站直复位；下蹲时膝盖内扣给出提示
+       · 开合跳：双臂过头要「伸直」（肘角 > 145°），双脚开合按肩宽 1.15× / 1.75× 判定
+       · 拳击：出拳手伸直且拳在肩高附近，另一只手必须收在护架（屈肘），避免把侧平举误算出拳
+       · 高抬腿：膝盖抬到髋水平附近（或髋膝踝明显折叠），且另一条腿支撑（双脚同时离地不算）
+       · 侧平举：手腕外展超过 0.72 倍肩宽且与肩同高、手臂基本伸直；举过头顶提醒别耸肩
+       · 扩胸：双手打开幅度按肩宽倍数（1.9 开 / 2.4 宽），要求手臂伸展
+       · 侧腰：双肩连线（等比例坐标）相对水平面倾斜 ≥15° 进入、≥24° 完美，髋保持水平
      ============================================================ */
   var RULES = {
-    /* 深蹲：站直（膝角 > 150°）↔ 下蹲（膝角 < 122° 进入，< 104° 记「深」） */
+    /* 深蹲：站直（膝角 > 152°）↔ 下蹲（膝角 < 124° 进入，< 103° 或髋降到膝水平记「深」） */
     squat: {
       init: function () { return { phase: 'up', last: 0, deep: false }; },
-      step: function (pose, st, now) {
-        var l = angle(pt(pose, 11), pt(pose, 13), pt(pose, 15));
-        var r = angle(pt(pose, 12), pt(pose, 14), pt(pose, 16));
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
+        var l = angleA(pt(pose, 11), pt(pose, 13), pt(pose, 15), A);
+        var r = angleA(pt(pose, 12), pt(pose, 14), pt(pose, 16), A);
         var k = avg(l, r);
         if (k === null) return { lost: true };
-        var out = { pct: clamp((160 - k) / 55, 0, 1) };
+        var lh = pt(pose, 11), rh = pt(pose, 12), lk = pt(pose, 13), rk = pt(pose, 14), la = pt(pose, 15), ra = pt(pose, 16);
+        var hipY = avg(lh ? lh.y : null, rh ? rh.y : null);
+        var kneeY = avg(lk ? lk.y : null, rk ? rk.y : null);
+        var hipsAtKnee = hipY !== null && kneeY !== null && hipY >= kneeY - 0.015;
+        var out = { pct: clamp((168 - k) / 72, 0, 1) };
         if (st.phase === 'up') {
-          if (k < 122) { st.phase = 'down'; st.deep = false; }
-          else if (k < 142) out.cue = '再蹲低一点，大腿接近水平';
+          if (k < 124) { st.phase = 'down'; st.deep = false; }
+          else if (k < 146) out.cue = '再蹲低一点，大腿接近水平';
         } else {
-          if (k < 104) st.deep = true;
-          if (k > 150) {
+          if (k < 103 || (hipsAtKnee && k < 124)) st.deep = true;
+          if (k > 152) {
             if (now - st.last >= 260) { out.count = 1; out.quality = st.deep ? 'perfect' : 'good'; st.last = now; }
             st.phase = 'up'; st.deep = false;
-          } else if (!st.deep) out.cue = '蹲到最低点停一拍';
+          } else if (!st.deep) out.cue = '蹲到最低点停一拍，大腿接近水平';
+          /* 膝盖内扣提醒：膝关节点比「髋-踝中点」更靠近身体中线（左右都看） */
+          if (!out.cue && lh && rh && lk && rk && la && ra) {
+            var shw = bodyScale(pose, A);
+            var midL = (lh.x + la.x) / 2, midR = (rh.x + ra.x) / 2;
+            if ((lk.x - midL) * A > 0.13 * shw || (midR - rk.x) * A > 0.13 * shw) out.cue = '膝盖对准脚尖方向，别往里扣';
+          }
         }
         return out;
       }
     },
-    /* 开合跳：双臂过头 + 双脚打开 = 打开；双臂放下 + 双脚并拢 = 合拢 */
+    /* 开合跳：双臂伸直过头 + 双脚打开到 1.75 倍肩宽 = 打开；双臂放下 + 双脚收回到 1.15 倍肩宽内 = 合拢 */
     jack: {
-      init: function () { return { phase: 'closed', last: 0 }; },
-      step: function (pose, st, now) {
-        var lsh = pt(pose, 5), rsh = pt(pose, 6), lwr = pt(pose, 9), rwr = pt(pose, 10), la = pt(pose, 15), ra = pt(pose, 16);
+      init: function () { return { phase: 'closed', last: 0, wide: false }; },
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
+        var lsh = pt(pose, 5), rsh = pt(pose, 6), lel = pt(pose, 7), rel = pt(pose, 8);
+        var lwr = pt(pose, 9), rwr = pt(pose, 10), la = pt(pose, 15), ra = pt(pose, 16);
         if (!lsh || !rsh) return { lost: true };
-        var arm = !!(lwr && rwr && lwr.y < lsh.y + 0.02 && rwr.y < rsh.y + 0.02);
-        var leg = !!(la && ra && Math.abs(la.x - ra.x) > 0.24);
-        var closedArm = !!(lwr && rwr && lwr.y > lsh.y + 0.1 && rwr.y > rsh.y + 0.1);
-        var closedLeg = !!(la && ra && Math.abs(la.x - ra.x) < 0.2);
-        var out = { pct: st.phase === 'open' ? 1 : (arm || leg ? 0.5 : 0) };
+        var shw = bodyScale(pose, A);
+        var eL = angleA(lsh, lel, lwr, A), eR = angleA(rsh, rel, rwr, A);
+        var lwrOk = !!(lwr && rwr);
+        var armUp = !!(lwrOk && lwr.y < lsh.y - 0.04 && rwr.y < rsh.y - 0.04 && (eL === null || eL > 145) && (eR === null || eR > 145));
+        var armDown = !!(lwrOk && lwr.y > lsh.y + 0.1 && rwr.y > rsh.y + 0.1);
+        var sep = (la && ra) ? Math.abs((la.x - ra.x) * A) : null;
+        var legOpen = sep !== null && sep > 1.75 * shw;
+        var legClosed = sep !== null && sep < 1.15 * shw;
+        var wide = sep !== null && sep > 2.35 * shw;
+        var out = { pct: st.phase === 'open' ? 1 : (armUp || legOpen ? 0.5 : 0) };
         if (st.phase === 'closed') {
-          if (arm && leg) st.phase = 'open';
-          else if (arm) out.cue = '双脚一起跳开';
-          else if (leg) out.cue = '双臂伸直举过头顶';
+          if (armUp && legOpen) { st.phase = 'open'; st.wide = wide; }
+          else if (armUp) out.cue = '双脚一起跳开，宽过肩';
+          else if (legOpen) out.cue = '双臂伸直举过头顶';
+          else if (lwrOk && lwr.y < lsh.y - 0.04 && rwr.y < rsh.y - 0.04) out.cue = '手臂伸直，别弯肘';
         } else {
-          if (closedArm && closedLeg) {
-            if (now - st.last >= 250) { out.count = 1; out.quality = 'good'; st.last = now; }
-            st.phase = 'closed';
-          } else if (!arm) out.cue = '手臂伸直别放下';
+          if (wide) st.wide = true;
+          if (armDown && legClosed) {
+            if (now - st.last >= 250) { out.count = 1; out.quality = st.wide ? 'perfect' : 'good'; st.last = now; }
+            st.phase = 'closed'; st.wide = false;
+          } else if (!armUp && lwrOk && lwr.y < lsh.y + 0.06) out.cue = '手臂伸直别放下';
         }
         return out;
       }
     },
-    /* 拳击快打：手臂打直且抬到肩高附近 = 出拳；屈肘收回 = 护架，左右各算一次 */
+    /* 拳击快打：一侧手臂伸直、拳在肩高附近，另一侧屈肘护在下巴 = 出拳；左右各算一次 */
     jab: {
       init: function () { return { ext: { L: false, R: false }, last: { L: 0, R: 0 } }; },
-      step: function (pose, st, now) {
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
         var sides = [['L', 5, 7, 9], ['R', 6, 8, 10]];
-        var out = { pct: 0 }, any = false;
+        var info = {};
         for (var i = 0; i < 2; i++) {
           var k = sides[i][0], sh = pt(pose, sides[i][1]), el = pt(pose, sides[i][2]), wr = pt(pose, sides[i][3]);
-          if (!sh || !el || !wr) continue;
-          any = true;
-          var e = angle(sh, el, wr);
-          if (e === null) continue;
-          var ext = e > 148 && wr.y < sh.y + 0.1;
-          if (ext && !st.ext[k]) {
-            if (now - st.last[k] >= 160) { out.count = (out.count || 0) + 1; out.quality = e > 162 ? 'perfect' : 'good'; st.last[k] = now; }
-            st.ext[k] = true;
-          } else if (!ext && e < 125) {
-            st.ext[k] = false;
+          if (!sh || !el || !wr) { info[k] = null; continue; }
+          var e = angleA(sh, el, wr, A);
+          var dy = wr.y - sh.y;
+          info[k] = { e: e, straight: e !== null && e > 150 && dy < 0.1 && dy > -0.2 };
+        }
+        if (!info.L && !info.R) return { lost: true };
+        var out = { pct: 0 };
+        for (var j = 0; j < 2; j++) {
+          var kk = sides[j][0], me = info[kk], other = info[kk === 'L' ? 'R' : 'L'];
+          if (!me) continue;
+          /* 另一只手要在护架（屈肘 < 132°）；两只手同时伸直是侧平举 / 扩胸，不算出拳 */
+          var guard = !other || other.e === null || other.e < 132;
+          var ext = !!(me.straight && guard);
+          if (ext && !st.ext[kk]) {
+            if (now - st.last[kk] >= 150) { out.count = (out.count || 0) + 1; out.quality = me.e > 165 ? 'perfect' : 'good'; st.last[kk] = now; }
+            st.ext[kk] = true;
+          } else if (!ext && (me.e === null || me.e < 124)) {
+            st.ext[kk] = false;
           }
           if (ext) out.pct = Math.max(out.pct, 1);
+          if (!ext && me.straight && other && other.straight && !out.cue) out.cue = '另一只手收回下巴护架，左右交替出拳';
         }
-        if (!any) return { lost: true };
         return out;
       }
     },
-    /* 高抬腿：膝盖抬到髋部高度附近（膝高于髋或大腿明显抬起），左右各算一次 */
+    /* 高抬腿：膝盖抬到髋水平附近（或髋膝踝折叠 < 96°），且另一条腿在支撑（双脚同时腾空不算） */
     highknee: {
       init: function () { return { up: { L: false, R: false }, last: { L: 0, R: 0 } }; },
-      step: function (pose, st, now) {
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
         var sides = [['L', 11, 13, 15], ['R', 12, 14, 16]];
-        var out = { pct: 0 }, any = false;
+        var data = {};
         for (var i = 0; i < 2; i++) {
           var k = sides[i][0], hip = pt(pose, sides[i][1]), knee = pt(pose, sides[i][2]), ank = pt(pose, sides[i][3]);
-          if (!hip || !knee) continue;
-          any = true;
-          var a = angle(hip, knee, ank);
-          var lifted = knee.y < hip.y + 0.015 || (a !== null && a < 92 && knee.y < hip.y + 0.06);
-          if (lifted && !st.up[k]) {
-            if (now - st.last[k] >= 170) { out.count = (out.count || 0) + 1; out.quality = a !== null && a < 80 ? 'perfect' : 'good'; st.last[k] = now; }
-            st.up[k] = true;
-          } else if (!lifted && knee.y > hip.y + 0.09) {
-            st.up[k] = false;
-          }
-          if (lifted) out.pct = Math.max(out.pct, 1);
+          if (!hip || !knee) { data[k] = null; continue; }
+          var a = angleA(hip, knee, ank, A);
+          var lifted = knee.y < hip.y + 0.015 || (a !== null && a < 96 && knee.y < hip.y + 0.07);
+          data[k] = { lifted: lifted, a: a, hip: hip, knee: knee };
         }
-        if (!any) return { lost: true };
+        if (!data.L && !data.R) return { lost: true };
+        var out = { pct: 0 };
+        for (var j = 0; j < 2; j++) {
+          var kk = sides[j][0], me = data[kk], other = data[kk === 'L' ? 'R' : 'L'];
+          if (!me) continue;
+          /* 另一条腿要在下方支撑：对侧膝盖明显低于同侧髋（或对侧没识别到） */
+          var support = !other || (other.knee.y > other.hip.y + 0.03);
+          var up = !!(me.lifted && support);
+          if (up && !st.up[kk]) {
+            if (now - st.last[kk] >= 160) { out.count = (out.count || 0) + 1; out.quality = (me.a !== null && me.a < 82) || me.knee.y < me.hip.y - 0.03 ? 'perfect' : 'good'; st.last[kk] = now; }
+            st.up[kk] = true;
+          } else if (!up && me.knee.y > me.hip.y + 0.09) {
+            st.up[kk] = false;
+          }
+          if (up) out.pct = Math.max(out.pct, 1);
+          if (me.lifted && !support && !out.cue) out.cue = '左右交替抬腿，另一条腿踩稳支撑';
+        }
         return out;
       }
     },
-    /* 侧平举：双臂抬到与肩同高、基本伸直 = 抬起；双手放回体侧 = 放下 */
+    /* 侧平举：双臂向两侧抬到与肩同高（外展 > 0.72 倍肩宽）且基本伸直 = 抬起；双手放回体侧 = 放下 */
     lateral: {
       init: function () { return { phase: 'down', last: 0 }; },
-      step: function (pose, st, now) {
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
         var lsh = pt(pose, 5), rsh = pt(pose, 6), lwr = pt(pose, 9), rwr = pt(pose, 10);
         if (!lsh || !rsh || !lwr || !rwr) return { lost: true };
-        var eL = angle(lsh, pt(pose, 7), lwr), eR = angle(rsh, pt(pose, 8), rwr);
+        var shw = bodyScale(pose, A);
+        var eL = angleA(lsh, pt(pose, 7), lwr, A), eR = angleA(rsh, pt(pose, 8), rwr, A);
         if (eL === null || eR === null) return { lost: true };
-        var outL = lwr.x < lsh.x - 0.09, outR = rwr.x > rsh.x + 0.09;
-        var level = Math.abs(lwr.y - lsh.y) < 0.09 && Math.abs(rwr.y - rsh.y) < 0.09;
+        var outL = (lsh.x - lwr.x) * A > 0.72 * shw, outR = (rwr.x - rsh.x) * A > 0.72 * shw;
+        var level = Math.abs(lwr.y - lsh.y) < 0.085 && Math.abs(rwr.y - rsh.y) < 0.085;
         var up = outL && outR && level && eL > 140 && eR > 140;
-        var down = lwr.y > lsh.y + 0.14 && rwr.y > rsh.y + 0.14;
+        var down = lwr.y > lsh.y + 0.12 && rwr.y > rsh.y + 0.12;
         var out = { pct: st.phase === 'up' ? 1 : (outL || outR ? 0.5 : 0) };
         if (st.phase === 'down') {
           if (up) st.phase = 'up';
           else if (outL || outR) out.cue = '两条手臂一起抬到与肩同高';
+          else if (lwr.y < lsh.y - 0.1 || rwr.y < rsh.y - 0.1) out.cue = '抬到与肩同高就行，别耸肩';
         } else {
           if (down) {
             if (now - st.last >= 280) { out.count = 1; out.quality = (eL > 155 && eR > 155) ? 'perfect' : 'good'; st.last = now; }
             st.phase = 'down';
           } else if (!level && (outL || outR)) {
             out.cue = '抬到与肩同高，停一拍再放下';
+          } else if (lwr.y < lsh.y - 0.1 || rwr.y < rsh.y - 0.1) {
+            out.cue = '别举过头顶，与肩同高即可';
           }
         }
         return out;
       }
     },
-    /* 扩胸开合：双臂在胸前合拢 ↔ 向两侧水平打开到与肩同高（展开宽度按肩宽比较） */
+    /* 扩胸开合：双臂在胸前合拢 ↔ 向两侧水平打开到与肩同高（展开宽度按肩宽倍数 1.9 开 / 2.4 宽，手臂要伸直） */
     chest: {
       init: function () { return { phase: 'close', last: 0, wide: false }; },
-      step: function (pose, st, now) {
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
         var lsh = pt(pose, 5), rsh = pt(pose, 6), lwr = pt(pose, 9), rwr = pt(pose, 10);
         if (!lsh || !rsh || !lwr || !rwr) return { lost: true };
-        var shw = Math.abs(rsh.x - lsh.x);
-        if (shw < 0.04) return { lost: true };
-        var spread = Math.abs(rwr.x - lwr.x) / shw;
+        var shw = Math.abs((rsh.x - lsh.x) * A);
+        if (shw < 0.05) return { lost: true };
+        var spread = Math.abs((rwr.x - lwr.x) * A) / shw;
+        var eL = angleA(lsh, pt(pose, 7), lwr, A), eR = angleA(rsh, pt(pose, 8), rwr, A);
+        var straight = (eL === null || eL > 138) && (eR === null || eR > 138);
         var level = Math.abs(lwr.y - lsh.y) < 0.11 && Math.abs(rwr.y - rsh.y) < 0.11;
-        var open = level && spread > 1.75;
-        var wide = level && spread > 2.3;
+        var open = level && spread > 1.9 && straight;
+        var wide = level && spread > 2.4 && straight;
         var close = spread < 0.92 && lwr.y > lsh.y - 0.04 && rwr.y > rsh.y - 0.04;
-        var out = { pct: open ? 1 : Math.max(0, Math.min(1, (spread - 0.9) / 0.9)) };
+        var out = { pct: open ? 1 : Math.max(0, Math.min(1, (spread - 0.9) / 1)) };
         if (st.phase === 'close') {
           if (open) { st.phase = 'open'; st.wide = wide; }
-          else if (spread > 1.25 && !level) out.cue = '双臂抬到与肩同高再打开';
+          else if (spread > 1.3 && !level) out.cue = '双臂抬到与肩同高再打开';
+          else if (spread > 1.3 && !straight) out.cue = '打开时手臂伸直，别弯肘';
         } else {
           if (wide) st.wide = true;
           if (close) {
             if (now - st.last >= 260) { out.count = 1; out.quality = st.wide ? 'perfect' : 'good'; st.last = now; }
-            st.phase = 'close';
-          } else if (!open) out.cue = '向两侧打开到与肩同高，再慢慢合拢';
+            st.phase = 'close'; st.wide = false;
+          } else if (!open && !straight && spread > 1.3) out.cue = '手臂伸直，向两侧打开到与肩同高';
+          else if (!open) out.cue = '向两侧打开到与肩同高，再慢慢合拢';
         }
         return out;
       }
     },
-    /* 侧腰拉伸：双肩连线相对水平面倾斜（髋部保持水平）超过阈值算一次侧弯，回到中间才能再计 */
+    /* 侧腰拉伸：双肩连线（等比例坐标）相对水平面倾斜 ≥15° 进入、≥24° 完美，髋保持水平才能计 */
     sidebend: {
       init: function () { return { phase: 'up', last: 0, peak: 0 }; },
-      step: function (pose, st, now) {
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
         var lsh = pt(pose, 5), rsh = pt(pose, 6), lhp = pt(pose, 11), rhp = pt(pose, 12);
         if (!lsh || !rsh) return { lost: true };
-        var dx = rsh.x - lsh.x, dy = rsh.y - lsh.y;
+        var dx = (rsh.x - lsh.x) * A, dy = rsh.y - lsh.y;
         if (Math.abs(dx) < 0.05) return { lost: true };
         var tilt = Math.atan2(dy, dx) * 180 / Math.PI;   /* 右肩下沉为正：向右侧弯 */
-        var levelHip = !lhp || !rhp || Math.abs(rhp.y - lhp.y) < 0.1;
+        var levelHip = !lhp || !rhp || Math.abs(rhp.y - lhp.y) < 0.085;
         var at = Math.abs(tilt);
         var out = { pct: Math.min(1, at / 28) };
         if (st.phase === 'up') {
           if (at >= 15 && levelHip) { st.phase = 'bent'; st.peak = at; }
+          else if (at >= 15 && !levelHip) out.cue = '骨盆稳住，别跟着身体一起歪';
           else if (at >= 7) out.cue = '再往侧面弯一点，感受侧腰拉伸';
         } else {
           if (at > st.peak) st.peak = at;
@@ -246,28 +349,31 @@
         return out;
       }
     },
-    /* 波比跳（原地简化）：下蹲到底（膝角 < 118°）→ 站直并把双臂举过头顶算一次 */
+    /* 波比跳（原地简化）：下蹲到底（膝角 < 120° 进入，< 103° 记深）→ 站直并把双臂伸直举过头顶算一次 */
     burpee: {
       init: function () { return { phase: 'up', last: 0, deep: false }; },
-      step: function (pose, st, now) {
-        var l = angle(pt(pose, 11), pt(pose, 13), pt(pose, 15));
-        var r = angle(pt(pose, 12), pt(pose, 14), pt(pose, 16));
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
+        var l = angleA(pt(pose, 11), pt(pose, 13), pt(pose, 15), A);
+        var r = angleA(pt(pose, 12), pt(pose, 14), pt(pose, 16), A);
         var k = avg(l, r);
         var lsh = pt(pose, 5), rsh = pt(pose, 6), lwr = pt(pose, 9), rwr = pt(pose, 10);
         if (k === null || !lsh || !rsh || !lwr || !rwr) return { lost: true };
+        var eL = angleA(lsh, pt(pose, 7), lwr, A), eR = angleA(rsh, pt(pose, 8), rwr, A);
+        var armsStraight = (eL === null || eL > 148) && (eR === null || eR > 148);
         var up = k > 152;
-        var armsUp = lwr.y < lsh.y - 0.03 && rwr.y < rsh.y - 0.03;
-        var out = { pct: Math.min(1, Math.max(0, (165 - k) / 55)) };
+        var armsUp = armsStraight && lwr.y < lsh.y - 0.03 && rwr.y < rsh.y - 0.03;
+        var out = { pct: Math.min(1, Math.max(0, (168 - k) / 72)) };
         if (st.phase === 'up') {
-          if (k < 118) { st.phase = 'down'; st.deep = false; }
-          else if (k < 140) out.cue = '再蹲低一点，蹲到大腿接近水平';
+          if (k < 120) { st.phase = 'down'; st.deep = false; }
+          else if (k < 142) out.cue = '再蹲低一点，蹲到大腿接近水平';
         } else {
-          if (k < 105) st.deep = true;
+          if (k < 103) st.deep = true;
           if (up && armsUp) {
             if (now - st.last >= 320) { out.count = 1; out.quality = st.deep ? 'perfect' : 'good'; st.last = now; }
             st.phase = 'up'; st.deep = false;
           } else if (up && !armsUp) {
-            out.cue = '站起同时双臂举过头顶才算一次';
+            out.cue = '站起同时双臂伸直举过头顶才算一次';
           } else if (!up && !st.deep) {
             out.cue = '蹲到底再起身，别只弯一点';
           }
@@ -418,6 +524,7 @@
 
     if (ghost) {
       ctx.save();
+      if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
       ctx.setLineDash([6, 7]);
       ctx.strokeStyle = 'rgba(255,255,255,.16)';
       ctx.lineWidth = Math.max(1.5, scale * 0.012);
@@ -516,9 +623,11 @@
     var pose;
     if (live) {
       pose = S.rawPose;
-      /* 摄像头模式：在角色后面画一个半透明参考虚影（标准动作顶点） */
+      /* 摄像头模式：在角色后面画一个半透明参考虚影（标准动作顶点，左右交替提示下一个动作） */
       var alt = Math.floor((now || 0) / 1400) % 2;
       drawFigure(ctx, W, H, demoPose(game.rule, 1, alt), C, { ghost: true });
+      /* 动作残影：上一帧姿态淡淡拖在后面，动态感更强 */
+      if (S.trailPose) drawFigure(ctx, W, H, S.trailPose, C, { ghost: true, alpha: 0.45 });
     } else if (S.mode === 'preview') {
       drawFigure(ctx, W, H, demoPose(game.rule, 1, 0), C, { ghost: true });
       pose = demoPose(game.rule, 0.66, 0);
@@ -534,6 +643,26 @@
       pose = demoPose(game.rule, cPush, altP);
     }
     if (pose) drawFigure(ctx, W, H, pose, C, { live: live });
+
+    /* 计次爆点：光圈扩散 + 「完美」字样上浮，给到即时爽感 */
+    if (S.burstAt && now !== undefined && now - S.burstAt < 560 && now >= S.burstAt) {
+      var bk = (now - S.burstAt) / 560;
+      ctx.save();
+      ctx.globalAlpha = (1 - bk) * 0.75;
+      ctx.strokeStyle = S.burstQ === 'perfect' ? C.accent : C.accent2;
+      ctx.lineWidth = 3;
+      var cy = H * 0.5;
+      var R = Math.min(W, H) * (0.26 + 0.3 * bk);
+      ctx.beginPath(); ctx.ellipse(W / 2, cy, R, R * 0.86, 0, 0, Math.PI * 2); ctx.stroke();
+      if (S.burstQ === 'perfect') {
+        ctx.globalAlpha = 1 - bk;
+        ctx.fillStyle = C.accent;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '800 ' + Math.round(Math.min(W, H) * 0.085) + 'px system-ui, -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText('完美', W / 2, H * 0.17 - bk * 16);
+      }
+      ctx.restore();
+    }
 
     /* 倒计时遮罩 */
     if (S.phase === 'countdown') {
@@ -593,6 +722,58 @@
     return MODEL.promise;
   }
 
+  /* 高清摄像头：优先 1280×720 @30fps（让 2~3 米外的全身更清晰、关键点更稳），
+     设备不支持时自动退回 640×480，不会因此报「打不开摄像头」 */
+  function openCameraStream() {
+    var HD = { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30 } };
+    var SD = { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } };
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return Promise.reject(new Error('nocamera'));
+    return md.getUserMedia({ video: HD, audio: false }).catch(function (err) {
+      var name = (err && (err.name || err.message)) || '';
+      if (/Overconstrained|NotFound|TypeError|NotReadable/i.test(name)) return md.getUserMedia({ video: SD, audio: false });
+      throw err;
+    });
+  }
+
+  /* 摄像头小窗上的骨架描点：把关键点按「视频等比裁切（object-fit: cover）」映射到画布上，
+     与 CSS 镜像后的视频画面对齐，让用户一眼看到系统识别到了自己 */
+  function drawSkeleton(canvas, pose, colors, ar) {
+    var ctx = canvas && canvas.getContext && canvas.getContext('2d');
+    if (!ctx) return;
+    var box = fitCanvas(canvas);
+    if (!box.w || !box.h) return;
+    ctx.setTransform(box.dpr, 0, 0, box.dpr, 0, 0);
+    ctx.clearRect(0, 0, box.w, box.h);
+    if (!pose) return;
+    var A = arOf(ar);
+    var sc = Math.max(box.w / A, box.h);
+    var ox = (box.w - A * sc) / 2, oy = (box.h - sc) / 2;
+    function P(i) { var k = pose[i]; return (k && (k.score === undefined || k.score >= 0.2)) ? k : null; }
+    function X(k) { return ox + k.x * A * sc; }
+    function Y(k) { return oy + k.y * sc; }
+    var C = colors || { accent: '#c9ff3d', accent2: '#8ff0ff' };
+    var segs = [[5, 7], [7, 9], [6, 8], [8, 10], [5, 6], [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = hexA(C.accent, 0.9);
+    ctx.lineWidth = Math.max(1.6, box.w * 0.022);
+    ctx.shadowColor = hexA(C.accent, 0.55); ctx.shadowBlur = 6;
+    for (var i = 0; i < segs.length; i++) {
+      var a = P(segs[i][0]), b = P(segs[i][1]);
+      if (!a || !b) continue;
+      ctx.beginPath(); ctx.moveTo(X(a), Y(a)); ctx.lineTo(X(b), Y(b)); ctx.stroke();
+    }
+    ctx.fillStyle = '#ffffff';
+    var dots = [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+    for (var m = 0; m < dots.length; m++) {
+      var q = P(dots[m]);
+      if (!q) continue;
+      ctx.beginPath(); ctx.arc(X(q), Y(q), Math.max(1.4, box.w * 0.018), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function normalizePose(raw, vw, vh) {
     if (!raw || !raw.length) return null;
     var out = [], valid = 0;
@@ -636,6 +817,7 @@
     var mode = opts.mode || 'demo';
     var canvas = opts.canvas || null;
     var video = opts.video || null;
+    var pip = opts.pip || null;            /* 摄像头小窗上的骨架叠加画布（可选） */
     var weight = Number(opts.weight) || 60;
     var total = Math.max(3, Number(opts.seconds) || game.sec);
     var cdLen = opts.cd !== undefined ? Number(opts.cd) : (FitMotion.countdown != null ? Number(FitMotion.countdown) : 3);
@@ -646,12 +828,18 @@
 
     var S = {
       game: game, mode: mode, phase: 'idle', count: 0, perfect: 0, score: 0, combo: 0, bestCombo: 0, maxMult: 1,
-      left: total, cd: cdLen, startAt: 0, rule: RULES[game.rule].init(), smooth: null, rawPose: null,
+      left: total, cd: cdLen, startAt: 0, rule: RULES[game.rule].init(), smooth: null, rawPose: null, trailPose: null,
       detectedAt: 0, detectAt: 0, detecting: false, detector: null, stream: null,
       cue: '', cueUntil: 0, amp: 0, cycle: 0, pulseCount: 0, demoAcc: 0, lastTick: 0, lastHud: '',
       raf: 0, running: false, colorsAt: 0, colors: null, offTap: null, offSensor: null,
-      lastShake: 0, sensorBase: undefined, oriented: false
+      lastShake: 0, sensorBase: undefined, oriented: false,
+      aspect: 4 / 3, frameInfo: null, dark: false, lumaAt: 0, lumaCv: null, burstAt: 0, burstQ: 'good'
     };
+    function hudFrame() {
+      var f = S.frameInfo || frameCheck(null);
+      if (S.dark && f.ok) return { status: 'dark', ok: false, text: '环境偏暗，到亮一点的地方识别更准', height: f.height, cx: f.cx };
+      return f;
+    }
 
     function award(q, n, now) {
       n = n || 1;
@@ -666,6 +854,7 @@
       }
       S.cue = (q === 'perfect' ? '完美动作！+' : '不错 +') + (S.lastPts || 100);
       S.cueUntil = now + 650;
+      S.burstAt = now; S.burstQ = q;
     }
 
     function pulse(now) {
@@ -677,11 +866,13 @@
 
     function feedPose(pose, now) {
       if (!pose) return;
+      S.trailPose = S.rawPose;
       S.smooth = smoothPose(S.smooth, pose);
       S.rawPose = S.smooth;
       S.detectedAt = now;
+      S.frameInfo = frameCheck(S.smooth, S.aspect);
       if (S.phase !== 'play') return;
-      var res = RULES[game.rule].step(S.smooth, S.rule, now);
+      var res = RULES[game.rule].step(S.smooth, S.rule, now, S.aspect);
       if (!res || res.lost) return;
       if (res.count) award(res.quality || 'good', res.count, now);
       if (res.cue && now > S.cueUntil) { S.cue = res.cue; S.cueUntil = now + 1200; }
@@ -689,6 +880,7 @@
 
     function detectOnce(now) {
       var vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 480;
+      if (video && video.videoWidth && video.videoHeight) S.aspect = video.videoWidth / video.videoHeight;
       var p;
       try { p = S.detector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false }); }
       catch (e) { S.detecting = false; return; }
@@ -708,7 +900,8 @@
         left: S.left, total: total, cd: S.cd,
         cue: now < S.cueUntil ? S.cue : '',
         live: !!(S.mode === 'camera' && S.rawPose && now - S.detectedAt < 1200),
-        lost: S.mode === 'camera' && S.phase === 'play' && (!S.rawPose || now - S.detectedAt > 1200)
+        lost: S.mode === 'camera' && S.phase === 'play' && (!S.rawPose || now - S.detectedAt > 1200),
+        frame: S.mode === 'camera' ? hudFrame() : null
       };
       var key = JSON.stringify(data);
       if (key === S.lastHud) return;
@@ -716,6 +909,18 @@
       onUpdate(data);
     }
 
+    function sampleLuma() {
+      try {
+        if (!video || !video.videoWidth) return null;
+        if (!S.lumaCv) { S.lumaCv = document.createElement('canvas'); S.lumaCv.width = 16; S.lumaCv.height = 12; }
+        var lc = S.lumaCv.getContext('2d', { willReadFrequently: true });
+        if (!lc) return null;
+        lc.drawImage(video, 0, 0, 16, 12);
+        var d = lc.getImageData(0, 0, 16, 12).data, sum = 0;
+        for (var i = 0; i < d.length; i += 4) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+        return sum / (d.length / 4);
+      } catch (e) { return null; }
+    }
     function frame(ts) {
       if (!S.running) return;
       var now = ts || nowMs();
@@ -736,6 +941,12 @@
         if (S.phase === 'play' && S.rawPose && now - S.detectedAt > 1300) { S.cue = '没看到你，请站到镜头前并让全身入镜'; S.cueUntil = now + 1200; }
         if (S.detector && video && video.readyState >= 2 && now - S.detectAt > 66 && !S.detecting) {
           S.detectAt = now; S.detecting = true; detectOnce(now);
+        }
+        /* 每 2 秒采一次画面平均亮度：太暗就提示换到亮处（只读本地小采样，不保存画面） */
+        if (video && video.readyState >= 2 && now - S.lumaAt > 2000) {
+          S.lumaAt = now;
+          var lv = sampleLuma();
+          if (lv !== null) S.dark = lv < 46;
         }
       } else if (mode === 'demo') {
         if (S.phase === 'play') {
@@ -759,6 +970,7 @@
       if (!S.colors || now - S.colorsAt > 1000) { S.colors = readColors(); S.colorsAt = now; }
       ctx.setTransform(box.dpr, 0, 0, box.dpr, 0, 0);
       drawStage(ctx, box.w, box.h, S, game, now);
+      if (pip) drawSkeleton(pip, S.mode === 'camera' && now - S.detectedAt < 900 ? S.rawPose : null, S.colors, S.aspect);
     }
 
     function fail(kind) {
@@ -777,7 +989,7 @@
       onStatus('正在请求摄像头权限…');
       var p;
       try {
-        p = navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+        p = openCameraStream();
       } catch (err) { fail('nocamera'); return; }
       p.then(function (stream) {
         if (!S.running) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return; }
@@ -860,9 +1072,10 @@
       if (S.running) return;
       S.running = true; S.phase = 'countdown'; S.cd = cdLen; S.lastTick = 0; S.left = total;
       S.count = 0; S.perfect = 0; S.score = 0; S.combo = 0; S.bestCombo = 0; S.maxMult = 1;
-      S.rule = RULES[game.rule].init(); S.smooth = null; S.rawPose = null; S.detectedAt = 0;
+      S.rule = RULES[game.rule].init(); S.smooth = null; S.rawPose = null; S.trailPose = null; S.detectedAt = 0;
       S.cue = ''; S.cueUntil = 0; S.amp = 0; S.cycle = 0; S.pulseCount = 0; S.demoAcc = 0;
       S.sensorBase = undefined; S.lastShake = 0; S.startAt = 0; S.lastHud = '';
+      S.frameInfo = null; S.dark = false; S.lumaAt = 0; S.burstAt = 0; S.burstQ = 'good';
       if (cdLen <= 0) { S.phase = 'play'; S.startAt = nowMs(); S.cue = '开始！跟着角色做动作'; S.cueUntil = nowMs() + 900; }
       FitMotion.active = controller;
       S.raf = requestAnimationFrame(frame);
@@ -878,6 +1091,7 @@
       if (S.offTap) { try { S.offTap(); } catch (e) {} S.offTap = null; }
       if (S.offSensor) { try { S.offSensor(); } catch (e) {} S.offSensor = null; }
       if (video) { try { video.srcObject = null; } catch (e) {} }
+      if (pip) { try { var pc = pip.getContext && pip.getContext('2d'); if (pc) pc.clearRect(0, 0, pip.width, pip.height); } catch (e) {} }
       if (S.phase !== 'done') S.phase = 'idle';
       if (FitMotion.active === controller) FitMotion.active = null;
       if (!silent) onStatus('');
@@ -932,7 +1146,8 @@
     var onLive = typeof opts.onLive === 'function' ? opts.onLive : function () {};
     var M = {
       running: false, phase: 'idle', rawPose: null, smooth: null, detectedAt: 0, detectAt: 0,
-      detecting: false, detector: null, stream: null, colors: null, colorsAt: 0, raf: 0, live: false
+      detecting: false, detector: null, stream: null, colors: null, colorsAt: 0, raf: 0, live: false,
+      aspect: 4 / 3
     };
     function paint(now) {
       var ctx = canvas && canvas.getContext && canvas.getContext('2d');
@@ -952,6 +1167,7 @@
     }
     function detectOnce(now) {
       var vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 480;
+      if (video && video.videoWidth && video.videoHeight) M.aspect = video.videoWidth / video.videoHeight;
       var p;
       try { p = M.detector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false }); }
       catch (e) { M.detecting = false; return; }
@@ -985,7 +1201,7 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('nocamera'); return; }
       onStatus('正在请求摄像头权限…');
       var p;
-      try { p = navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); }
+      try { p = openCameraStream(); }
       catch (e) { fail('nocamera'); return; }
       p.then(function (stream) {
         if (!M.running) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return; }
@@ -1057,10 +1273,12 @@
   }
 
   var FitMotion = {
-    version: '4.1',
+    version: '4.2',
     GAMES: GAMES,
     KP: KP,
     RULES: RULES,
+    frameCheck: frameCheck,
+    openCameraStream: openCameraStream,
     gameById: gameById,
     basePose: basePose,
     demoPose: demoPose,

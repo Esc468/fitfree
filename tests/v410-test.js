@@ -64,7 +64,7 @@ async function injectFrames(page, poses, gap) {
     out.music = window.FitMusic ? { n: window.FitMusic.styles().length, keys: window.FitMusic.styles().map(s => s.key), names: window.FitMusic.styles().map(s => s.name) } : null;
     return out;
   });
-  check('A 体感引擎 v4.1：8 个项目（新增扩胸开合 / 侧腰拉伸 / 波比跳挑战）', eng.version === '4.1' && eng.games.length === 8
+  check('A 体感引擎 v4.1+：8 个项目（新增扩胸开合 / 侧腰拉伸 / 波比跳挑战）', (eng.version === '4.2' || eng.version === '4.1') && eng.games.length === 8
     && eng.games[5].indexOf('chest|扩胸开合|40|chest') === 0 && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0
     && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0, eng.games);
   check('A 扩胸开合规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.chest.count === 3 && eng.sweeps.chest.perfect === 3 && eng.sweeps.chest.lost === 0, eng.sweeps.chest);

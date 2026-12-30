@@ -3467,3 +3467,59 @@ html[data-clarity="1"] .nav-item span { font-weight: 650; }
   .hd-diet .hd-left { gap: 2px 6px; }
   .hd-diet .home-diet b { font-size: 12.5px; }
 }
+
+/* ============================================================
+   v4.5：伴奏 / 讲解音量滑杆 + 体感小窗骨架叠加与构图教练标签
+   ============================================================ */
+.voice-card .voice-vol-row { margin-top: 8px; }
+.voice-card .vol-now { font-size: 11.5px; font-weight: 800; color: var(--accent); min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 播放器顶栏音量按钮 + 浮层 */
+.vol-btn.on { background: rgba(var(--accent-rgb), .18); border-color: rgba(var(--accent-rgb), .55); color: var(--accent); }
+.pl-vol-panel[hidden] { display: none; }
+.pl-vol-panel {
+  position: absolute; z-index: 30; top: 66px; right: 22px; width: min(320px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 9px; padding: 13px 15px 11px; border-radius: 16px;
+  background: rgba(14, 18, 22, .96); border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .5); color: #eef2f5;
+  animation: fadeIn .16s ease;
+}
+.pl-vol-panel .pv-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.pl-vol-panel .pv-ico { width: 22px; height: 22px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 7px; background: rgba(var(--accent-rgb), .14); color: var(--accent); }
+.pl-vol-panel .pv-ico svg { width: 14px; height: 14px; }
+.pl-vol-panel .pv-name { width: 30px; flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: rgba(238, 242, 245, .86); }
+.pl-vol-panel input[type="range"] {
+  flex: 1 1 auto; min-width: 0; height: 22px; margin: 0; cursor: pointer;
+  accent-color: var(--accent); background: transparent;
+}
+.pl-vol-panel .pv-val { width: 42px; flex: 0 0 auto; text-align: right; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+.pl-vol-panel .pv-tip { margin: 1px 0 0; font-size: 11px; line-height: 1.5; color: rgba(238, 242, 245, .52); }
+.tv-player .pl-vol-panel { top: 76px; right: 28px; width: min(380px, calc(100vw - 40px)); }
+.tv-player .pl-vol-panel input[type="range"] { height: 30px; }
+.tv-player .pl-vol-panel .pv-name, .tv-player .pl-vol-panel .pv-val { font-size: 15px; }
+@media (max-width: 640px) {
+  .pl-vol-panel { top: 58px; right: 12px; padding: 11px 12px 9px; }
+}
+
+/* 体感摄像头小窗：视频 + 骨架叠加 + 构图教练标签 */
+.motion-pip { position: absolute; right: 10px; bottom: 46px; width: 21%; max-width: 132px; aspect-ratio: 3 / 4; z-index: 2; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.motion-root.is-running[data-mode="camera"] .motion-pip { opacity: 1; }
+.motion-pip .motion-video { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; aspect-ratio: auto; bottom: auto; right: auto; border-radius: 12px; z-index: 1; }
+.motion-pip-skel { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; pointer-events: none; z-index: 2; }
+.motion-frame-tag {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 3;
+  display: inline-flex; align-items: center; gap: 4px; max-width: 60vw;
+  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  font-size: 10.5px; font-weight: 750; line-height: 1.5; letter-spacing: .01em;
+  background: rgba(8, 11, 14, .84); border: 1px solid rgba(255, 255, 255, .16); color: #eef2f5;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+.motion-frame-tag b { font: inherit; font-weight: 750; overflow: hidden; text-overflow: ellipsis; }
+.motion-frame-tag svg { width: 11px; height: 11px; flex: 0 0 auto; }
+.motion-frame-tag.ok { color: var(--accent); border-color: rgba(var(--accent-rgb), .55); }
+.motion-frame-tag.warn { color: #ffcf66; border-color: rgba(255, 207, 102, .6); }
+@media (max-width: 640px) {
+  .motion-pip { width: 24%; bottom: 84px; right: 8px; }
+  .motion-frame-tag { font-size: 10px; padding: 2px 7px; }
+}

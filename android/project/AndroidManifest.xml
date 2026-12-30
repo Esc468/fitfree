@@ -5,6 +5,12 @@
     android:versionName="1.0">
   <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Android 11+ 包可见性：允许绑定系统文字转语音引擎（教练讲解） -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
   <application
       android:label="自在练"
       android:icon="@mipmap/ic_launcher"

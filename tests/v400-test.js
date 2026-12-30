@@ -93,7 +93,7 @@ function check(name, ok, extra) {
     out.normReject = M.normalizePose([], 1, 1) === null;
     return out;
   });
-  check('A 体感引擎已加载（v4.1 起）', eng && (eng.version === '4.1' || eng.version === '4.0'), eng && eng.version);
+  check('A 体感引擎已加载（v4.1 起，当前 4.2）', eng && (eng.version === '4.2' || eng.version === '4.1' || eng.version === '4.0'), eng && eng.version);
   check('A 8 个体感项目齐全（深蹲 / 开合跳 / 拳击 / 高抬腿 / 侧平举 / 扩胸 / 侧腰 / 波比跳）', eng.games && eng.games.length === 8
     && eng.games[0].indexOf('squat|深蹲挑战|40|squat') === 0 && eng.games[1].indexOf('jack|开合跳燃脂|40|jack') === 0
     && eng.games[2].indexOf('jab|拳击快打|40|jab') === 0 && eng.games[3].indexOf('highknee|高抬腿冲刺|30|highknee') === 0

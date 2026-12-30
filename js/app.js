@@ -70,6 +70,7 @@
     bell: '<path d="M6.2 16.4V11a5.8 5.8 0 0 1 11.6 0v5.4l1.6 2H4.6Z"/><path d="M10 20.4a2.2 2.2 0 0 0 4 0"/>',
     voice: '<path d="M4 9.6h3.1L12 5.7v12.6L7.1 14.4H4z"/><path d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M17.9 6.6a7.8 7.8 0 0 1 0 10.8"/>',
     'voice-off': '<path d="M4 9.6h3.1L12 5.7v12.6L7.1 14.4H4z"/><path d="M15.5 9.5l5 5"/><path d="M20.5 9.5l-5 5"/>',
+    volume: '<path d="M4 9.6h3.1L12 5.7v12.6L7.1 14.4H4z"/><path d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M17.9 6.6a7.8 7.8 0 0 1 0 10.8"/><path d="M20.6 4a11.2 11.2 0 0 1 0 16"/>',
     stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor" stroke="none"/>',
     cloud: '<path d="M7.3 18.5h9.9a4.3 4.3 0 0 0 .8-8.5 6.1 6.1 0 0 0-11.7-1.4 5 5 0 0 0 1 9.9z"/>',
     login: '<path d="M13.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4.5"/><path d="M3.5 12h10.5"/><path d="M10.5 8.5 14 12l-3.5 3.5"/>',
@@ -115,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.4.0';
+  const APP_VERSION = '4.5.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -421,8 +422,9 @@
   }
 
   /* ================= 训练音乐（js/music.js 实时合成；开关 / 风格 / 音量存本机） ================= */
-  const MUSIC = { on: true, vol: 1, style: '' };
+  const MUSIC = { on: true, vol: 1, level: 72, style: '' };
   const MUSIC_VOL = [0.45, 0.72, 1];
+  const MUSIC_VOL_PCT = [45, 72, 100];
   const MUSIC_VOL_LABEL = ['轻', '中', '强'];
   const MUSIC_STYLE_OPTS = [
     { key: '', label: '自动' }, { key: 'pulse', label: '律动' }, { key: 'drive', label: '电子' }, { key: 'burn', label: '燃脂' },
@@ -431,13 +433,31 @@
   ];
   try {
     if (localStorage.getItem(STORE_KEY + ':music') === '0') MUSIC.on = false;
+    const mp = localStorage.getItem(STORE_KEY + ':musicPct');
     const mv = Number(localStorage.getItem(STORE_KEY + ':musicVol'));
-    if (mv === 0 || mv === 1 || mv === 2) MUSIC.vol = mv;
+    if (mp !== null && mp !== '' && isFinite(Number(mp))) {
+      MUSIC.level = clamp(Math.round(Number(mp)), 0, 100);
+      MUSIC.vol = MUSIC.level >= 86 ? 2 : MUSIC.level >= 59 ? 1 : 0;
+    } else if (mv === 0 || mv === 1 || mv === 2) {
+      MUSIC.vol = mv; MUSIC.level = MUSIC_VOL_PCT[mv];
+    }
     const ms = localStorage.getItem(STORE_KEY + ':musicStyle') || '';
     if (ms && window.FitMusic && window.FitMusic.hasStyle(ms)) MUSIC.style = ms;
   } catch (err) { /* 存储不可用 */ }
 
-  function musicVolume() { return MUSIC_VOL[MUSIC.vol] || 0.72; }
+  function musicVolume() { return clamp((Number(MUSIC.level) || 0) / 100, 0, 1); }
+  /** 拖动音量条：0～100 连续调节，同时把「轻 / 中 / 强」档位同步到最近一档 */
+  function setMusicLevel(pct) {
+    const n = clamp(Math.round(Number(pct) || 0), 0, 100);
+    MUSIC.level = n;
+    MUSIC.vol = n >= 86 ? 2 : n >= 59 ? 1 : 0;
+    try {
+      localStorage.setItem(STORE_KEY + ':musicPct', String(n));
+      localStorage.setItem(STORE_KEY + ':musicVol', String(MUSIC.vol));
+    } catch (err) { /* ignore */ }
+    if (window.FitMusic) { try { window.FitMusic.setVolume(musicVolume()); } catch (err) { /* ignore */ } }
+    return n;
+  }
   /** 音乐风格：默认跟随课程主题（自动），也可以在「我的 → 训练音乐」里自选四种风格 */
   function musicStyle(theme) {
     if (!window.FitMusic) return 'pulse';
@@ -928,12 +948,14 @@
       '<span class="mp-tip">' + (previewing ? '正在播放「' + esc(listenName) + '」· 8 秒后自动停止，点其它风格立刻换着听' : '不用开练，先听 8 秒当前风格（' + esc(listenName) + '）；点不同风格会马上换着听') + '</span></div>' +
       '<div class="music-row"><span class="mv-label">开关</span><button class="btn btn-sm ' + (MUSIC.on ? 'btn-ghost' : 'btn-primary') + '" data-action="music-toggle">' + (MUSIC.on ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
       '<span class="music-vol"><span class="mv-label">音量</span>' +
-      MUSIC_VOL_LABEL.map((v, i) => '<button class="chip' + (MUSIC.vol === i ? ' active' : '') + '" data-action="music-vol" data-val="' + i + '">' + v + '</button>').join('') +
+      MUSIC_VOL_LABEL.map((v, i) => '<button class="chip' + (MUSIC.level === MUSIC_VOL_PCT[i] ? ' active' : '') + '" data-action="music-vol" data-val="' + i + '">' + v + '</button>').join('') +
       '</span></div></div></div>';
   }
 
   /* ================= 语音讲解（js/voice.js 系统 TTS；开关 / 讲解人 / 语速存本机） ================= */
   const VOICE_RATES = [0.92, 1.0, 1.12];
+  const VOICE_VOLS = [0, 0.45, 0.72, 1];
+  const VOICE_VOL_LABEL = ['静音', '轻', '中', '强'];
   const ANGLE_NAME = { side: '侧视', front: '正面', back: '后侧', iso: '斜侧', low: '仰视', high: '斜俯', top: '俯视', close: '特写', mirror: '对侧' };
   /* 讲解方式：同一套动作数据，按不同角度重新组织讲解稿（文字与朗读同步切换） */
   const LECTURE_MODES = [
@@ -1003,7 +1025,10 @@
         '<div class="music-row"><span class="mv-label">字幕跟读</span><button class="btn btn-sm ' + (read ? 'btn-ghost' : 'btn-primary') + '" data-action="voice-read">' + (read ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
         '<button class="btn btn-ghost btn-sm" data-action="voice-test">' + icon('play') + '试听讲解</button></div>' +
         '<div class="music-row"><span class="mv-label">语速</span><div class="chips">' + rates + '</div></div>' +
-        '<p class="mv-hint">当前讲解人：' + esc(V.personaName ? V.personaName() : '温柔女声') + ' · 只用系统普通话配音，已隐藏其它语言音色</p>';
+        '<div class="music-row voice-vol-row"><span class="mv-label">音量</span><div class="chips">' +
+        VOICE_VOLS.map((v, i) => '<button class="chip' + (Math.abs((V.volume ? V.volume() : 1) - v) < 0.02 ? ' active' : '') + '" data-action="voice-vol" data-val="' + i + '">' + VOICE_VOL_LABEL[i] + '</button>').join('') +
+        '</div><span class="vol-now">' + Math.round((V.volume ? V.volume() : 1) * 100) + '%</span></div>' +
+        '<p class="mv-hint">当前讲解人：' + esc(V.personaName ? V.personaName() : '温柔女声') + ' · ' + (V.native && V.native() ? '正在使用系统原生语音' : '只用系统普通话配音') + ' · 已隐藏其它语言音色</p>';
     }
     return '<div class="card install-card voice-card">' +
       '<span class="ic-badge">' + icon('voice') + '</span>' +
@@ -2403,7 +2428,11 @@
       camWarn +
       '<div class="motion-stage">' +
       '<canvas id="motion-stage" aria-label="体感角色舞台"></canvas>' +
+      '<div class="motion-pip" id="motion-pip-wrap">' +
       '<video id="motion-video" class="motion-video" playsinline muted autoplay aria-hidden="true"></video>' +
+      '<canvas id="motion-pip" class="motion-pip-skel" aria-hidden="true"></canvas>' +
+      '<span class="motion-frame-tag" id="mo-frame">' + icon('motion') + '<b>站到镜头前</b></span>' +
+      '</div>' +
       '<div class="motion-badge" id="mo-badge">' + esc(motionModeMeta(mode).name) + '</div>' +
       '<div class="motion-hud">' +
       '<div class="mh-item"><span>得分</span><b id="mo-score">0</b></div>' +
@@ -2424,7 +2453,7 @@
       '<div class="motion-grid">' + cards + '</div>' +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>排行榜</h2><div class="sec-sub">姿势标准分看动作质量，连续训练分看坚持：每次训练都会更新你的名次</div></div></div>' +
       '<div id="rank-wrap">' + rankCardHTML() + '</div>' +
-      '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b><p>手机放在 2–3 米外，让全身进入画面，光线越亮越准。深蹲蹲到大腿接近水平、开合跳手臂举过头顶、出拳打直都会拿到「完美」加成；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。摄像头模式首次需要联网加载约 3–5 MB 的识别模型（之后走缓存）；没有网络或没有摄像头时，手机体感、节奏点按与角色示范三种模式完全离线可用。</p></div></div>' +
+      '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b><p>手机会自动请求 720P 高清镜头，小窗里会叠加骨架描点确认「识别到了你」：右上角构图教练实时提示离远 / 离近、往哪边站、光线够不够。默认 2–3 米、全身入镜最准。判定按人体比例来：角度做了画幅矫正、幅度以肩宽为基准——深蹲到大腿接近水平、开合跳手臂伸直过头、出拳打直且另一只手护在下巴、高抬腿抬到髋部且另一条腿支撑、侧平举与肩同高，都会拿「完美」；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。摄像头模式首次需要联网加载约 3–5 MB 的识别模型（之后走缓存）；没有网络或没有摄像头时，手机体感、节奏点按与角色示范三种模式完全离线可用，所有画面只在本地处理。</p></div></div>' +
       footNote();
   }
 
@@ -2452,19 +2481,32 @@
     const resEl = document.getElementById('mo-result'); if (resEl) resEl.innerHTML = '';
     const canvas = document.getElementById('motion-stage');
     const video = document.getElementById('motion-video');
+    const pip = document.getElementById('motion-pip');
     const root = document.getElementById('motion-root');
     if (root) root.classList.add('is-running');
     setMotionText('mo-score', '0'); setMotionText('mo-reps', '0'); setMotionText('mo-combo', '×1'); setMotionText('mo-time', '--');
     setMotionText('mo-badge', motionModeMeta(mode).name + ' · ' + g.name);
     setMotionText('mo-cue', mode === 'camera' ? '正在准备摄像头…' : '准备开始…');
+    setMotionFrame(mode === 'camera' ? { status: 'none', ok: false, text: '站到镜头前，让全身进入画面' } : null);
     MOTION.session = window.FitMotion.createGame({
-      game: gameId, mode: mode, canvas: canvas, video: video, weight: (state.user && state.user.weight) || 60,
+      game: gameId, mode: mode, canvas: canvas, video: video, pip: pip, weight: (state.user && state.user.weight) || 60,
       onUpdate: motionHud, onFinish: motionFinished, onError: motionFailed,
       onStatus: function (msg) { setMotionText('mo-status', msg); }
     });
     MOTION.session.start();
     const card = document.querySelector('.motion-stage-card');
     if (card && card.scrollIntoView) { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { /* 旧浏览器忽略 */ } }
+  }
+  /** 摄像头小窗下方的构图教练标签：ok 绿色 / warn 琥珀色 */
+  function setMotionFrame(f) {
+    const el = document.getElementById('mo-frame');
+    if (!el) return;
+    if (!f) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    const b = el.querySelector('b');
+    const cls = 'motion-frame-tag ' + (f.ok ? 'ok' : 'warn');
+    if (el.className !== cls) el.className = cls;
+    if (b && b.textContent !== f.text) b.textContent = f.text;
   }
   function motionHud(d) {
     setMotionText('mo-score', d.score);
@@ -2473,7 +2515,10 @@
     setMotionText('mo-time', d.phase === 'countdown' ? Math.max(1, Math.ceil(d.cd)) : d.phase === 'play' ? fmtLeft(d.left) : '--');
     const g = motionGame(d.game);
     const idle = d.phase === 'countdown' ? '准备开始，让全身进入画面' : d.phase === 'play' ? (g && g.tips && g.tips[0]) || '' : '';
-    setMotionText('mo-cue', d.lost ? '没看到你：请站到镜头前，让全身入镜' : (d.cue || idle));
+    const fr = d.frame || null;
+    setMotionFrame(fr);
+    const frameTip = (fr && !fr.ok && fr.status !== 'none') ? fr.text : '';
+    setMotionText('mo-cue', d.lost ? '没看到你：请站到镜头前，让全身入镜' : (d.cue || frameTip || idle));
     const badge = document.getElementById('mo-badge');
     if (badge) { const t = motionModeMeta(d.mode).name + ' · ' + d.gameName; if (badge.textContent !== t) badge.textContent = t; }
     const root = document.getElementById('motion-root');
@@ -2524,12 +2569,14 @@
     const root = document.getElementById('motion-root'); if (root) root.classList.remove('is-running');
     setMotionText('mo-status', msg); setMotionText('mo-cue', msg);
     toast(msg);
+    setMotionFrame(null);
     const canvas = document.getElementById('motion-stage');
     if (canvas && window.FitMotion) window.FitMotion.preview(canvas, MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat');
   }
   function stopMotion(quiet) {
     if (MOTION.session) { try { MOTION.session.stop(); } catch (err) { /* 忽略 */ } MOTION.session = null; }
     const root = document.getElementById('motion-root'); if (root) root.classList.remove('is-running');
+    setMotionFrame(null);
     if (!quiet) {
       const canvas = document.getElementById('motion-stage');
       if (canvas && window.FitMotion) window.FitMotion.preview(canvas, MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat');
@@ -3593,6 +3640,17 @@
     if (state.player && state.player.timer) { clearInterval(state.player.timer); state.player.timer = null; }
   }
 
+  /** 播放器里的音量浮层：伴奏 / 讲解两根滑杆（0～100，可拖到 0 静音；顶栏音符 / 喇叭按钮是一键开关） */
+  function playerVolHTML() {
+    const mv = Math.round(musicVolume() * 100);
+    const vv = Math.round((window.FitVoice && window.FitVoice.volume ? window.FitVoice.volume() : 1) * 100);
+    return '<div class="pl-vol-panel" id="pl-vol" hidden>' +
+      '<div class="pv-row"><span class="pv-ico">' + icon('music') + '</span><span class="pv-name">伴奏</span>' +
+      '<input type="range" min="0" max="100" step="5" value="' + mv + '" data-vol="music" aria-label="伴奏音量"><b class="pv-val" data-vol-val="music">' + mv + '%</b></div>' +
+      '<div class="pv-row"><span class="pv-ico">' + icon('voice') + '</span><span class="pv-name">讲解</span>' +
+      '<input type="range" min="0" max="100" step="5" value="' + vv + '" data-vol="voice" aria-label="讲解音量"><b class="pv-val" data-vol-val="voice">' + vv + '%</b></div>' +
+      '<p class="pv-tip">拖到 0 即静音；伴奏与讲解各自独立</p></div>';
+  }
   function renderPlayer() {
     const root = $('#player-root');
     const p = state.player;
@@ -3604,11 +3662,13 @@
       '<div class="player-top"><button class="icon-btn" data-action="player-exit" aria-label="结束训练">' + icon('x') + '</button>' +
       '<div class="pt-title"><b>' + esc(p.title) + '</b><span id="pl-block"></span></div>' +
       '<div class="pt-tools">' +
+      '<button class="icon-btn vol-btn" data-action="player-volume" aria-label="伴奏与讲解音量" aria-pressed="false">' + icon('volume') + '</button>' +
       '<button class="icon-btn voice-btn' + (voiceRead() ? ' on' : '') + '" data-action="voice-read" aria-pressed="' + (voiceRead() ? 'true' : 'false') + '" aria-label="' + (voiceRead() ? '关闭语音跟读' : '开启语音跟读') + '">' + icon(voiceRead() ? 'voice' : 'voice-off') + '</button>' +
       '<button class="icon-btn music-btn' + (MUSIC.on ? ' on' : '') + '" data-action="music-toggle" aria-pressed="' + (MUSIC.on ? 'true' : 'false') + '" aria-label="' + (MUSIC.on ? '关闭训练音乐' : '开启训练音乐') + '">' + icon(MUSIC.on ? 'music' : 'music-off') + '</button>' +
       '<button class="icon-btn tv-full-btn" data-action="tv-fullscreen" aria-label="全屏显示">' + icon('tv') + '</button>' +
       '</div></div>' +
       '<div class="player-progress"><i id="pl-bar" style="width:0%"></i></div>' +
+      playerVolHTML() +
       '<div class="player-stage" id="pl-stage"></div>' +
       '<div id="pl-ctrl"></div></div>';
     renderPlayerStage();
@@ -6630,10 +6690,45 @@
       case 'music-vol': {
         const mv = clamp(Number(el.dataset.val) || 0, 0, 2);
         MUSIC.vol = mv;
-        try { localStorage.setItem(STORE_KEY + ':musicVol', String(mv)); } catch (err) { /* ignore */ }
+        MUSIC.level = MUSIC_VOL_PCT[mv];
+        try {
+          localStorage.setItem(STORE_KEY + ':musicVol', String(mv));
+          localStorage.setItem(STORE_KEY + ':musicPct', String(MUSIC.level));
+        } catch (err) { /* ignore */ }
         if (window.FitMusic) window.FitMusic.setVolume(musicVolume());
         renderView();
         toast('训练音乐音量：' + MUSIC_VOL_LABEL[mv]);
+        break;
+      }
+      case 'voice-vol': {
+        if (!window.FitVoice) break;
+        const vi = clamp(Number(el.dataset.val) || 0, 0, VOICE_VOLS.length - 1);
+        window.FitVoice.setVolume(VOICE_VOLS[vi]);
+        renderView();
+        const lbl = VOICE_VOL_LABEL[vi];
+        toast('讲解音量：' + lbl);
+        if (VOICE_VOLS[vi] > 0) window.FitVoice.say('讲解音量调到' + lbl + '。');
+        break;
+      }
+      case 'player-volume': {
+        const pan = document.getElementById('pl-vol');
+        if (!pan) break;
+        const opening = pan.hasAttribute('hidden');
+        if (opening) {
+          /* 打开时把滑杆同步成当前音量（可能刚在「我的」里改过） */
+          const ms = pan.querySelector('input[data-vol="music"]'), vs = pan.querySelector('input[data-vol="voice"]');
+          const mv = Math.round(musicVolume() * 100), vv = Math.round((window.FitVoice && window.FitVoice.volume ? window.FitVoice.volume() : 1) * 100);
+          if (ms) ms.value = String(mv);
+          if (vs) vs.value = String(vv);
+          const ml = pan.querySelector('[data-vol-val="music"]'), vl = pan.querySelector('[data-vol-val="voice"]');
+          if (ml) ml.textContent = mv + '%';
+          if (vl) vl.textContent = vv + '%';
+          pan.removeAttribute('hidden');
+          el.classList.add('on'); el.setAttribute('aria-pressed', 'true');
+        } else {
+          pan.setAttribute('hidden', '');
+          el.classList.remove('on'); el.setAttribute('aria-pressed', 'false');
+        }
         break;
       }
       case 'check-update':
@@ -6830,6 +6925,22 @@
     handleAction(el.dataset.action, el);
   });
 
+  /* 音量滑杆（播放器浮层里的伴奏 / 讲解）：拖动即时生效 */
+  document.addEventListener('input', function (e) {
+    const t = e.target;
+    if (!(t instanceof Element) || !t.matches || !t.matches('input[data-vol]')) return;
+    const kind = t.getAttribute('data-vol');
+    const val = clamp(Number(t.value) || 0, 0, 100);
+    if (kind === 'music') {
+      setMusicLevel(val);
+      const lab = t.parentNode ? t.parentNode.querySelector('[data-vol-val="music"]') : null;
+      if (lab) lab.textContent = val + '%';
+    } else if (kind === 'voice') {
+      if (window.FitVoice) window.FitVoice.setVolume(val / 100);
+      const lab = t.parentNode ? t.parentNode.querySelector('[data-vol-val="voice"]') : null;
+      if (lab) lab.textContent = val + '%';
+    }
+  });
   document.addEventListener('pointermove', function (e) {
     const tip = $('#bm-hover');
     if (!tip) return;
