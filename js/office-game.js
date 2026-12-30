@@ -461,8 +461,8 @@
     const pad = G.root.querySelector('.og-pad.' + side);
     if (!pad) return;
     pad.classList.remove('tap');
-    void pad.offsetWidth;
-    pad.classList.add('tap');
+    /* 下一帧再加回：避免同一帧内双押连按时的强制回流拖慢第二次判定 */
+    requestAnimationFrame(function () { if (G && pad.isConnected) pad.classList.add('tap'); });
   }
 
   /* ---------- 暂停 / 速度 / 音效 ---------- */
