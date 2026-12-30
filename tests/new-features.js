@@ -3,7 +3,7 @@
    B 详情页：肌群条 / 发力顺序 / 多角度切换联动
    C 音乐：开关 / 音量 / 跟练起拍 / 暂停恢复 / 休息变速 / 退出停止
    D 热更新：发现新版浮条 / 稍后提醒 / 一键更新（拦截 version.json 模拟新版本）
-   E 真实 SW 热更新：拷贝站点 → 部署 v4.7.1 → 检查更新 → 一键更新 → 自动刷新为新版 + 缓存 v27
+   E 真实 SW 热更新：拷贝站点 → 部署 v4.8.1 → 检查更新 → 一键更新 → 自动刷新为新版 + 缓存 v27
    F 移动端：390 宽无横向溢出（详情页 / 我的 / 更新浮条） */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -183,7 +183,7 @@ function waitPort(url, tries) {
       checkBtn: !!v.querySelector('[data-action="check-update"]')
     };
   });
-  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v4\.7\.0/.test(me.updateText) && me.checkBtn, me);
+  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v4\.8\.0/.test(me.updateText) && me.checkBtn, me);
 
   /* 音量切换 */
   await page.evaluate(() => document.querySelector('#view .music-card [data-action="music-vol"][data-val="0"]').click());
@@ -332,7 +332,7 @@ function waitPort(url, tries) {
   check('D 流程无控制台错误', errD.length === 0, errD.slice(0, 3));
   await ctxD.close();
 
-  /* ============ E 真实 Service Worker 热更新（拷贝站点 + 二次部署 v4.7.1） ============ */
+  /* ============ E 真实 Service Worker 热更新（拷贝站点 + 二次部署 v4.8.1） ============ */
   const tmpSite = path.join(os.tmpdir(), 'fitfree-update-site');
   try { fs.rmSync(tmpSite, { recursive: true, force: true }); } catch (e) { /* ignore */ }
   fs.cpSync(SRC, tmpSite, { recursive: true });
@@ -351,29 +351,29 @@ function waitPort(url, tries) {
     swReady = await pe.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration();
       const keys = await caches.keys();
-      return !!(reg && reg.active && navigator.serviceWorker.controller && keys.indexOf('fitfree-shell-v33') >= 0);
+      return !!(reg && reg.active && navigator.serviceWorker.controller && keys.indexOf('fitfree-shell-v34') >= 0);
     });
     if (!swReady) await sleep(200);
   }
   const e0 = await pe.evaluate(async () => ({ keys: await caches.keys(), ctrl: !!navigator.serviceWorker.controller }));
-  check('首次打开：SW v27 激活并接管，预缓存 fitfree-shell-v33', swReady && e0.keys.join() === 'fitfree-shell-v33' && e0.ctrl, e0);
+  check('首次打开：SW v27 激活并接管，预缓存 fitfree-shell-v34', swReady && e0.keys.join() === 'fitfree-shell-v34' && e0.ctrl, e0);
   const cachedN = await pe.evaluate(async () => {
-    const c = await caches.open('fitfree-shell-v33');
+    const c = await caches.open('fitfree-shell-v34');
     const ks = await c.keys();
     const names = ks.map((r) => r.url.split('/').pop().split('?')[0] || '/');
     return { n: ks.length, hasDetail: names.indexOf('anim-detail.js') >= 0, hasMusic: names.indexOf('music.js') >= 0, hasVoice: names.indexOf('voice.js') >= 0, hasVer: names.indexOf('version.json') >= 0 };
   });
   check('预缓存包含新资源（anim-detail.js / music.js / voice.js / version.json）', cachedN.n >= 17 && cachedN.hasDetail && cachedN.hasMusic && cachedN.hasVoice && cachedN.hasVer, cachedN);
 
-  /* 模拟线上二次部署：升到 4.7.1 / sw v27 */
+  /* 模拟线上二次部署：升到 4.8.1 / sw v27 */
   const bump = (file, from, to) => {
     const p = path.join(tmpSite, file);
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').split(from).join(to));
   };
-  bump('sw.js', "fitfree-shell-v33", "fitfree-shell-v34");
-  bump('sw.js', "const VERSION = '4.7.0'", "const VERSION = '4.7.1'");
-  fs.writeFileSync(path.join(tmpSite, 'version.json'), JSON.stringify({ version: '4.7.1', build: '2026-12-30', cache: 'fitfree-shell-v34', notes: ['热更新实测：v4.7.1 已发布'] }, null, 2));
-  bump('js/app.js', "const APP_VERSION = '4.7.0'", "const APP_VERSION = '4.7.1'");
+  bump('sw.js', "fitfree-shell-v34", "fitfree-shell-v35");
+  bump('sw.js', "const VERSION = '4.8.0'", "const VERSION = '4.8.1'");
+  fs.writeFileSync(path.join(tmpSite, 'version.json'), JSON.stringify({ version: '4.8.1', build: '2026-12-30', cache: 'fitfree-shell-v35', notes: ['热更新实测：v4.8.1 已发布'] }, null, 2));
+  bump('js/app.js', "const APP_VERSION = '4.8.0'", "const APP_VERSION = '4.8.1'");
 
   await pe.evaluate(() => { try { sessionStorage.setItem('fitfree.autoUpdate', String(Date.now())); } catch (e) {} location.hash = '#me'; });
   await sleep(500);
@@ -385,9 +385,9 @@ function waitPort(url, tries) {
       const reg = await navigator.serviceWorker.getRegistration();
       return { bar: (document.querySelector('#update-bar-root .update-bar') || {}).textContent || '', waiting: !!(reg && reg.waiting), card: (document.querySelector('#view .update-card') || {}).textContent || '' };
     }).catch(() => e1);
-    if (/4\.7\.1/.test(e1.bar) && e1.waiting) break;
+    if (/4\.8\.1/.test(e1.bar) && e1.waiting) break;
   }
-  check('检查更新 → 发现 v4.7.1：浮条 + 版本卡 + SW 进入 waiting', /发现新版本 v4\.7\.1/.test(e1.bar) && /热更新实测/.test(e1.bar) && e1.waiting && /一键更新/.test(e1.card), { bar: e1.bar, waiting: e1.waiting });
+  check('检查更新 → 发现 v4.8.1：浮条 + 版本卡 + SW 进入 waiting', /发现新版本 v4\.8\.1/.test(e1.bar) && /热更新实测/.test(e1.bar) && e1.waiting && /一键更新/.test(e1.card), { bar: e1.bar, waiting: e1.waiting });
 
   /* 一键更新：SKIP_WAITING → controllerchange → 自动刷新 */
   let navE = 0;
@@ -398,7 +398,7 @@ function waitPort(url, tries) {
     await sleep(200);
     updated = await pe.evaluate(() => {
       const c = document.querySelector('#view .update-card');
-      return !!(c && /v4\.7\.1/.test(c.textContent) && window.FitAnim && window.FitMusic && window.FIT_DETAIL && document.querySelectorAll('.dd-angle').length >= 0);
+      return !!(c && /v4\.8\.1/.test(c.textContent) && window.FitAnim && window.FitMusic && window.FIT_DETAIL && document.querySelectorAll('.dd-angle').length >= 0);
     }).catch(() => false);
   }
   await sleep(600);
@@ -411,7 +411,7 @@ function waitPort(url, tries) {
     detail: Object.keys(window.FIT_DETAIL || {}).length,
     music: !!window.FitMusic
   })).catch((e) => ({ err: e.message }));
-  check('一键更新 → 自动刷新为新版 v4.7.1（旧缓存清掉，只剩 fitfree-shell-v34）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v34' && e2.ctrl && /v4\.7\.1/.test(e2.card || '') && /v4\.7\.1/.test(e2.foot || '') && e2.detail === 87 && e2.music, { updated, navE, e2 });
+  check('一键更新 → 自动刷新为新版 v4.8.1（旧缓存清掉，只剩 fitfree-shell-v35）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v35' && e2.ctrl && /v4\.8\.1/.test(e2.card || '') && /v4\.8\.1/.test(e2.foot || '') && e2.detail === 87 && e2.music, { updated, navE, e2 });
   check('更新完成后不再提示新版本（浮条收起）', e2.bar === false, { bar: e2.bar });
   /* 更新后新资源完整可用：重新打开动作详情有多角度 */
   await pe.evaluate(() => { location.hash = '#ex/pushup-standard'; });

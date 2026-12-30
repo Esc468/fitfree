@@ -128,7 +128,7 @@ async function run(b, dev) {
     hint: getComputedStyle(document.querySelector('.rotate-hint')).display,
     pe: getComputedStyle(document.querySelector('.rotate-hint')).pointerEvents
   }));
-  check('横屏轻提示出现且不遮挡操作', landscape.hint === 'block' && landscape.pe === 'none', JSON.stringify(landscape));
+  check('横屏不再弹出任何遮挡提示（v4.8.0 全屏沉浸：取消横屏轻提示浮层）', landscape.hint === 'none', JSON.stringify(landscape));
 
   check('0 个 4xx/5xx', bad.length === 0, bad.slice(0, 4).join(' | '));
   check('0 控制台错误', errs.length === 0, errs.slice(0, 4).join(' | '));

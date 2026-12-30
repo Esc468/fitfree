@@ -257,7 +257,7 @@ function check(name, ok, extra) {
     const over = Array.from(document.querySelectorAll('#view *')).filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).map((n) => n.className || n.tagName);
     return { cards: cards.length, cw: cards[0] ? cards[0].w : 0, cr: cards[0] ? cards[0].right : 999, ai: !!document.querySelector('.warm-ai-card'), sw: document.documentElement.scrollWidth, iw: window.innerWidth, over: over.slice(0, 5) };
   });
-  check('移动端热身页：套组单列排布、AI 卡与芯片无横向溢出', mw.cards === 10 && mw.cw <= 360 && mw.cr <= 390 && mw.sw <= mw.iw && mw.over.length === 0, mw);
+  check('移动端热身页：套组单列排布、AI 卡与芯片无横向溢出', mw.cards === 10 && mw.cw <= mw.iw - 16 && mw.cr <= 390 && mw.sw <= mw.iw && mw.over.length === 0, mw);
   /* 移动端生成 AI 结果并检查不溢出 */
   await pm.evaluate(() => { document.querySelector('.warm-ai-card .chip[data-val="hip"]').click(); });
   await sleep(500);

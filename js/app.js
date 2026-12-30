@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.7.0';
+  const APP_VERSION = '4.8.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -3700,19 +3700,19 @@
   }
   window.addEventListener('popstate', onPopState);
 
-  /* ================= 左缘右滑「返回上一页」（全局手势，全部页面 / 弹层 / 播放器 / 游戏通用） =================
-     - 手指从屏幕左侧边缘（≤ EDGE_BACK.w 像素）起滑、向右横移超过阈值即触发「返回上一页」；
-       从屏幕中间起滑、纵向滑动、滑动距离不足都不会触发
-     - 跟手提示：左缘滑出返回胶囊，随手指右移渐显，达到阈值变为强调色；松手执行，未达阈值回弹隐藏
+  /* ================= 全屏手势：边缘内滑「返回上一页」（与手机系统手势同一套逻辑，全部页面通用） =================
+     - 界面里不出现任何返回按钮 / 提示胶囊：手指从屏幕左缘（≤ EDGE_BACK.w 像素）向内滑、越过阈值即静默返回上一页，
+       越过阈值时轻震一下（可在「我的 → 手机跟练体验」关闭）；未到阈值松手则什么都不发生
+     - 从屏幕中间起滑、纵向滑动、距离不足都不会触发，不打扰页面滚动与点按
      - 返回顺序：牛马一分钟等全屏游戏 → 弹窗 / 弹层 / 播放器（首次滑暂停、再滑退出）→ 首页器械训练子页 → 应用内上一页
-     - 桌面端鼠标在左缘按住右拖同样生效（方便预览与电视大屏遥控） */
-  const EDGE_BACK = { active: false, id: null, x0: 0, y0: 0, dx: 0, th: 64, w: 24, el: null, mouse: false };
+     - APK 里的系统手势（左右缘内滑 / 返回键）走同一个 handleBack；桌面端鼠标在左缘按住右拖同样生效 */
+  const EDGE_BACK = { active: false, id: null, x0: 0, y0: 0, dx: 0, th: 64, w: 24, mouse: false, ticked: false };
   function edgeMetrics() {
     const vw = window.innerWidth || 390;
     EDGE_BACK.w = vw > 900 ? 36 : 24;
     EDGE_BACK.th = Math.round(Math.min(96, Math.max(56, vw * 0.15)));
   }
-  /** 左缘右滑的统一返回：与页面上的返回按钮、Android 返回键保持同一套语义 */
+  /** 边缘内滑的统一返回：与 Android 返回键、系统手势保持同一套语义 */
   function gestureBack() {
     const game = window.FitOfficeGame;
     if (game && typeof game.isOpen === 'function' && game.isOpen()) { game.close(); return true; }
@@ -3735,32 +3735,13 @@
     return false;
   }
   function edgeBackInit() {
-    if (typeof document === 'undefined' || !document.body || document.getElementById('edge-back')) return;
-    const el = document.createElement('div');
-    el.id = 'edge-back';
-    el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<span class="eb-ico">' + icon('arrow-left') + '</span><span class="eb-txt">返回上一页</span>';
-    document.body.appendChild(el);
-    EDGE_BACK.el = el;
-    function paint() {
-      const p = Math.min(1, EDGE_BACK.dx / EDGE_BACK.th);
-      /* 0 → 阈值：胶囊从屏外整段滑入（阈值刚好整颗可见）；超过阈值后阻尼再右移一点作确认反馈 */
-      const bw = EDGE_BACK.bw || 120;
-      const off = p * bw + Math.max(0, EDGE_BACK.dx - EDGE_BACK.th) * 0.35;
-      el.style.transform = 'translate3d(calc(-100% + ' + off.toFixed(1) + 'px), -50%, 0)';
-      el.style.opacity = String(Math.min(1, 0.18 + p * 0.92));
-      el.classList.toggle('ready', EDGE_BACK.dx >= EDGE_BACK.th);
-    }
+    if (typeof document === 'undefined' || !document.body) return;
     function begin(x, y, id, mouse) {
       if (EDGE_BACK.active) return false;
       edgeMetrics();
       if (!(x >= 0 && x <= EDGE_BACK.w)) return false;
       EDGE_BACK.active = true; EDGE_BACK.id = id; EDGE_BACK.mouse = !!mouse;
-      EDGE_BACK.x0 = x; EDGE_BACK.y0 = y; EDGE_BACK.dx = 0;
-      EDGE_BACK.bw = el.offsetWidth || 120;
-      el.classList.remove('out');
-      el.style.transition = 'none';
-      paint();
+      EDGE_BACK.x0 = x; EDGE_BACK.y0 = y; EDGE_BACK.dx = 0; EDGE_BACK.ticked = false;
       document.body.classList.add('eb-drag');
       return true;
     }
@@ -3769,30 +3750,20 @@
       const dx = x - EDGE_BACK.x0, dy = y - EDGE_BACK.y0;
       if (Math.abs(dy) > 56 && Math.abs(dy) > dx * 1.25) { finish(false); return false; }   /* 以纵向滑动为主：不拦截滚动 */
       EDGE_BACK.dx = Math.max(0, dx);
-      paint();
-      return EDGE_BACK.dx > 4;
+      if (!EDGE_BACK.ticked && EDGE_BACK.dx >= EDGE_BACK.th) { EDGE_BACK.ticked = true; buzz(10); }   /* 越过阈值：像系统手势一样只轻震，不显示任何按钮 */
+      return EDGE_BACK.dx > 6;
     }
     function finish(done) {
       if (!EDGE_BACK.active) return;
       const fire = done !== false && EDGE_BACK.dx >= EDGE_BACK.th;
-      EDGE_BACK.active = false; EDGE_BACK.id = null; EDGE_BACK.mouse = false;
-      el.style.transition = '';
-      el.style.transform = '';
-      el.style.opacity = '';
-      el.classList.remove('ready');
-      el.classList.add('out');
-      void el.offsetWidth;
-      setTimeout(function () { el.classList.remove('out'); }, 260);
+      EDGE_BACK.active = false; EDGE_BACK.id = null; EDGE_BACK.mouse = false; EDGE_BACK.dx = 0;
       document.body.classList.remove('eb-drag');
-      if (fire) {
-        try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* 桌面浏览器无震动 */ }
-        gestureBack();
-      }
+      if (fire) gestureBack();
     }
     function inField(t) {
       return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]'));
     }
-    /* 触摸：左缘起滑 */
+    /* 触摸：左缘起滑（与系统手势一致：起手在边缘、向内横滑越过阈值才生效） */
     document.addEventListener('touchstart', function (e) {
       if (e.touches.length !== 1 || inField(e.target)) return;
       const t = e.touches[0];
@@ -4454,6 +4425,12 @@
   }
 
   function renderUpdateBar() {
+    renderUpdateBarInner();
+    const root = $('#update-bar-root');
+    /* 更新提示条出现时给 body 加 has-update：内容整体下压让位，提示条不遮盖顶栏与首屏 */
+    document.body.classList.toggle('has-update', !!(root && root.innerHTML));
+  }
+  function renderUpdateBarInner() {
     const root = $('#update-bar-root');
     if (!root) return;
     /* 本地离线版（APK / exe）：线上有更新时显示「下载新版」浮条；与在线热更新浮条互斥 */
@@ -7463,7 +7440,7 @@
   applyHash();
   if (state.tv) document.documentElement.setAttribute('data-tv', '1');
   renderAll();
-  edgeBackInit();   /* 左缘右滑返回上一页（全局手势） */
+  edgeBackInit();   /* 全屏手势：边缘内滑返回上一页（无按钮、静默，全部页面通用） */
   initMediaSession();   /* 手机锁屏 / 通知栏 / 电脑媒体键控制伴奏 */
   initCloud();   /* 云服务：处理登录回调、恢复会话、已登录则自动合并同步 */
   initCast();    /* 电视投影：投屏码配对与跨窗口遥控 */
