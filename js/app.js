@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.5.0';
+  const APP_VERSION = '4.6.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -127,6 +127,8 @@
     warmMins: 5,
     warmSeed: 0,
     warmAi: null,
+    /* 办公室轻健身：当前分类（all / pump / core / back / stretch） */
+    officeCat: 'all',
     bodySide: 'front',
     bodyPart: 'chest',
     bodyDemo: '',
@@ -1836,7 +1838,7 @@
       '<div class="hd-row hd-more"><span class="hd-label">' + icon('dots') + '发现</span>' +
         '<div class="hub-links">' +
         hubLink({ action: 'goto-rank', icon: 'target', title: '排行榜', sub: '姿势标准分 · 连续训练分' }) +
-        hubLink({ action: 'open-plan', id: 'office', icon: 'clock', title: '上班也能练', sub: '办公室久坐轻健身 · 椅子上的 4 个小动作' }) +
+        hubLink({ view: 'office', icon: 'clock', title: '上班也能练', sub: '1–2 分钟小锻炼 · 工位跟练游戏' }) +
         hubLink({ icon: 'book', title: '知识 · 计算', sub: '原理 · 误区 · 热量与饮食计算', view: 'knowledge' }) +
         hubLink({ icon: 'user', title: '我的', sub: '训练记录 · 身体打卡 · 主题 · 投屏', view: 'me' }) +
         '</div></div>' +
@@ -2943,6 +2945,133 @@
       '<div class="war-actions"><button class="btn btn-primary" data-action="warm-start-ai">' + icon('play') + '开始热身</button>' +
       '<button class="btn btn-ghost" data-action="warm-gen">' + icon('rotate') + '换一套</button></div></div>';
   }
+  /* ================= 办公室轻健身（久坐族）：1–2 分钟独立小锻炼 + 工位跟练游戏 ================= */
+  function officeGameHeroHTML() {
+    const O = window.FitOffice;
+    const best = O.best();
+    const note = function (side, top) {
+      return '<i class="om-demo-note ' + side + '" style="top:' + top + '%">勾</i>';
+    };
+    return '<section class="card om-hero" aria-label="牛马一分钟 工位跟练游戏">' +
+      '<div class="om-hero-copy">' +
+        '<span class="om-hero-tag">' + icon('bolt') + '工位跟练游戏 · 一局约 1 分半</span>' +
+        '<h2>牛马一分钟</h2>' +
+        '<p>看左右轨道落下的「勾」块，到判定线时点对应一侧（电脑按 A / L 或 ← / →）。双脚同步 → 左右交替 → 变奏挑战，共 ' + O.TOTAL_BEATS + ' 拍，坐在工位上就能把小腿泵醒。</p>' +
+        '<div class="om-hero-meta"><span>' + icon('timer') + '约 1 分 32 秒</span><span>' + icon('target') + '三档段位</span><span>' + icon('motion') + '手机点按 · 电脑键盘</span></div>' +
+        (best
+          ? '<span class="om-best">' + icon('flame') + '最佳 <b>' + best.score + '</b> / ' + O.TOTAL_BEATS + ' · ' + best.grade + ' 级' + (best.maxCombo ? ' · 最高连击 ' + best.maxCombo : '') + '</span>'
+          : '<span class="om-best">还没玩过 · 先来一局试试手速</span>') +
+      '</div>' +
+      '<div class="om-hero-play">' +
+        '<div class="om-demo" aria-hidden="true">' +
+          '<div class="om-demo-steps"><span class="on">01 双脚同步</span><i></i><span>02 左右交替</span><i></i><span>03 变奏挑战</span></div>' +
+          '<div class="om-demo-num"><b>42</b><em>/ ' + O.TOTAL_BEATS + '</em></div>' +
+          '<div class="om-demo-cmd">放下</div>' +
+          '<div class="om-demo-lanes">' +
+            '<div class="om-demo-lane l"><b>L · 左脚</b><div class="om-demo-track">' + note('l', 8) + note('l', 62) + '<i class="om-demo-bar"></i></div></div>' +
+            '<div class="om-demo-lane r"><b>R · 右脚</b><div class="om-demo-track">' + note('r', 32) + note('r', 80) + '<i class="om-demo-bar"></i></div></div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="btn btn-primary om-hero-btn" data-action="office-game-open">' + icon('play') + '开始「牛马一分钟」</button>' +
+        '<span class="om-hero-note">跟着轨道节奏勾脚 ' + O.TOTAL_BEATS + ' 次 · 离线可玩</span>' +
+      '</div>' +
+    '</section>';
+  }
+  function officeCardHTML(s) {
+    const O = window.FitOffice;
+    const label = O.durLabel(s);
+    const kind = s.cat === 'pump' ? '泵血' : s.cat === 'back' ? '体态' : s.cat === 'stretch' ? '拉伸' : '力量';
+    const steps = s.items.map(function (it) {
+      if (it.rest != null) return '<i class="om-rest">歇 ' + it.rest + ' 秒</i>';
+      const ex = exMap[it.ex];
+      return '<b>' + (ex ? ex.name : it.ex) + ' <em>' + it.sec + ' 秒</em></b>';
+    }).join('');
+    return '<article class="card om-card" data-cat="' + s.cat + '">' +
+      '<div class="om-card-top"><span class="om-dur">' + icon('clock') + label + '</span><span class="om-kind">' + kind + '</span></div>' +
+      '<h3>' + s.name + '</h3>' +
+      '<p class="om-label">' + icon('target') + s.label + '</p>' +
+      '<div class="om-flow">' + steps + '</div>' +
+      '<p class="om-tip-line">' + icon('bulb') + s.tip + '</p>' +
+      '<div class="om-actions">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="office-start" data-id="' + s.id + '">' + icon('play') + '开始 · ' + label + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="open-ex" data-id="' + s.ex + '">' + icon('swap') + '看示范</button>' +
+      '</div>' +
+    '</article>';
+  }
+  function viewOffice() {
+    const O = window.FitOffice;
+    if (!O) return topbar({ eyebrow: '办公室轻健身', title: '上班也能练', sub: '数据加载中…', right: '' }) + footNote();
+    const cat = O.CATS.some(function (c) { return c.key === state.officeCat; }) ? state.officeCat : 'all';
+    const chips = O.CATS.map(function (c) {
+      return '<button type="button" class="chip' + (cat === c.key ? ' active' : '') + '" data-action="office-cat" data-val="' + c.key + '">' + c.label + '</button>';
+    }).join('');
+    const cards = O.list(cat).map(officeCardHTML).join('');
+    return topbar({
+      eyebrow: '办公室轻健身 · 久坐族',
+      title: '上班也能练：1–2 分钟，坐着就能做',
+      sub: '不用换衣服、不占地方；把久坐拆成一截一截的小锻炼，再忙也能抽 1 分钟。',
+      right: '<span class="pill accent">' + icon('clock') + O.SESSIONS.length + ' 个 1–2 分钟小锻炼</span>'
+    }) +
+      '<button type="button" class="train-back" data-action="nav" data-view="home">' + icon('arrow-left') + '<span>返回首页</span><small>办公室轻健身</small></button>' +
+      officeGameHeroHTML() +
+      '<div class="om-sec"><h2><span class="dot"></span>选一个，1–2 分钟做完就走</h2><span>点「开始」直接跟练 · 点「看示范」看动作详解</span></div>' +
+      '<div class="chips om-chips">' + chips + '</div>' +
+      '<div class="om-grid">' + (cards || '<div class="empty"><b>这个分类下暂时没有小锻炼</b>换个分类看看</div>') + '</div>' +
+      '<div class="card om-tip-card"><b>' + icon('bulb') + '久坐小提示</b><ul>' +
+        '<li>每坐 1 小时起来做 1 个 1 分钟小锻炼，比攒到晚上猛练 30 分钟更管用。</li>' +
+        '<li>坐着做的时候腰背挺直、不憋气；膝盖或腰有不适就减小幅度或跳过。</li>' +
+        '<li>想跟节奏练，直接开上面的「牛马一分钟 · 工位跟练」：跟着轨道勾脚 ' + O.TOTAL_BEATS + ' 次。</li>' +
+      '</ul></div>' +
+      footNote();
+  }
+  function startOfficeMini(id) {
+    const O = window.FitOffice;
+    const s = O && O.byId(id);
+    if (!s) return;
+    const queue = [];
+    s.items.forEach(function (it) {
+      if (it.rest != null) {
+        queue.push({ type: 'rest', sec: it.rest, name: '休息', sub: '松一下脚踝，准备下一组', cues: [] });
+        return;
+      }
+      const ex = exMap[it.ex];
+      if (!ex) return;
+      const sec = Math.max(15, Number(it.sec) || 30);
+      queue.push({ type: 'ex', sec: sec, exId: ex.id, name: ex.name, sub: '第 ' + (queue.filter(function (q) { return q.type === 'ex'; }).length + 1) + ' 组 · ' + ex.targets, cues: ex.cues.slice(0, 2) });
+    });
+    if (!queue.length) return;
+    startSession({ title: s.name + ' · ' + O.durLabel(s), queue: queue, rate: 3.5, theme: 'teal', meta: { kind: 'office-mini', id: s.id } });
+  }
+  function recordOfficeGame(r) {
+    if (!r) return;
+    const sec = Math.max(30, Math.round(r.elapsedSec || 92));
+    const minutes = Math.max(1, Math.round(sec / 60));
+    const kcal = Math.max(1, Math.round((sec / 60) * 3.5));
+    const rec = {
+      id: 'r' + Date.now(), name: '工位跟练游戏 · 勾脚 ' + (r.score || 0) + '/' + (r.total || 100),
+      date: Date.now(), minutes: minutes, kcal: kcal, workSec: sec, elapsedSec: sec
+    };
+    state.records.push(rec);
+    saveState();
+    cloudPushRecord(rec);
+    renderSidebar();
+    if (state.view === 'office') renderView();
+  }
+  function openOfficeGame() {
+    const H = window.FitOfficeGame;
+    if (!H || H.isOpen()) return;
+    beep(880, 0.06);
+    const res = H.open({
+      onFinish: function (r) { recordOfficeGame(r); },
+      onClose: function () {
+        if (state.view === 'office') renderView();
+        if (location.hash === '#office/game') {
+          try { history.replaceState(null, '', location.pathname + location.search + '#office'); } catch (err) { /* ignore */ }
+        }
+      }
+    });
+    if (!res) toast('游戏加载中，请稍后再试');
+  }
   function viewWarm() {
     const W = window.FitWarm;
     const eq = equipKey();
@@ -3847,7 +3976,8 @@
     else if (meta.kind === 'warm-ai' && window.FitWarm) {
       state.warmAi = window.FitWarm.ai({ areas: meta.areas, mins: meta.mins, equip: meta.equip, seed: meta.seed });
       startWarmAi();
-    } else startExercise(meta.id);
+    } else if (meta.kind === 'office-mini' && window.FitOffice) startOfficeMini(meta.id);
+    else startExercise(meta.id);
   }
   function leavePlayerTo(view) {
     stopTimer();
@@ -4745,6 +4875,7 @@
     else if (state.view === 'combo') v.innerHTML = viewCombo();
     else if (state.view === 'motion') v.innerHTML = viewMotion();
     else if (state.view === 'warm') v.innerHTML = viewWarm();
+    else if (state.view === 'office') v.innerHTML = viewOffice();
     else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
     else v.innerHTML = viewMe();
     if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
@@ -4760,7 +4891,8 @@
     renderModal();
   }
   function nav(view, sub) {
-    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm') view = 'home';
+    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office') view = 'home';
+    if (window.FitOfficeGame && window.FitOfficeGame.isOpen()) window.FitOfficeGame.close();   /* 离开页面时收起工位游戏 */
     if (SPEAK_GUIDE) stopVoiceAll();
     if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
     stopMirror(true);
@@ -6214,6 +6346,16 @@
       case 'start-plan':
         if (planMap[el.dataset.id]) { beep(880, 0.06); startPlan(el.dataset.id); }
         break;
+      case 'office-cat':
+        state.officeCat = el.dataset.val || 'all';
+        renderView();
+        break;
+      case 'office-start':
+        if (window.FitOffice && window.FitOffice.byId(el.dataset.id)) { beep(880, 0.06); startOfficeMini(el.dataset.id); }
+        break;
+      case 'office-game-open':
+        openOfficeGame();
+        break;
       case 'warm-area': {
         const k = el.dataset.val;
         if (!window.FitWarm || !window.FitWarm.AREAS[k]) break;
@@ -7096,6 +7238,11 @@
     }
     else if (v === 'cast') { state.modal = { kind: 'cast' }; return true; }
     else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo' || v === 'motion') { state.view = v; state.homeSub = ''; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
+    else if (v === 'office') {
+      state.view = 'office'; state.homeSub = ''; state.sheetStack = [];
+      if (arg === 'game') pendingPlay = { kind: 'office-game' };
+      ok = true;
+    }
     else if (v === 'warm') { state.view = 'warm'; state.sheetStack = []; if (arg && window.FitWarm && window.FitWarm.byId(arg)) state.sheetStack = [{ type: 'warm', id: arg }]; ok = true; }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
@@ -7115,7 +7262,9 @@
     if (!pendingPlay) return;
     const m = pendingPlay;
     pendingPlay = null;
-    if (m.kind === 'plan') startPlan(m.id); else if (m.kind === 'ex') startExercise(m.id);
+    if (m.kind === 'plan') startPlan(m.id);
+    else if (m.kind === 'ex') startExercise(m.id);
+    else if (m.kind === 'office-game') openOfficeGame();
   }
   window.addEventListener('hashchange', function () {
     if (applyHash()) { renderAll(); runPendingPlay(); window.scrollTo(0, 0); }

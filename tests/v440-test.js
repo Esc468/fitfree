@@ -97,13 +97,13 @@ const homeBack = async (p) => {
   check('发现芯片「排行榜」→ 体感页并滚到排行榜卡片', rk.motion && rk.card && rk.top < rk.ih && rk.top > -200, rk);
   await homeBack(page);
 
-  /* 发现芯片：上班也能练 → 课程详情弹层 */
-  await page.evaluate(() => document.querySelector('.hd-more .hub-link[data-action="open-plan"]').click());
+  /* 发现芯片：上班也能练 → 办公室轻健身页（牛马一分钟 + 11 个 1–2 分钟小锻炼） */
+  await page.evaluate(() => document.querySelector('.hd-more .hub-link[data-view="office"]').click());
   await sleep(700);
-  const off = await page.evaluate(() => { const sh = document.querySelector('.sheet'); return { open: !!sh, txt: sh ? sh.textContent.replace(/\s+/g, '').slice(0, 60) : '' }; });
-  check('发现芯片「上班也能练」→ 打开办公室课程详情弹层', off.open && /办公室|久坐/.test(off.txt), off.txt);
-  await page.evaluate(() => { const c = document.querySelector('.sheet [data-action="close-sheet"]'); if (c) c.click(); });
-  await sleep(400);
+  const off = await page.evaluate(() => ({ view: !!document.querySelector('#view .om-hero'), cards: document.querySelectorAll('.om-card').length, title: (document.querySelector('#view .topbar') || {}).textContent || '' }));
+  check('发现芯片「上班也能练」→ 进入办公室轻健身页（牛马一分钟 + 11 个 1–2 分钟小锻炼）', off.view && off.cards === 11 && /上班也能练/.test(off.title) && /1–2 分钟/.test(off.title), { cards: off.cards });
+  await page.evaluate(() => { const b = document.querySelector('.train-back'); if (b) b.click(); });
+  await sleep(500);
 
   /* 饮食一行 → 饮食搭配页 */
   await page.evaluate(() => document.querySelector('.hd-diet .home-diet').click());

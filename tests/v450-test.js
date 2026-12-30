@@ -3,7 +3,7 @@
    B 音量 UI：我的页语音卡 4 档 + 音乐卡 3 档、播放器顶栏音量浮层（伴奏/讲解两根滑杆，实时生效 + 持久化）
    C 体感：引擎版本 4.2、frameCheck 构图教练（ok/far/close/left/right/none，画幅无关）、页面小窗骨架叠加 + 构图标签 + 样式
    D 移动端 390：无横向溢出、小窗宽度合理
-   E 版本号 / SW 缓存名 / 预缓存 23 项（含 js/voice.js）
+   E 版本号 / SW 缓存名 / 预缓存 27 项（含 js/voice.js / js/office.js）
    运行前提：仓库根目录起静态服务，FIT_BASE 指向 index.html */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -71,8 +71,8 @@ function ttsStub(opts) {
     const items = (arr.match(/['"][^'"]+['"]/g) || []).map((s) => s.slice(1, -1).replace(/^\.\//, ''));
     return { v: vj.version, cache: cache, swVer: ver, items: items, voice: items.indexOf('js/voice.js'), app: (window.FitApp && window.FitApp.version) || '' };
   });
-  check('版本 4.5.0 / SW 缓存名 fitfree-shell-v29', meta.v === '4.5.0' && meta.cache === 'fitfree-shell-v29', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
-  check('SW 预缓存 23 项且包含 js/voice.js / js/motion.js', meta.items.length === 23 && meta.voice > -1 && meta.items.indexOf('js/motion.js') > -1, { n: meta.items.length, voice: meta.voice });
+  check('版本 4.6.0 / SW 缓存名 fitfree-shell-v30', meta.v === '4.6.0' && meta.cache === 'fitfree-shell-v30', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
+  check('SW 预缓存 27 项且包含 js/voice.js / js/motion.js', meta.items.length === 27 && meta.voice > -1 && meta.items.indexOf('js/motion.js') > -1, { n: meta.items.length, voice: meta.voice });
 
   /* ---------- A 语音引擎 API / 音量 / 队列 ---------- */
   const a = await page.evaluate(() => {

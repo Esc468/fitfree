@@ -103,13 +103,13 @@ function check(name, ok, extra) {
   check('快捷入口「排行榜」→ 体感页并滚到排行榜卡片', rk.motion && rk.card && rk.top < rk.ih && rk.top > -200, rk);
   await home();
 
-  /* 上班也能练：打开办公室课程详情弹层 */
-  await page.evaluate(() => { const b = document.querySelector('.hub-link[data-action="open-plan"]'); if (b) b.click(); });
+  /* 上班也能练：进入办公室轻健身页（牛马一分钟 + 11 个 1–2 分钟独立小锻炼） */
+  await page.evaluate(() => { const b = document.querySelector('.hub-link[data-view="office"]'); if (b) b.click(); });
   await sleep(700);
-  const off = await page.evaluate(() => { const sh = document.querySelector('.sheet'); return { open: !!sh, txt: sh ? sh.textContent.replace(/\s+/g, '').slice(0, 80) : '' }; });
-  check('快捷入口「上班也能练」→ 打开办公室课程详情', off.open && /办公室|久坐/.test(off.txt), off.txt);
-  await page.evaluate(() => { const c = document.querySelector('.sheet [data-action="close-sheet"]'); if (c) c.click(); });
-  await sleep(400);
+  const off = await page.evaluate(() => ({ view: !!document.querySelector('#view .om-hero'), cards: document.querySelectorAll('.om-card').length, title: (document.querySelector('#view .topbar') || {}).textContent || '' }));
+  check('快捷入口「上班也能练」→ 进入办公室轻健身页（牛马一分钟 + 11 个 1–2 分钟小锻炼）', off.view && off.cards === 11 && /上班也能练/.test(off.title) && /1–2 分钟/.test(off.title), { cards: off.cards });
+  await page.evaluate(() => { const b = document.querySelector('.train-back'); if (b) b.click(); });
+  await sleep(500);
 
   await page.evaluate(() => { const b = document.querySelector('.hub-link[data-view="me"]'); if (b) b.click(); });
   await sleep(700);
