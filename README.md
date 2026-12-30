@@ -283,14 +283,14 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 
 ```js
 // sw.js
-const CACHE = 'fitfree-shell-v20';  // 每次改动资源后 +1（发版脚本自动递增）
-const VERSION = '3.3.0';            // 与 version.json / js/app.js 保持一致
+const CACHE = 'fitfree-shell-v21';  // 每次改动资源后 +1（发版脚本自动递增）
+const VERSION = '3.3.1';            // 与 version.json / js/app.js 保持一致
 
 // js/app.js
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.3.1';
 
 // version.json
-{ "version": "3.3.0", "build": "2026-12-30", "notes": ["这次更新的一句话说明"] }
+{ "version": "3.3.1", "build": "2026-12-30", "notes": ["这次更新的一句话说明"] }
 ```
 
 - 新 Service Worker 安装完成后**不会自动接管**，而是停在等待状态，等页面发来 `{ type: 'SKIP_WAITING' }`（或用户点「立即更新」/ 切后台自动更新）才激活；首次安装没有旧 SW 时会自然激活。

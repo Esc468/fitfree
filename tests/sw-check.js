@@ -1,4 +1,4 @@
-/* SW v20：注册、预缓存清单（含 anim-detail.js / music.js / voice.js / version.json）、离线打开 */
+/* SW v21：注册、预缓存清单（含 anim-detail.js / music.js / voice.js / version.json）、离线打开 */
 const puppeteer = require('puppeteer-core');
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const BASE = 'http://127.0.0.1:8089/index.html';
