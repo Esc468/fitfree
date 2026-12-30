@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.8.0';
+  const APP_VERSION = '4.9.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -130,6 +130,8 @@
     /* 办公室轻健身：当前分类（all / pump / core / back / stretch）/ 当前选中的牛马一分钟小游戏 */
     officeCat: 'all',
     officeGame: 'pump',
+    /* 体态训练 · 颈部舒缓：当前选中的舒缓流程（stiff 落枕 / wind 受风 / desk 低头族 / sleep 睡前） */
+    postureCase: 'stiff',
     bodySide: 'front',
     bodyPart: 'chest',
     bodyDemo: '',
@@ -308,6 +310,7 @@
       if (data.warmMins === 3 || data.warmMins === 5 || data.warmMins === 8) state.warmMins = data.warmMins;
       if (typeof data.warmSeed === 'number' && data.warmSeed >= 0) state.warmSeed = Math.round(data.warmSeed);
       if (typeof data.officeGame === 'string' && window.FitOffice && window.FitOffice.GAMES.some(function (g) { return g.id === data.officeGame; })) state.officeGame = data.officeGame;
+      if (typeof data.postureCase === 'string' && window.FitPosture && window.FitPosture.byId(data.postureCase)) state.postureCase = data.postureCase;
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -323,7 +326,7 @@
         motionMode: state.motionMode, motionBest: state.motionBest,
         guideMode: state.guideMode, motionForm: state.motionForm, nickname: state.nickname,
         warmAreas: state.warmAreas, warmMins: state.warmMins, warmSeed: state.warmSeed,
-        officeGame: state.officeGame
+        officeGame: state.officeGame, postureCase: state.postureCase
       }));
     } catch (err) { /* ignore */ }
   }
@@ -2796,6 +2799,7 @@
     if (top.type === 'ex' && exMap[top.id]) root.innerHTML = exerciseSheetHTML(exMap[top.id]);
     else if (top.type === 'plan' && planMap[top.id]) root.innerHTML = planSheetHTML(planMap[top.id]);
     else if (top.type === 'warm' && window.FitWarm && window.FitWarm.byId(top.id)) root.innerHTML = warmSheetHTML(window.FitWarm.byId(top.id));
+    else if (top.type === 'posture' && window.FitPosture && window.FitPosture.byId(top.id)) root.innerHTML = postureSheetHTML(window.FitPosture.byId(top.id));
     else if (top.type === 'install') root.innerHTML = installGuideSheetHTML();
     else if (top.type === 'login') root.innerHTML = loginSheetHTML();
     else if (top.type === 'apply') root.innerHTML = applySheetHTML();
@@ -3112,6 +3116,7 @@
       right: '<span class="pill accent">' + icon('flame') + '当前器械 · ' + eqName + '</span>'
     }) +
       '<button type="button" class="train-back" data-action="nav" data-view="home">' + icon('arrow-left') + '<span>返回首页</span><small>热身指导</small></button>' +
+      postureEntryHTML() +
       '<section class="card warm-ai-card">' +
       '<div class="wac-head"><span class="wac-ico">' + icon('sparkle') + '</span><div><b>AI 定制热身 · 自选部位</b><p>部位可多选：选肩颈 + 腰背就重点活动这两处；不选则按全身安排。时长和器械跟着你的选择走。</p></div></div>' +
       '<div class="warm-row"><span class="warm-row-label">部位</span><div class="chips">' + areaChips + '</div></div>' +
@@ -3169,6 +3174,143 @@
     startSession({ title: r.name, queue: q, rate: 3.6, theme: 'amber', meta: { kind: 'warm-ai', seed: r.seed, areas: r.areas.slice(), mins: r.mins, equip: r.equip } });
   }
 
+  /* ================= 体态训练 · 颈部舒缓 + 按摩小诀窍（js/posture.js） ================= */
+  function postureEntryHTML() {
+    const P = window.FitPosture;
+    if (!P) return '';
+    return '<button type="button" class="pt-entry" data-action="nav" data-view="posture">' +
+      '<span class="pte-ico">' + icon('heart') + '</span>' +
+      '<span class="pte-main"><b>体态训练 · 颈部舒缓手册</b><small>落枕 / 睡觉受风 / 低头僵硬：3–5 分钟跟练 + ' + P.ACU.length + ' 个按摩小诀窍 + 就医信号</small></span>' +
+      '<span class="pte-go">进去看看' + icon('arrow-right') + '</span></button>';
+  }
+  function postureManualText() {
+    const P = window.FitPosture;
+    if (!P) return '';
+    const lines = ['【自在练 FitFree · 颈部舒缓按摩小诀窍】', ''];
+    P.ACU.forEach(function (a, i) {
+      lines.push((i + 1) + '. ' + a.name + '（' + a.tag + '）');
+      lines.push('   在哪：' + a.where);
+      lines.push('   怎么按：' + a.how);
+      lines.push('   感觉：' + a.feel);
+      lines.push('   注意：' + a.care);
+    });
+    lines.push('', '【手法小窍门】');
+    P.TIPS.forEach(function (t, i) { lines.push((i + 1) + '. ' + t.title + '：' + t.text); });
+    lines.push('', '【这些情况先去医院】');
+    P.REDFLAGS.forEach(function (r, i) { lines.push((i + 1) + '. ' + r); });
+    return lines.join('\n');
+  }
+  function postureStepsHTML(f) {
+    return '<ol class="pt-steps">' + f.items.map(function (it, i) {
+      const ex = it.ex ? exMap[it.ex] : null;
+      return '<li class="pt-step"><span class="pt-step-no">' + (i + 1) + '</span>' +
+        '<div class="pt-step-main"><b>' + esc(it.name) + '<em>' + it.sec + ' 秒</em></b>' +
+        '<span>' + esc(it.sub || '') + '</span>' +
+        (ex ? '<button type="button" class="pt-step-ex" data-action="open-ex" data-id="' + ex.id + '">' + icon('play') + '看「' + ex.name + '」动态示范</button>' : '') +
+        '</div></li>';
+    }).join('') + '</ol>';
+  }
+  function postureCardHTML(f) {
+    const P = window.FitPosture;
+    return '<button type="button" class="pt-card tone-' + f.tone + (state.postureCase === f.id ? ' on' : '') + '" data-action="open-posture" data-id="' + f.id + '">' +
+      '<span class="ptc-top"><span class="ptc-ico">' + icon(f.icon) + '</span><span class="ptc-meta">' + P.flowMins(f) + ' 分钟 · ' + f.items.length + ' 步</span></span>' +
+      '<b class="ptc-name">' + f.name + '</b>' +
+      '<span class="ptc-case">' + f.caseName + '</span>' +
+      '<span class="ptc-intro">' + esc(f.intro) + '</span>' +
+      '<span class="ptc-go">看流程 · 开始舒缓' + icon('arrow-right') + '</span></button>';
+  }
+  function acuCardHTML(a) {
+    return '<div class="acu-card">' +
+      '<div class="acu-head"><b>' + a.name + '</b><span class="acu-tag">' + a.tag + '</span></div>' +
+      '<dl class="acu-dl">' +
+      '<div><dt>在哪</dt><dd>' + a.where + '</dd></div>' +
+      '<div><dt>怎么按</dt><dd>' + a.how + '</dd></div>' +
+      '<div><dt>感觉</dt><dd>' + a.feel + '</dd></div>' +
+      '<div class="acu-care"><dt>注意</dt><dd>' + a.care + '</dd></div>' +
+      '</dl></div>';
+  }
+  function viewPosture() {
+    const P = window.FitPosture;
+    if (!P) return topbar({ eyebrow: '体态训练', title: '颈部舒缓', sub: '数据加载中…', right: '' }) + footNote();
+    const sel = P.pickFor(state.postureCase);
+    const cases = P.FLOWS.map(function (f) {
+      const on = f.id === sel.id;
+      return '<button type="button" class="pt-case' + (on ? ' active' : '') + '" data-action="posture-case" data-val="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="ptc-ico">' + icon(f.icon) + '</span><span class="ptcn"><b>' + f.short + '</b><small>' + f.caseName.split(' · ')[1] + '</small></span></button>';
+    }).join('');
+    const hero = '<section class="card pt-hero tone-' + sel.tone + '">' +
+      '<div class="pt-hero-main">' +
+      '<span class="pt-hero-tag">' + icon('heart') + '当前情况 · ' + sel.caseName + '</span>' +
+      '<h2>' + sel.name + ' · 约 ' + P.flowMins(sel) + ' 分钟</h2>' +
+      '<p>' + esc(sel.intro) + '</p>' +
+      '<div class="pt-hero-meta"><span>' + icon('timer') + sel.items.length + ' 个步骤 · 共 ' + P.flowSec(sel) + ' 秒</span><span>' + icon('body') + '坐着站着都能做 · 无需器械</span></div>' +
+      '<div class="pt-hero-actions"><button type="button" class="btn btn-primary" data-action="posture-start" data-id="' + sel.id + '">' + icon('play') + '开始舒缓</button>' +
+      '<button type="button" class="btn btn-ghost" data-action="open-posture" data-id="' + sel.id + '">' + icon('list') + '先看步骤</button></div>' +
+      '</div>' +
+      '<div class="pt-hero-side"><b>' + icon('bulb') + '1 分钟自测：你更像哪一种？</b><ul>' +
+      '<li><span>落枕</span>醒来就卡住，往一侧转头就痛</li>' +
+      '<li><span>受风</span>后颈发紧发凉，吹空调 / 湿头发睡醒后加重</li>' +
+      '<li><span>低头族</span>下午开始发僵，肩上像背了石头</li>' +
+      '<li><span>睡前</span>不太痛但整天紧，想把肩颈松开好入睡</li>' +
+      '</ul><em>拿不准就先做「落枕急救」，动作最温和；所有流程都只在不痛的范围内活动。</em></div>' +
+      '</section>';
+    return topbar({
+      eyebrow: '体态训练 · 颈部舒缓',
+      title: '脖子僵了，先松一松，再慢慢动',
+      sub: '落枕 / 睡觉受风 / 低头僵硬：先选情况，跟着 3–5 分钟流程做；下面这本手册记着不用去医院的按摩小诀窍',
+      right: '<span class="pill accent">' + icon('heart') + '无需器械 · 坐着就能做</span>'
+    }) +
+      '<button type="button" class="train-back" data-action="nav" data-view="home">' + icon('arrow-left') + '<span>返回首页</span><small>体态训练 · 颈部舒缓</small></button>' +
+      '<div class="pt-cases">' + cases + '</div>' + hero +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>颈部舒缓流程</h2><span>' + P.FLOWS.length + ' 套 · 点开看步骤或直接开始</span></div>' +
+      '<div class="pt-grid">' + P.FLOWS.map(postureCardHTML).join('') + '</div>' +
+      '<div class="hub-sec-head pt-manual-head"><h2><span class="dot"></span>按摩小诀窍 · 手册</h2>' +
+      '<button type="button" class="pt-copy" data-action="posture-print">' + icon('add-square') + '复制手册到备忘录</button></div>' +
+      '<div class="acu-grid">' + P.ACU.map(acuCardHTML).join('') + '</div>' +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>手法小窍门 · 日常护理</h2><span>' + P.TIPS.length + ' 条 · 不用去医院</span></div>' +
+      '<div class="pt-tips">' + P.TIPS.map(function (t) {
+        return '<div class="pt-tip"><span class="ptt-ico">' + icon(t.icon) + '</span><div><b>' + t.title + '</b><p>' + t.text + '</p></div></div>';
+      }).join('') + '</div>' +
+      '<div class="card pt-warn"><b>' + icon('alert') + '这些情况别自己按，先去医院</b><ul>' + P.REDFLAGS.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>' +
+      '<p class="pt-warn-note">以上是日常自我舒缓的护理建议，不能替代医生诊断；症状明显、反复发作或伴有麻木无力时请及时就医。</p></div>' +
+      footNote();
+  }
+  function postureSheetHTML(f) {
+    const P = window.FitPosture;
+    const toneCls = ' tone-' + f.tone;
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(f.name) + ' 舒缓流程">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">颈部舒缓</span><span class="pill accent">约 ' + P.flowMins(f) + ' 分钟</span></div>' +
+      '<div class="sheet-scroll">' +
+      '<div class="pt-sheet-hero' + toneCls + '"><span class="ptc-ico">' + icon(f.icon) + '</span><div><b>' + f.name + '</b><span>' + f.caseName + '</span>' +
+      '<div class="wsh-tags"><span class="wsh-tag">' + f.items.length + ' 个步骤 · 共 ' + P.flowSec(f) + ' 秒</span><span class="wsh-tag">无需器械</span></div></div></div>' +
+      '<p class="plan-desc">' + esc(f.intro) + '</p>' +
+      '<div class="plan-suit">' + icon('info') + '<div><b>舒缓提示：</b>' + f.tips.join(' ') + '</div></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('list') + '</span>跟练步骤<span class="h-count">' + f.items.length + ' 个步骤 · 跟着计时器做</span></h4>' + postureStepsHTML(f) + '</div>' +
+      '</div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>' + f.name + '</b><span>约 ' + P.flowMins(f) + ' 分钟 · ' + f.items.length + ' 个步骤</span></div>' +
+      '<button class="btn btn-primary" data-action="posture-start" data-id="' + f.id + '">' + icon('play') + '开始舒缓</button></div>' +
+      '</div></div>';
+  }
+  function postureQueue(f) {
+    const q = [];
+    (f.items || []).forEach(function (it) {
+      const ex = it.ex ? exMap[it.ex] : null;
+      const step = { type: 'ex', sec: Math.max(15, Number(it.sec) || 30), name: it.name, sub: it.sub || '', cues: (it.cues || []).slice(0, 3) };
+      if (ex) step.exId = ex.id;
+      q.push(step);
+    });
+    return q;
+  }
+  function startPostureFlow(id) {
+    const P = window.FitPosture;
+    const f = P && P.byId(id);
+    if (!f) return;
+    const q = postureQueue(f);
+    if (!q.length) return;
+    startSession({ title: '颈部舒缓 · ' + f.name, queue: q, rate: 2.6, theme: 'lime', meta: { kind: 'posture', id: f.id } });
+  }
+
   /* ================= 知识 ================= */
   function viewKnowledge() {
     const tabs = [
@@ -3189,7 +3331,7 @@
       title: '懂原理，才不会被「7 天瘦 10 斤」割韭菜',
       sub: '减脂餐 / 增肌餐搭配 + 12 张知识卡 + 热量计算器 + 5 道小测，全部围绕可持续的身材管理',
       right: ''
-    }) + '<div class="subtabs">' + tabs + '</div><div id="k-body">' + body + '</div>' + footNote();
+    }) + postureEntryHTML() + '<div class="subtabs">' + tabs + '</div><div id="k-body">' + body + '</div>' + footNote();
   }
 
   function knowledgeCardsHTML() {
@@ -4100,6 +4242,7 @@
     if (!meta) { exitPlayer(); return; }
     if (meta.kind === 'plan') startPlan(meta.id);
     else if (meta.kind === 'warm') startWarmRoutine(meta.id);
+    else if (meta.kind === 'posture') startPostureFlow(meta.id);
     else if (meta.kind === 'warm-ai' && window.FitWarm) {
       state.warmAi = window.FitWarm.ai({ areas: meta.areas, mins: meta.mins, equip: meta.equip, seed: meta.seed });
       startWarmAi();
@@ -5009,6 +5152,7 @@
     else if (state.view === 'motion') v.innerHTML = viewMotion();
     else if (state.view === 'warm') v.innerHTML = viewWarm();
     else if (state.view === 'office') v.innerHTML = viewOffice();
+    else if (state.view === 'posture') v.innerHTML = viewPosture();
     else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
     else v.innerHTML = viewMe();
     if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
@@ -5026,7 +5170,7 @@
   /* 应用内返回栈：左缘右滑返回时按访问顺序回退（相邻同一页不重复压栈，最多 40 步） */
   const BACK = { stack: [], busy: false };
   function nav(view, sub) {
-    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office') view = 'home';
+    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office' && view !== 'posture') view = 'home';
     if (!BACK.busy) {
       const nextSub = (view === 'home' && sub === 'train') ? 'train' : '';
       if (view === 'home' && !nextSub) {
@@ -6549,6 +6693,22 @@
         beep(880, 0.06);
         startWarmAi();
         break;
+      case 'posture-case':
+        if (window.FitPosture && window.FitPosture.byId(el.dataset.val)) {
+          state.postureCase = el.dataset.val; saveState(); beep(760, 0.05); renderView();
+        }
+        break;
+      case 'open-posture':
+        if (window.FitPosture && window.FitPosture.byId(el.dataset.id)) pushSheet({ type: 'posture', id: el.dataset.id });
+        break;
+      case 'posture-print':   /* 把按摩手册复制成文字，方便存到备忘录 / 发给家人 */
+        if (window.FitPosture && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(postureManualText()).then(function () { toast('按摩小诀窍已复制，可以贴到备忘录里'); }, function () { toast('复制失败，请长按选择文字复制'); });
+        } else toast('当前环境不支持一键复制，可长按选择文字');
+        break;
+      case 'posture-start':
+        if (window.FitPosture && window.FitPosture.byId(el.dataset.id)) { closeSheet(); beep(880, 0.06); startPostureFlow(el.dataset.id); }
+        break;
       case 'open-warm':
         if (window.FitWarm && window.FitWarm.byId(el.dataset.id)) pushSheet({ type: 'warm', id: el.dataset.id });
         break;
@@ -7400,6 +7560,7 @@
       ok = true;
     }
     else if (v === 'warm') { state.view = 'warm'; state.sheetStack = []; if (arg && window.FitWarm && window.FitWarm.byId(arg)) state.sheetStack = [{ type: 'warm', id: arg }]; ok = true; }
+    else if (v === 'posture') { state.view = 'posture'; state.homeSub = ''; state.sheetStack = []; if (arg && window.FitPosture && window.FitPosture.byId(arg)) { state.postureCase = arg; state.sheetStack = [{ type: 'posture', id: arg }]; } ok = true; }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
       state.view = 'body'; state.sheetStack = [];
