@@ -46,10 +46,10 @@ function check(name, ok, extra) {
 
   /* ---------- A 总览 ---------- */
   const h0 = await snap();
-  check('总览：5 张入口卡 + 3 行快捷入口 + hero + 本周圆环', h0.tiles === 5 && h0.links === 3 && h0.hero === 1 && h0.ring, h0);
+  check('总览：5 张入口卡 + 4 行快捷入口 + hero + 本周圆环', h0.tiles === 5 && h0.links === 4 && h0.hero === 1 && h0.ring, h0);
   check('总览不再堆叠：无部位格 / 课程海报 / 办公室区块 / 知识速览', h0.parts === 0 && h0.posters === 0 && h0.office === 0 && h0.teasers === 0, h0);
   check('总览：器械卡 3 张（只标当前器械，不重复放 AI 套餐 / 体感按钮）', h0.equip.join('|') === 'none:true|dumbbell:true|band:true' || (h0.equip.length === 3 && h0.equip[0] === 'none:true' && h0.extra === 0), { equip: h0.equip, extra: h0.extra });
-  check('总览：hero 3 颗按钮 + 今日吃什么入口 + 桌面无横向溢出', h0.heroBtns === 3 && h0.diet && h0.sw <= h0.iw, { btns: h0.heroBtns, sw: h0.sw });
+  check('总览：hero 4 颗按钮（含「先热身」）+ 今日吃什么入口 + 桌面无横向溢出', h0.heroBtns === 4 && h0.diet && h0.sw <= h0.iw, { btns: h0.heroBtns, sw: h0.sw });
   await page.screenshot({ path: path.join(SHOTS, 'v420-hub-desktop.png'), fullPage: true });
 
   /* 点「今天吃什么」→ 饮食页 */
@@ -85,9 +85,10 @@ function check(name, ok, extra) {
   check('入口「AI 套餐」→ 套餐 · AI 陪练页（套餐 / AI 两个分组 + 自选课程芯片）', cb.tabs >= 2 && cb.picks > 0 && /AI|一天几练/.test(cb.title), cb);
   await home();
 
-  await tile('knowledge');
+  await page.evaluate(() => { const b = document.querySelector('.hub-link[data-view="knowledge"]'); if (b) b.click(); });
+  await sleep(700);
   const kn = await page.evaluate(() => ({ tabs: document.querySelectorAll('.subtabs button').length, has: !!document.querySelector('.subtabs') }));
-  check('入口「知识 · 计算」→ 知识页（原理 / 饮食 / 算一算 / 自测）', kn.has && kn.tabs >= 4, kn);
+  check('快捷入口「知识 · 计算」→ 知识页（原理 / 饮食 / 算一算 / 自测）', kn.has && kn.tabs >= 4, kn);
   await home();
 
   /* 排行榜快捷入口：跳到体感页并滚到排行榜 */
@@ -169,7 +170,7 @@ function check(name, ok, extra) {
     const over = Array.from(document.querySelectorAll('#view *')).filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).map((n) => n.className || n.tagName);
     return { tiles: ts, links: document.querySelectorAll('.hub-link').length, sw: document.documentElement.scrollWidth, iw: window.innerWidth, over: over.slice(0, 5), rows: document.querySelectorAll('.tab-item').length };
   });
-  check('移动端总览：5 张入口卡 + 3 行快捷入口，无横向溢出', m0.tiles.length === 5 && m0.links === 3 && m0.sw <= m0.iw && m0.over.length === 0 && m0.rows === 6, m0);
+  check('移动端总览：5 张入口卡 + 4 行快捷入口，无横向溢出', m0.tiles.length === 5 && m0.links === 4 && m0.sw <= m0.iw && m0.over.length === 0 && m0.rows === 6, m0);
   check('移动端入口卡两列排布（首张宽卡跨两列）', m0.tiles[0].w > m0.tiles[1].w * 1.6 && m0.tiles[1].right <= 391, m0.tiles.map((t) => t.w));
   await pm.screenshot({ path: path.join(SHOTS, 'v420-hub-mobile.png'), fullPage: true });
   /* 点卡片进页面 → 回首页 */

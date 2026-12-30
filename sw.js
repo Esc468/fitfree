@@ -6,9 +6,9 @@
 'use strict';
 
 /* 改动资源后把版本号 +1，旧缓存会在 activate 时被清掉 */
-const CACHE = 'fitfree-shell-v25';
+const CACHE = 'fitfree-shell-v27';
 /* 应用版本号：与 version.json 的 version、js/app.js 的 APP_VERSION 保持一致 */
-const VERSION = '4.2.1';
+const VERSION = '4.3.0';
 
 /* 预缓存清单（相对 sw.js 所在目录解析） */
 const ASSETS = [
@@ -26,6 +26,7 @@ const ASSETS = [
   './js/qr.js',
   './js/cast.js',
   './js/coach.js',
+  './js/warmup.js',
   './js/motion.js',
   './js/app.js',
   './manifest.webmanifest',

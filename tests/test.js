@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.reload({ waitUntil: 'load' });
   check('首页加载：标题', (await page.title()).includes('自在练'));
   check('首页：hero 存在', await count('.hero') === 1);
-  check('首页：交互式总览（5 张入口卡 + 3 行快捷入口，不再堆叠课程 / 部位 / 知识板块）', await count('.hub-tile') === 5 && await count('.hub-link') === 3 && await count('.part-tile') === 0 && await count('.poster-row') === 0);
+  check('首页：交互式总览（5 张入口卡 + 4 行快捷入口，不再堆叠课程 / 部位 / 知识板块）', await count('.hub-tile') === 5 && await count('.hub-link') === 4 && await count('.part-tile') === 0 && await count('.poster-row') === 0);
   check('首页：器械卡 3 张（无器材 / 哑铃 / 拉力绳）', await count('#equip-choose .equip-card') === 3, await count('#equip-choose .equip-card'));
   let o = await overflow();
   check('首页：桌面无横向溢出', o.sw <= o.iw + 1, o.sw + '/' + o.iw);

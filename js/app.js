@@ -115,12 +115,17 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.2.1';
+  const APP_VERSION = '4.3.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
     /* 首页形态：'' 交互式总览页（hub）/ 'train' 器械训练详情页（无器材 · 哑铃 · 拉力绳） */
     homeSub: '',
+    /* 热身指导：AI 自选部位（多选）/ 时长（3·5·8 分钟）/ 生成计数 / 当前生成的 AI 热身 */
+    warmAreas: [],
+    warmMins: 5,
+    warmSeed: 0,
+    warmAi: null,
     bodySide: 'front',
     bodyPart: 'chest',
     bodyDemo: '',
@@ -295,6 +300,9 @@
         state.motionForm = { score: Math.max(0, Math.min(100, Math.round(data.motionForm.score))), game: String(data.motionForm.game || ''), gameName: String(data.motionForm.gameName || ''), count: Math.round(Number(data.motionForm.count) || 0), perfect: Math.round(Number(data.motionForm.perfect) || 0), at: Number(data.motionForm.at) || 0 };
       }
       if (typeof data.nickname === 'string') state.nickname = data.nickname.slice(0, 12);
+      if (Array.isArray(data.warmAreas)) state.warmAreas = data.warmAreas.filter(function (k, i, a) { return ['neck', 'back', 'hip', 'leg', 'core', 'cardio'].indexOf(k) > -1 && a.indexOf(k) === i; }).slice(0, 6);
+      if (data.warmMins === 3 || data.warmMins === 5 || data.warmMins === 8) state.warmMins = data.warmMins;
+      if (typeof data.warmSeed === 'number' && data.warmSeed >= 0) state.warmSeed = Math.round(data.warmSeed);
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -308,7 +316,8 @@
         lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip,
         tv: state.tv, combo: state.combo, clarity: !!state.clarity,
         motionMode: state.motionMode, motionBest: state.motionBest,
-        guideMode: state.guideMode, motionForm: state.motionForm, nickname: state.nickname
+        guideMode: state.guideMode, motionForm: state.motionForm, nickname: state.nickname,
+        warmAreas: state.warmAreas, warmMins: state.warmMins, warmSeed: state.warmSeed
       }));
     } catch (err) { /* ignore */ }
   }
@@ -1775,21 +1784,23 @@
       '<h2>把身体，练成<em>你喜欢的样子</em>。</h2>' +
       '<p class="hero-desc">' + rec.desc + '</p>' +
       '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="' + rec.id + '">' + icon('play') + '开始今日训练</button>' +
+      '<button class="btn btn-ghost" data-action="nav" data-view="warm">' + icon('flame') + '先热身</button>' +
       '<button class="btn btn-ghost" data-action="home-train">' + icon(em.icon) + '进入' + em.name + '训练页</button>' + heroExtra + '</div>' +
       '<div class="hero-rec">' + icon('timer') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · ' + DIFF_LABEL[rec.level] + '</span></div>' +
       '</div>' + weekRingHTML() + '</section>';
 
     const g1 = '<div class="hub-grid">' +
       hubTile({ wide: true, tone: 'accent', icon: 'motion', title: '体感跟练', sub: '摄像头识别骨骼 · 8 个动感游戏', view: 'motion', meta: '双排行榜' }) +
+      hubTile({ icon: 'flame', title: '热身激活', sub: '练前 3–8 分钟 · AI 按部位定制', view: 'warm', meta: (window.FitWarm ? window.FitWarm.ROUTINES.length : 10) + ' 套' }) +
       hubTile({ icon: 'dumbbell', title: '跟练课程', sub: '计时器自动切换动作与休息', view: 'plans', meta: PLANS.length + ' 套' }) +
       hubTile({ icon: 'body', title: '动作库', sub: '分部位动态示范与逐帧讲解', view: 'body', meta: EXERCISES.length + ' 个' }) +
       hubTile({ icon: 'sparkle', title: 'AI 套餐', sub: '初 / 中 / 高档 · 自选几样、一天几练', view: 'combo', meta: '离线可用' }) +
-      hubTile({ icon: 'book', title: '知识 · 计算', sub: '原理 · 误区 · 热量与饮食计算', view: 'knowledge', meta: '算一算' }) +
       '</div>';
 
     const g2 = '<div class="hub-links">' +
       hubLink({ action: 'goto-rank', icon: 'target', title: '排行榜', sub: '姿势标准分 · 连续训练分' }) +
       hubLink({ action: 'open-plan', id: 'office', icon: 'clock', title: '上班也能练', sub: '办公室久坐轻健身 · 椅子上的 4 个小动作' }) +
+      hubLink({ icon: 'book', title: '知识 · 计算', sub: '原理 · 误区 · 热量与饮食计算', view: 'knowledge' }) +
       hubLink({ icon: 'user', title: '我的', sub: '训练记录 · 身体打卡 · 主题 · 投屏', view: 'me' }) +
       '</div>';
 
@@ -2719,6 +2730,7 @@
     const top = state.sheetStack[state.sheetStack.length - 1];
     if (top.type === 'ex' && exMap[top.id]) root.innerHTML = exerciseSheetHTML(exMap[top.id]);
     else if (top.type === 'plan' && planMap[top.id]) root.innerHTML = planSheetHTML(planMap[top.id]);
+    else if (top.type === 'warm' && window.FitWarm && window.FitWarm.byId(top.id)) root.innerHTML = warmSheetHTML(window.FitWarm.byId(top.id));
     else if (top.type === 'install') root.innerHTML = installGuideSheetHTML();
     else if (top.type === 'login') root.innerHTML = loginSheetHTML();
     else if (top.type === 'apply') root.innerHTML = applySheetHTML();
@@ -2822,6 +2834,130 @@
       '<div class="sheet-cta"><div class="cta-info"><b>' + plan.name + '</b><span>约 ' + st.minutes + ' 分钟 · ' + st.sets + ' 个动作 · ' + st.kcal + ' 千卡</span></div>' +
       '<button class="btn btn-primary" data-action="start-plan" data-id="' + plan.id + '">' + icon('play') + '开始跟练</button></div>' +
       '</div></div>';
+  }
+
+  /* ================= 热身指导（js/warmup.js → window.FitWarm） ================= */
+  function warmCue(it) {
+    if (it.cue) return it.cue;
+    const W = window.FitWarm;
+    const ex = exMap[it.ex];
+    return (W && W.cueFor(it.ex)) || (ex ? ex.cues[0] : '');
+  }
+  /** 热身动作清单：每行可点开动作详情（动态示范 + 逐帧讲解） */
+  function warmRowsHTML(w) {
+    const W = window.FitWarm;
+    return '<ol class="warm-steps">' + w.items.map(function (it, i) {
+      const ex = exMap[it.ex];
+      const nm = ex ? ex.name : it.ex;
+      const an = (W && W.AREAS[it.area]) ? '<em class="ws-area">' + W.AREAS[it.area].name + '</em>' : '';
+      const inner = '<span class="ws-no">' + pad2(i + 1) + '</span>' +
+        '<span class="ws-main"><b>' + esc(nm) + ' <i>' + it.sec + ' 秒</i>' + an + '</b><small>' + esc(warmCue(it)) + '</small></span>' +
+        (ex ? '<span class="ws-go">' + icon('arrow-right') + '</span>' : '');
+      return '<li>' + (ex ? '<button type="button" class="ws-btn" data-action="open-ex" data-id="' + ex.id + '">' + inner + '</button>' : '<div class="ws-btn">' + inner + '</div>') + '</li>';
+    }).join('') + '</ol>';
+  }
+  function warmCardHTML(r) {
+    const W = window.FitWarm;
+    const eqTag = r.equip === 'dumbbell' ? '<span class="wc-eq">哑铃</span>' : r.equip === 'band' ? '<span class="wc-eq">拉力绳</span>' : '';
+    const tags = r.areas.map(function (k) { return '<span class="wc-tag">' + W.AREAS[k].name + '</span>'; }).join('');
+    return '<button type="button" class="warm-card" data-action="open-warm" data-id="' + r.id + '">' +
+      '<span class="wc-top"><span class="wc-ico">' + icon(r.icon || 'flame') + '</span><span class="wc-mins">' + icon('timer') + '约 ' + W.routineMins(r) + ' 分钟</span>' + eqTag + '</span>' +
+      '<span class="wc-name">' + r.name + '</span>' +
+      '<span class="wc-sub">' + r.sub + '</span>' +
+      '<span class="wc-foot"><span class="wc-tags">' + tags + '</span><span class="wc-count">' + r.items.length + ' 个动作' + icon('arrow-right') + '</span></span>' +
+      '</button>';
+  }
+  function warmAiResultHTML() {
+    const W = window.FitWarm;
+    const r = state.warmAi;
+    if (!W || !r) {
+      return '<div class="warm-ai-empty">' + icon('sparkle') + '<span>选好部位和时长，点「AI 生成热身」，马上给你排一套 3–8 分钟的热身流程。</span></div>';
+    }
+    const eqName = r.equip === 'dumbbell' ? '哑铃' : r.equip === 'band' ? '拉力绳' : '无器材';
+    return '<div class="warm-ai-res" id="warm-ai-res">' +
+      '<div class="war-head"><span class="war-badge">' + icon('sparkle') + 'AI 建议</span>' +
+      '<b>' + esc(r.name) + '</b><span class="war-meta">' + icon('timer') + '约 ' + r.totalMins + ' 分钟 · ' + r.items.length + ' 个动作 · ' + eqName + '</span></div>' +
+      '<p class="war-desc">' + esc(r.desc) + '</p>' +
+      warmRowsHTML(r) +
+      '<div class="war-tips">' + r.tips.map(function (t) { return '<span>' + icon('check') + t + '</span>'; }).join('') + '</div>' +
+      '<div class="war-actions"><button class="btn btn-primary" data-action="warm-start-ai">' + icon('play') + '开始热身</button>' +
+      '<button class="btn btn-ghost" data-action="warm-gen">' + icon('rotate') + '换一套</button></div></div>';
+  }
+  function viewWarm() {
+    const W = window.FitWarm;
+    const eq = equipKey();
+    const eqName = equipMeta(eq).name;
+    if (!W) return topbar({ eyebrow: '热身指导', title: '先热身，再开练', sub: '热身数据加载中…', right: '' }) + footNote();
+    const areaChips = W.AREA_KEYS.map(function (k) {
+      const on = state.warmAreas.indexOf(k) > -1;
+      return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-action="warm-area" data-val="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + W.AREAS[k].name + '</button>';
+    }).join('');
+    const minsChips = [3, 5, 8].map(function (m) {
+      return '<button type="button" class="chip' + (state.warmMins === m ? ' active' : '') + '" data-action="warm-mins" data-val="' + m + '">' + m + ' 分钟</button>';
+    }).join('');
+    const selText = state.warmAreas.length ? '已选 ' + state.warmAreas.map(function (k) { return W.AREAS[k].name; }).join(' + ') : '未选部位（按全身安排）';
+    return topbar({
+      eyebrow: '热身指导 · 练前 3–8 分钟',
+      title: '先热身，再开练',
+      sub: '10 套现成热身 + AI 按部位和时长定制；每个动作都带动态示范，跟着计时器做就行',
+      right: '<span class="pill accent">' + icon('flame') + '当前器械 · ' + eqName + '</span>'
+    }) +
+      '<button type="button" class="train-back" data-action="nav" data-view="home">' + icon('arrow-left') + '<span>返回首页</span><small>热身指导</small></button>' +
+      '<section class="card warm-ai-card">' +
+      '<div class="wac-head"><span class="wac-ico">' + icon('sparkle') + '</span><div><b>AI 定制热身 · 自选部位</b><p>部位可多选：选肩颈 + 腰背就重点活动这两处；不选则按全身安排。时长和器械跟着你的选择走。</p></div></div>' +
+      '<div class="warm-row"><span class="warm-row-label">部位</span><div class="chips">' + areaChips + '</div></div>' +
+      '<div class="warm-row"><span class="warm-row-label">时长</span><div class="chips">' + minsChips + '</div></div>' +
+      '<div class="warm-row"><span class="warm-row-label">器械</span><div class="warm-eq-line">' + icon('dumbbell') + '跟随主页选择：<b>' + eqName + '</b><span> · ' + selText + '</span></div></div>' +
+      '<div class="wac-actions"><button type="button" class="btn btn-primary" data-action="warm-gen">' + icon('sparkle') + (state.warmAi ? '重新生成热身' : 'AI 生成热身') + '</button>' +
+      (state.warmAi ? '<button type="button" class="btn btn-ghost" data-action="warm-start-ai">' + icon('play') + '开始热身</button>' : '') + '</div>' +
+      warmAiResultHTML() + '</section>' +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>精选热身套组</h2><span>' + W.ROUTINES.length + ' 套 · 点开看流程</span></div>' +
+      '<div class="warm-grid">' + W.ROUTINES.map(warmCardHTML).join('') + '</div>' +
+      '<div class="card warm-tips-card"><b>' + icon('bulb') + '热身小常识</b><ul>' + W.TIPS.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div>' +
+      footNote();
+  }
+  function warmSheetHTML(r) {
+    const W = window.FitWarm;
+    const eqName = r.equip === 'dumbbell' ? '哑铃' : r.equip === 'band' ? '拉力绳' : '无需器材';
+    const areaTags = r.areas.map(function (k) { return '<span class="wsh-tag">' + W.AREAS[k].name + '</span>'; }).join('');
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(r.name) + ' 热身指导">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">热身指导</span><span class="pill accent">约 ' + W.routineMins(r) + ' 分钟</span></div>' +
+      '<div class="sheet-scroll">' +
+      '<div class="warm-sheet-hero"><span class="wsh-ico">' + icon(r.icon || 'flame') + '</span><div><b>' + r.name + '</b><span>' + r.sub + '</span>' +
+      '<div class="wsh-tags">' + areaTags + '<span class="wsh-tag">' + eqName + '</span><span class="wsh-tag">' + r.items.length + ' 个动作 · 共 ' + W.routineSec(r) + ' 秒</span></div></div></div>' +
+      '<p class="plan-desc">' + r.intro + '</p>' +
+      '<div class="plan-suit">' + icon('info') + '<div><b>热身提示：</b>' + r.tips.join(' ') + '<br>点任意动作可查看动态示范与详细讲解；跟练时跟着计时器与口令做即可。</div></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('list') + '</span>热身流程<span class="h-count">' + r.items.length + ' 个动作 · 连续做完</span></h4>' + warmRowsHTML(r) + '</div>' +
+      '</div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>' + r.name + '</b><span>约 ' + W.routineMins(r) + ' 分钟 · ' + r.items.length + ' 个动作</span></div>' +
+      '<button class="btn btn-primary" data-action="warm-start" data-id="' + r.id + '">' + icon('play') + '开始热身</button></div>' +
+      '</div></div>';
+  }
+  function warmQueue(w) {
+    const q = [];
+    (w.items || []).forEach(function (it) {
+      const ex = exMap[it.ex];
+      if (!ex) return;
+      const cue = warmCue(it);
+      q.push({ type: 'ex', sec: Math.max(15, Number(it.sec) || 30), exId: ex.id, name: ex.name, sub: cue, cues: [cue] });
+    });
+    return q;
+  }
+  function startWarmRoutine(id) {
+    const W = window.FitWarm;
+    const r = W && W.byId(id);
+    if (!r) return;
+    const q = warmQueue(r);
+    if (!q.length) return;
+    startSession({ title: '热身 · ' + r.name, queue: q, rate: 3.6, theme: 'amber', meta: { kind: 'warm', id: r.id } });
+  }
+  function startWarmAi() {
+    const r = state.warmAi;
+    if (!r) return;
+    const q = warmQueue(r);
+    if (!q.length) return;
+    startSession({ title: r.name, queue: q, rate: 3.6, theme: 'amber', meta: { kind: 'warm-ai', seed: r.seed, areas: r.areas.slice(), mins: r.mins, equip: r.equip } });
   }
 
   /* ================= 知识 ================= */
@@ -3633,7 +3769,12 @@
   function againPlayer() {
     const meta = state.player ? state.player.meta : state.lastSession;
     if (!meta) { exitPlayer(); return; }
-    if (meta.kind === 'plan') startPlan(meta.id); else startExercise(meta.id);
+    if (meta.kind === 'plan') startPlan(meta.id);
+    else if (meta.kind === 'warm') startWarmRoutine(meta.id);
+    else if (meta.kind === 'warm-ai' && window.FitWarm) {
+      state.warmAi = window.FitWarm.ai({ areas: meta.areas, mins: meta.mins, equip: meta.equip, seed: meta.seed });
+      startWarmAi();
+    } else startExercise(meta.id);
   }
   function leavePlayerTo(view) {
     stopTimer();
@@ -4530,6 +4671,7 @@
     else if (state.view === 'plans') v.innerHTML = viewPlans();
     else if (state.view === 'combo') v.innerHTML = viewCombo();
     else if (state.view === 'motion') v.innerHTML = viewMotion();
+    else if (state.view === 'warm') v.innerHTML = viewWarm();
     else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
     else v.innerHTML = viewMe();
     if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
@@ -4545,7 +4687,7 @@
     renderModal();
   }
   function nav(view, sub) {
-    if (!NAV.filter((n) => n.key === view).length && view !== 'combo') view = 'home';
+    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm') view = 'home';
     if (SPEAK_GUIDE) stopVoiceAll();
     if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
     stopMirror(true);
@@ -5999,6 +6141,53 @@
       case 'start-plan':
         if (planMap[el.dataset.id]) { beep(880, 0.06); startPlan(el.dataset.id); }
         break;
+      case 'warm-area': {
+        const k = el.dataset.val;
+        if (!window.FitWarm || !window.FitWarm.AREAS[k]) break;
+        const at = state.warmAreas.indexOf(k);
+        if (at > -1) state.warmAreas.splice(at, 1); else state.warmAreas.push(k);
+        state.warmAi = null;
+        saveState();
+        renderView();
+        break;
+      }
+      case 'warm-mins': {
+        const m = Number(el.dataset.val);
+        if ([3, 5, 8].indexOf(m) < 0) break;
+        state.warmMins = m;
+        state.warmAi = null;
+        saveState();
+        renderView();
+        break;
+      }
+      case 'warm-gen': {
+        if (!window.FitWarm) break;
+        state.warmSeed = (state.warmSeed || 0) + 1;
+        state.warmAi = window.FitWarm.ai({ areas: state.warmAreas, mins: state.warmMins, equip: equipKey(), seed: state.warmSeed });
+        saveState();
+        beep(880, 0.06);
+        renderView();
+        const node = document.getElementById('warm-ai-res');
+        if (node) setTimeout(function () { node.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+        toast('AI 已排好：' + state.warmAi.name + '（约 ' + state.warmAi.totalMins + ' 分钟）');
+        break;
+      }
+      case 'warm-start-ai':
+        if (!window.FitWarm) break;
+        if (!state.warmAi) {
+          state.warmSeed = (state.warmSeed || 0) + 1;
+          state.warmAi = window.FitWarm.ai({ areas: state.warmAreas, mins: state.warmMins, equip: equipKey(), seed: state.warmSeed });
+          saveState();
+        }
+        beep(880, 0.06);
+        startWarmAi();
+        break;
+      case 'open-warm':
+        if (window.FitWarm && window.FitWarm.byId(el.dataset.id)) pushSheet({ type: 'warm', id: el.dataset.id });
+        break;
+      case 'warm-start':
+        if (window.FitWarm && window.FitWarm.byId(el.dataset.id)) { closeSheet(); beep(880, 0.06); startWarmRoutine(el.dataset.id); }
+        break;
       case 'motion-mode': {
         const mv = el.dataset.val;
         if (!MOTION_MODES.some(function (m) { return m.key === mv; })) break;
@@ -6783,6 +6972,7 @@
     }
     else if (v === 'cast') { state.modal = { kind: 'cast' }; return true; }
     else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo' || v === 'motion') { state.view = v; state.homeSub = ''; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
+    else if (v === 'warm') { state.view = 'warm'; state.sheetStack = []; if (arg && window.FitWarm && window.FitWarm.byId(arg)) state.sheetStack = [{ type: 'warm', id: arg }]; ok = true; }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
       state.view = 'body'; state.sheetStack = [];

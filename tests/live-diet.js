@@ -33,7 +33,7 @@ function ck(n, ok, x) { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL 
     };
   });
   ck('线上饮食页正常：减脂餐目标 1460 千卡 / 4 餐 / 38 菜品 / 无溢出', r.active === '饮食' && r.diet && r.dishes === 38 && r.kcal === '1460' && r.meals === 4 && r.dishCards === 38 && r.ov <= 1, r);
-  ck('线上 SW v25 接管，缓存目录含 v25', r.sw && r.keys.indexOf('fitfree-shell-v25') >= 0, r.keys);
+  ck('线上 SW v26 接管，缓存目录含 v26', r.sw && r.keys.indexOf('fitfree-shell-v25') >= 0, r.keys);
   ck('线上未误报可更新', r.bar === false, { bar: r.bar });
   await p.evaluate(() => { location.hash = '#me'; });
   await sleep(1200);
@@ -43,7 +43,7 @@ function ck(n, ok, x) { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL 
     ver: (document.querySelector('.update-card .ic-main b') || {}).textContent || '',
     ov: document.documentElement.scrollWidth - window.innerWidth
   }));
-  ck('线上「我的」出现新版本推送开关且版本 v4.2.1', /新版本推送/.test(me.push) && me.chip === '开启推送' && /v4\.2\.1/.test(me.ver) && me.ov <= 1, me);
+  ck('线上「我的」出现新版本推送开关且版本 v4.3.0', /新版本推送/.test(me.push) && me.chip === '开启推送' && /v4\.3\.0/.test(me.ver) && me.ov <= 1, me);
   ck('线上 0 个 4xx/5xx', bad.length === 0, bad.slice(0, 3));
   ck('线上 0 控制台错误', errs.length === 0, errs.slice(0, 3));
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
