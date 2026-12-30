@@ -75,8 +75,8 @@ function waitPort(url, tries) {
     const music = window.FitMusic ? window.FitMusic.matchBpm(116, '下放 2 秒 · 推起 1 秒', false, '力量') : 0;
     return { total: ids.length, detailCount: Object.keys(D).length, bad, topCount: topOk.length, sample: sample && { main: sample.main, n: sample.muscles.length, top: !!sample.views.top }, music, hasMusic: !!window.FitMusic, names: titles.length };
   });
-  check('75 个动作全部有发力详解（肌群 / 顺序 / 峰值 / 感觉 / 代偿 / 视角）', data.detailCount === 75 && data.total === 75 && data.bad.length === 0, data);
-  check('俯视视角只对贴地动作开放', data.topCount >= 10 && data.topCount < 75, { topCount: data.topCount });
+  check('87 个动作全部有发力详解（肌群 / 顺序 / 峰值 / 感觉 / 代偿 / 视角）', data.detailCount === 87 && data.total === 87 && data.bad.length === 0, data);
+  check('俯视视角只对贴地动作开放', data.topCount >= 10 && data.topCount < 87, { topCount: data.topCount });
   check('音乐引擎已加载且 BPM 对齐动作节奏（3 秒一次 → 120）', data.hasMusic && data.music === 120, { music: data.music });
 
   /* ---- B 详情页：详解面板 + 多角度联动 ---- */
@@ -411,7 +411,7 @@ function waitPort(url, tries) {
     detail: Object.keys(window.FIT_DETAIL || {}).length,
     music: !!window.FitMusic
   })).catch((e) => ({ err: e.message }));
-  check('一键更新 → 自动刷新为新版 v3.2.1（旧缓存清掉，只剩 fitfree-shell-v20）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v20' && e2.ctrl && /v3\.2\.1/.test(e2.card || '') && /v3\.2\.1/.test(e2.foot || '') && e2.detail === 75 && e2.music, { updated, navE, e2 });
+  check('一键更新 → 自动刷新为新版 v3.2.1（旧缓存清掉，只剩 fitfree-shell-v20）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v20' && e2.ctrl && /v3\.2\.1/.test(e2.card || '') && /v3\.2\.1/.test(e2.foot || '') && e2.detail === 87 && e2.music, { updated, navE, e2 });
   check('更新完成后不再提示新版本（浮条收起）', e2.bar === false, { bar: e2.bar });
   /* 更新后新资源完整可用：重新打开动作详情有多角度 */
   await pe.evaluate(() => { location.hash = '#ex/pushup-standard'; });

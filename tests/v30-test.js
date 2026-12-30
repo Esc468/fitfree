@@ -1,7 +1,7 @@
 /* v3.0.0 新功能端到端验证：
-   A 数据：75 动作（16 哑铃 / 10 拉力绳 / 49 徒手居家）/ 11 课程；每个器械动作都有配重 load 与幅度 amp
+   A 数据：87 动作（28 哑铃 / 10 拉力绳 / 49 徒手居家）/ 15 课程；每个器械动作都有配重 load 与幅度 amp
    B 练哪里：器械筛选（全部 / 徒手·居家 / 哑铃 / 拉力绳）
-   C 跟练：11 套课程 + 「哑铃 · 拉力绳」筛选
+   C 跟练：15 套课程 + 「哑铃 · 拉力绳」筛选
    D 多种讲解：5 种讲解方式、讲解稿面板（教练版含「配重与幅度」）、持久化、切视角刷新
    E 语音：三位讲解人、只留普通话、短句停顿 + 语调微扰、朗读队列
    F 器械示范：拉力绳弹力带 / 锚点 / 立柱、哑铃
@@ -92,11 +92,11 @@ function stubTTS(seed) {
       db2: plans.filter((x) => x.id === 'dumbbell-full')[0], bt: plans.filter((x) => x.id === 'band-tone')[0]
     };
   });
-  check('数据：75 个动作（哑铃 16 / 拉力绳 10）、无重复 id、字段完整', data.ex === 75 && data.db === 16 && data.bd === 10 && data.dup === 0 && data.bad.length === 0, { ex: data.ex, db: data.db, bd: data.bd, dup: data.dup, bad: data.bad });
+  check('数据：87 个动作（哑铃 28 / 拉力绳 10）、无重复 id、字段完整', data.ex === 87 && data.db === 28 && data.bd === 10 && data.dup === 0 && data.bad.length === 0, { ex: data.ex, db: data.db, bd: data.bd, dup: data.dup, bad: data.bad });
   check('新增 6 + 4 个哑铃动作、6 + 4 个拉力绳动作 id 就位', ['dumbbell-floor-press', 'dumbbell-triceps-extension', 'dumbbell-lunge', 'dumbbell-calf-raise', 'dumbbell-swing', 'dumbbell-single-leg-rdl', 'dumbbell-lateral-raise', 'dumbbell-crunch', 'dumbbell-bulgarian-split-squat', 'dumbbell-reverse-fly'].every((i) => data.dbIds.indexOf(i) > -1) &&
     ['band-chest-press', 'band-row', 'band-face-pull', 'band-biceps-curl', 'band-squat', 'band-overhead-press', 'band-straight-arm-pulldown', 'band-triceps-kickback', 'band-deadlift', 'band-upright-row'].every((i) => data.bdIds.indexOf(i) > -1), data.bdIds);
   check('每个哑铃动作带 kg 配重、每个拉力绳动作带 轻/中/重 阻力与磅数，全部带训练幅度（角度 + 起始 / 到位）', data.gearBad.length === 0, data.gearBad);
-  check('课程 11 套：哑铃全身塑形与拉力绳弹力塑形各 12 个动作', data.plans === 11 && data.db2 && data.db2.n === 12 && data.bt && data.bt.n === 12, { plans: data.plans, db2: data.db2, bt: data.bt });
+  check('课程 15 套：哑铃全身塑形与拉力绳弹力塑形各 12 个动作', data.plans === 15 && data.db2 && data.db2.n === 12 && data.bt && data.bt.n === 12, { plans: data.plans, db2: data.db2, bt: data.bt });
 
   /* ================= B. 练哪里：器械筛选 ================= */
   await p.goto(ROOT + '#body/chest', { waitUntil: 'networkidle2' });
@@ -107,7 +107,7 @@ function stubTTS(seed) {
     active: (document.querySelector('.gear-chip.active') || {}).textContent || '',
     cards: document.querySelectorAll('#ex-list .ex-card').length
   }));
-  check('练哪里：器械筛选 chip（全部 75 / 徒手·居家 49 / 哑铃 16 / 拉力绳 10），默认全部（按部位列出胸部 10 个）', gear0.chips.join('|') === '全部75|徒手 · 居家49|哑铃16|拉力绳10' && gear0.active === '全部75' && gear0.cards === 10, gear0);
+  check('练哪里：器械筛选 chip（全部 87 / 徒手·居家 49 / 哑铃 28 / 拉力绳 10），默认全部（按部位列出胸部 12 个）', gear0.chips.join('|') === '全部87|徒手 · 居家49|哑铃28|拉力绳10' && gear0.active === '全部87' && gear0.cards === 12, gear0);
 
   const counts = {};
   for (const key of ['dumbbell', 'band', 'home']) {
@@ -119,7 +119,7 @@ function stubTTS(seed) {
       gears: Array.prototype.slice.call(document.querySelectorAll('#ex-list .ex-card')).map((c) => (c.textContent.match(/哑铃|拉力绳|徒手|弹力带/) || [''])[0]).join('')
     }));
   }
-  check('切「哑铃」→ 跨部位 16 个动作；切「拉力绳」→ 10 个；切「徒手 · 居家」→ 49 个', counts.dumbbell.n === 16 && counts.band.n === 10 && counts.home.n === 49, { db: counts.dumbbell.n, band: counts.band.n, home: counts.home.n });
+  check('切「哑铃」→ 跨部位 28 个动作；切「拉力绳」→ 10 个；切「徒手 · 居家」→ 49 个', counts.dumbbell.n === 28 && counts.band.n === 10 && counts.home.n === 49, { db: counts.dumbbell.n, band: counts.band.n, home: counts.home.n });
   await p.evaluate(() => { document.querySelector('.gear-chip[data-gear="band"]').click(); });
   await sleep(320);
   const bandList = await p.evaluate(() => Array.prototype.slice.call(document.querySelectorAll('#ex-list .ex-card')).map((c) => c.getAttribute('data-id')));
@@ -133,18 +133,18 @@ function stubTTS(seed) {
   await p.evaluate(() => { document.querySelector('.gear-chip[data-gear="all"]').click(); });
   await sleep(250);
 
-  /* ================= C. 跟练：11 套课程 + 哑铃 · 拉力绳筛选 ================= */
+  /* ================= C. 跟练：15 套课程 + 哑铃 · 拉力绳筛选 ================= */
   await p.goto(ROOT + '#plans', { waitUntil: 'networkidle2' });
   await sleep(800);
   const plans = await p.evaluate(() => {
     const chips = Array.prototype.slice.call(document.querySelectorAll('#view [data-action="plan-filter"]')).map((n) => n.textContent);
     return { n: document.querySelectorAll('.plans-grid .plan-card').length, chips, text: document.querySelector('#view').textContent };
   });
-  check('跟练页：11 套课程，含「哑铃全身塑形」「拉力绳弹力塑形」，筛选含「哑铃 · 拉力绳」', plans.n === 11 && /哑铃全身塑形/.test(plans.text) && /拉力绳弹力塑形/.test(plans.text) && plans.chips.indexOf('哑铃 · 拉力绳') > -1, { n: plans.n, chips: plans.chips });
+  check('跟练页：15 套课程，含「哑铃全身塑形」「拉力绳弹力塑形」，筛选含「哑铃 · 拉力绳」', plans.n === 15 && /哑铃全身塑形/.test(plans.text) && /拉力绳弹力塑形/.test(plans.text) && plans.chips.indexOf('哑铃 · 拉力绳') > -1, { n: plans.n, chips: plans.chips });
   await p.evaluate(() => { const b = Array.prototype.slice.call(document.querySelectorAll('#view [data-action="plan-filter"]')).filter((n) => /哑铃/.test(n.textContent))[0]; if (b) b.click(); });
   await sleep(450);
   const gearPlans = await p.evaluate(() => ({ n: document.querySelectorAll('.plans-grid .plan-card').length, text: document.querySelector('.plans-grid').textContent }));
-  check('筛选「哑铃 · 拉力绳」→ 只剩 2 套器械课程', gearPlans.n === 2 && /哑铃全身塑形/.test(gearPlans.text) && /拉力绳弹力塑形/.test(gearPlans.text), { n: gearPlans.n });
+  check('筛选「哑铃 · 拉力绳」→ 6 套器械课程', gearPlans.n === 6 && /哑铃全身塑形/.test(gearPlans.text) && /拉力绳弹力塑形/.test(gearPlans.text), { n: gearPlans.n });
 
   /* ================= D. 多种讲解 ================= */
   await p.goto(ROOT + '#ex/band-row', { waitUntil: 'networkidle2' });
@@ -405,8 +405,8 @@ function stubTTS(seed) {
       scrollT: 0
     };
   });
-  check('切到哑铃页面：换专属 hero + 3 张配重/幅度/安全卡 + 16 个动作卡 + 16 行幅度速查', homeDb.hero && homeDb.picks === 3 && homeDb.cards === 16 && homeDb.rows === 16 && homeDb.gauges === 16, { picks: homeDb.picks, cards: homeDb.cards, rows: homeDb.rows, gauges: homeDb.gauges });
-  check('哑铃配重标识：每张卡都有「配重 N kg」与「幅度 N°」角标', homeDb.kg === 16 && homeDb.amps === 16 && /^配重 \d+ kg$/.test(homeDb.kgText) && /^幅度 \d+°$/.test(homeDb.ampText), { kg: homeDb.kg, amps: homeDb.amps, kgText: homeDb.kgText, ampText: homeDb.ampText });
+  check('切到哑铃页面：换专属 hero + 3 张配重/幅度/安全卡 + 28 个动作卡 + 28 行幅度速查', homeDb.hero && homeDb.picks === 3 && homeDb.cards === 28 && homeDb.rows === 28 && homeDb.gauges === 28, { picks: homeDb.picks, cards: homeDb.cards, rows: homeDb.rows, gauges: homeDb.gauges });
+  check('哑铃配重标识：每张卡都有「配重 N kg」与「幅度 N°」角标', homeDb.kg === 28 && homeDb.amps === 28 && /^配重 \d+ kg$/.test(homeDb.kgText) && /^幅度 \d+°$/.test(homeDb.ampText), { kg: homeDb.kg, amps: homeDb.amps, kgText: homeDb.kgText, ampText: homeDb.ampText });
   check('训练幅度速查：每行一只半圆仪表（带角度刻度）+「起始 → 到位」文字', /^\d+°$/.test(homeDb.gaugeText) && /起始/.test(homeDb.rowsText.join('')) === false && /→/.test(homeDb.rowsText.join('')), { gaugeText: homeDb.gaugeText, rows: homeDb.rowsText });
   check('器械切换写入存档，并联动「练哪里」的器械筛选 = 哑铃', homeDb.ls === 'dumbbell' && homeDb.lsGear === 'dumbbell' && homeDb.active === 'dumbbell' && homeDb.chipOn === 'dumbbell', { ls: homeDb.ls, gear: homeDb.lsGear, active: homeDb.active, chip: homeDb.chipOn });
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090b0e">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="自在练 FitFree —— 徒手、哑铃、拉力绳都能练的健身与身材管理应用：75 个动作详细教学（含 16 个哑铃动作、10 个拉力绳动作、8 个办公室坐姿轻健身），首页可切换「无器材 / 哑铃 / 拉力绳」三种页面，每个器械动作都标注配重（哑铃 kg、拉力绳轻 / 中 / 重阻力）与训练幅度，拉力绳页面带使用动态讲解；六套配色模板（活力绿 / 动力蓝 / 护眼色 / 少女粉 / 日光色 / 夜光色）可随时切换；支持电视投影大屏模式、扫码送屏与大屏遥控；网络与离线缓存优化，弱网也能秒开；每个动作都有动态示范、多视角讲解与 5 种讲解方式；身体肌群地图、11 套跟练课程、纯中文自然讲解音与动感配乐、饮食搭配与热量计算器、AI 饮食建议，训练记录与身体数据支持登录后云端同步。">
+  <meta name="description" content="自在练 FitFree —— 徒手、哑铃、拉力绳都能练的健身与身材管理应用：87 个动作详细教学（含 28 个哑铃动作、10 个拉力绳动作、8 个办公室坐姿轻健身），15 套跟练课程（含初 / 中 / 高哑铃专课），首页可切换「无器材 / 哑铃 / 拉力绳」三种页面，每个器械动作都标注配重与训练幅度；自选套餐（几样课程自由搭、一天 1–4 练、每周 1–7 天）与离线 AI 陪练（初 / 中 / 高档智能编排动作）；六套配色模板与高清大字模式；稳定电视投影大屏、扫码送屏与大屏遥控；网络与离线缓存优化，弱网也能秒开；每个动作都有动态示范、多视角讲解与 5 种讲解方式；身体肌群地图、纯中文自然讲解音与动感配乐、饮食搭配与热量计算器、AI 饮食建议，训练记录与身体数据支持登录后云端同步。">
   <meta name="format-detection" content="telephone=no">
   <!-- PWA / 添加到主屏幕 -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -44,6 +44,9 @@
           var m = document.querySelector('meta[name="theme-color"]');
           if (m) m.setAttribute('content', map[k]);
         }
+        if (localStorage.getItem('fitfree.v1') && JSON.parse(localStorage.getItem('fitfree.v1')).clarity === true) {
+          document.documentElement.setAttribute('data-clarity', '1');
+        }
       } catch (e) { /* 存储不可用时保持默认活力绿 */ }
     })();
   </script>
@@ -77,6 +80,7 @@
   <script src="js/cloud.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/cast.js"></script>
+  <script src="js/coach.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

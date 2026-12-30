@@ -146,7 +146,7 @@ function check(name, ok, extra) {
   });
   check('C 进入电视大屏 → html[data-tv="1"] 且渲染 TV 屏幕', tv.attr === '1' && tv.view, tv.attr);
   check('C 电视大屏隐藏侧边栏，铺满屏幕', tv.sidebarHidden, tv.sidebarHidden);
-  check('C 大屏课程列表与示范预览齐全', tv.plans === 11 && tv.active === 1 && tv.demo && tv.start, [tv.plans, tv.active, tv.demo, tv.start]);
+  check('C 大屏课程列表与示范预览齐全', tv.plans === 15 && tv.active === 1 && tv.demo && tv.start, [tv.plans, tv.active, tv.demo, tv.start]);
   check('C 大屏显示时钟与遥控器提示', /^\d{2}:\d{2}$/.test(tv.clock) && /遥控器/.test(tv.foot), tv.clock);
   await page.screenshot({ path: path.join(SHOTS, 'tv-home.png') });
 

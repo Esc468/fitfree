@@ -101,9 +101,9 @@ function stubTTS() {
       viewOrder: window.FitAnim.viewOrder.slice()
     };
   }, OFFICE_IDS);
-  check('数据：75 个动作 / 11 套课程 / 78 条示范（含 3 条使用教学）/ 75 条发力详解', data.ex === 75 && data.plans === 11 && data.anim === 78 && data.detail === 75 && data.exMinusAnim.length === 0, { ex: data.ex, plans: data.plans, anim: data.anim, detail: data.detail, missing: data.exMinusAnim });
+  check('数据：87 个动作 / 15 套课程 / 90 条示范（含 3 条使用教学）/ 87 条发力详解', data.ex === 87 && data.plans === 15 && data.anim === 90 && data.detail === 87 && data.exMinusAnim.length === 0, { ex: data.ex, plans: data.plans, anim: data.anim, detail: data.detail, missing: data.exMinusAnim });
   check('办公室 8 个动作全部有示范（4 段步骤）+ 办公椅场景 + 详解', data.office.every(Boolean) && data.bad.length === 0, { bad: data.bad, names: data.office.map((o) => o && o.name) });
-  check('俯视视角只给贴地动作，且全部有俯视讲解', data.topCount >= 16 && data.topCount < 75 && data.topBad.length === 0, { topCount: data.topCount, topBad: data.topBad });
+  check('俯视视角只给贴地动作，且全部有俯视讲解', data.topCount >= 16 && data.topCount < 87 && data.topBad.length === 0, { topCount: data.topCount, topBad: data.topBad });
   check('办公室课程：8 动作 + 7 次休息 / 合计约 6–7 分钟', data.plan && data.plan.planEx === 8 && data.plan.planRest === 7 && data.plan.planSec >= 300 && data.plan.planSec <= 420, data.plan);
   check('视角顺序常量：侧/正/后/斜/仰/斜俯/俯/特写/对侧', data.viewOrder.join() === 'side,front,back,iso,low,high,top,close,mirror', data.viewOrder);
 

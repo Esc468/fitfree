@@ -11,7 +11,9 @@ const A = sandbox.window.FIT_ANIM;
 const res = sandbox.window.FitAnim._resolve;
 const pts = sandbox.window.FitAnim._points;
 
-const ids = fs.readFileSync(dir + 'data.js', 'utf8').match(/id: '([a-z0-9-]+)', name:/g).map(s => s.match(/id: '([^']+)'/)[1]);
+const dataSrc = fs.readFileSync(dir + 'data.js', 'utf8');
+const exSrc = dataSrc.slice(dataSrc.indexOf('const EXERCISES = ['), dataSrc.indexOf('const PLANS = ['));
+const ids = exSrc.match(/id: '([a-z0-9-]+)', name:/g).map(s => s.match(/id: '([^']+)'/)[1]);
 console.log('动作 id 数:', ids.length, '| 示范数:', Object.keys(A).length);
 const missing = ids.filter(id => !A[id]);
 /* guide:true 的示范是「拉力绳使用动态讲解」，本来就不在动作库里，不算多余 */

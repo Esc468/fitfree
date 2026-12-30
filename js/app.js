@@ -99,11 +99,13 @@
   const PLAN_EN = {
     morning: '清晨唤醒', beginner: '零基础第一步', hiit: '全身燃脂', core: '核心力量',
     upper: '胸肩臂线条', lower: '臀腿塑形', desk: '久坐放松', office: '办公室轻练', sleep: '睡前舒缓',
-    'dumbbell-full': '哑铃塑形', 'band-tone': '拉力绳塑形'
+    'dumbbell-full': '哑铃塑形', 'dumbbell-beginner': '哑铃初阶', 'dumbbell-upper': '哑铃上肢',
+    'dumbbell-lower': '哑铃臀腿', 'dumbbell-advanced': '哑铃高阶', 'band-tone': '拉力绳塑形'
   };
   const PLAN_GLYPH = {
     morning: 'sparkle', beginner: 'dumbbell', hiit: 'bolt', core: 'target', upper: 'dumbbell', lower: 'flame',
-    desk: 'body', office: 'target', sleep: 'heart', 'dumbbell-full': 'dumbbell', 'band-tone': 'target'
+    desk: 'body', office: 'target', sleep: 'heart', 'dumbbell-full': 'dumbbell', 'dumbbell-beginner': 'dumbbell',
+    'dumbbell-upper': 'dumbbell', 'dumbbell-lower': 'flame', 'dumbbell-advanced': 'bolt', 'band-tone': 'target'
   };
   const PART_KEYS = ['chest', 'back', 'shoulders', 'arms', 'core', 'glutes', 'legs', 'full'];
   const SHEET_TITLE = '动作详情';
@@ -111,7 +113,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '3.3.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -150,7 +152,17 @@
     /* 主页选择：none 无器材（现版本画面）/ dumbbell 哑铃页面 / band 拉力绳页面 */
     equip: 'none',
     /* 电视投影大屏模式：true 时界面铺满 16:9 电视，支持遥控器方向键操作 */
-    tv: false
+    tv: false,
+    /* 套餐选择与 AI 陪练（v3.3）：自选几样课程、一天几练、初/中/高档智能编排 */
+    combo: {
+      preset: 'steady', perDay: 2, daysPerWeek: 5, level: 2,
+      equip: 'all', part: 'full', goal: 'tone', minutes: 15,
+      picks: ['dumbbell-beginner', 'dumbbell-upper', 'beginner', 'band-tone']
+    },
+    comboTab: 'pack',
+    aiSeed: 1,
+    /* 高清大字模式：提高字号与对比度、减少模糊滤镜，电视与手机远距离更清晰 */
+    clarity: false
   };
 
   /* ================= 配色模板（六套主题） =================
@@ -248,6 +260,19 @@
       if (typeof data.gearFilter === 'string' && data.gearFilter) state.gearFilter = data.gearFilter;
       if (data.equip === 'none' || data.equip === 'dumbbell' || data.equip === 'band') state.equip = data.equip;
       if (data.tv === true) state.tv = true;
+      if (data.combo && typeof data.combo === 'object') {
+        const c = data.combo;
+        if (['easy', 'steady', 'pro'].indexOf(c.preset) > -1) state.combo.preset = c.preset;
+        if (c.perDay >= 1 && c.perDay <= 4) state.combo.perDay = Math.round(c.perDay);
+        if (c.daysPerWeek >= 1 && c.daysPerWeek <= 7) state.combo.daysPerWeek = Math.round(c.daysPerWeek);
+        if (c.level >= 1 && c.level <= 3) state.combo.level = Math.round(c.level);
+        if (['all', 'none', 'dumbbell', 'band'].indexOf(c.equip) > -1) state.combo.equip = c.equip;
+        if (['full', 'chest', 'back', 'shoulders', 'arms', 'core', 'glutes', 'legs'].indexOf(c.part) > -1) state.combo.part = c.part;
+        if (['tone', 'burn', 'strength', 'posture'].indexOf(c.goal) > -1) state.combo.goal = c.goal;
+        if (c.minutes >= 8 && c.minutes <= 45) state.combo.minutes = Math.round(c.minutes);
+        if (Array.isArray(c.picks)) state.combo.picks = c.picks.filter(function (id) { return !!planMap[id] || /^ai-/.test(String(id)); }).slice(0, 24);
+      }
+      if (data.clarity === true) state.clarity = true;
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -259,7 +284,7 @@
         installTipDismissed: state.installTipDismissed, guestMode: state.guestMode,
         dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat,
         lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip,
-        tv: state.tv
+        tv: state.tv, combo: state.combo, clarity: !!state.clarity
       }));
     } catch (err) { /* ignore */ }
   }
@@ -548,21 +573,48 @@
   function castPeers() {
     try { return window.FitCast ? window.FitCast.peers() : []; } catch (err) { return []; }
   }
+  function castStatus() {
+    try { return window.FitCast ? window.FitCast.status() : null; } catch (err) { return null; }
+  }
+  function castLinkText() {
+    const st = castStatus();
+    if (!st) return '投屏通道未就绪';
+    if (!st.ok) return '浏览器限制了本地投屏通道，请用扫码送屏或系统投屏';
+    return '通道：' + st.transport + (st.lastAckAgo >= 0 && st.lastAckAgo < 9000 ? ' · 指令确认正常' : '');
+  }
   function castCardHTML() {
     const code = window.FitCast ? window.FitCast.code() : '------';
     const peers = castPeers();
     return '<div class="card install-card cast-card">' +
       '<span class="ic-badge">' + icon('cast') + '</span>' +
       '<div class="ic-main"><b>电视投影 · 大屏跟练</b>' +
-      '<p>一键切到 16:9 电视大屏：动作示范、倒计时与要点自动放大，电视遥控器方向键选课程、确认键开始、返回键退出。手机号开「扫码送屏」，电视扫码即可打开同一套大屏画面；同一浏览器打开两个窗口时，还能用投屏码实时同步遥控。</p>' +
+      '<p>一键切到 16:9 电视大屏：动作示范、倒计时与要点自动放大，电视遥控器方向键选课程、确认键开始、返回键退出。手机号开「扫码送屏」，电视扫码即可打开同一套大屏画面；同一浏览器打开两个窗口时，还能用投屏码实时同步遥控（心跳确认 + 指令补发，断线自动重连）。</p>' +
       '<div class="cast-actions">' +
       '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '进入电视大屏</button>' +
       '<button class="btn btn-ghost btn-sm" data-action="cast-open">' + icon('qr') + '扫码送屏 / 投屏码</button>' +
       '</div>' +
       '<p class="mv-hint">投屏码 <b class="cast-code-inline">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</b>' +
-      ' · ' + (peers.length ? '已连接 ' + peers.length + ' 台大屏' : '暂未连接大屏') +
-      ' · 也支持手机 / 电脑自带的无线投屏（Miracast / AirPlay / DLNA / HDMI）镜像本页</p>' +
+      ' · <span class="cast-conn-state' + (peers.length ? ' on' : '') + '">' + (peers.length ? '已连接 ' + peers.length + ' 台大屏' : '暂未连接大屏') + '</span>' +
+      ' · ' + esc(castLinkText()) + '</p>' +
+      '<p class="mv-hint">也支持手机 / 电脑自带的无线投屏（Miracast / AirPlay / DLNA / HDMI）镜像本页</p>' +
       '</div></div>';
+  }
+  function clarityCardHTML() {
+    return '<div class="card install-card clarity-card">' +
+      '<span class="ic-badge">' + icon('target') + '</span>' +
+      '<div class="ic-main"><b>高清大字 · 界面清晰度</b>' +
+      '<p>提高文字字号与次要文字对比度、加清晰卡片描边与动画线条、减少模糊滤镜，手机远距离看、电视投影和长辈使用都更清楚。可随时开关，会自动记住。</p>' +
+      '<div class="clarity-row"><span>当前模式</span><button type="button" class="btn ' + (state.clarity ? 'btn-primary' : 'btn-ghost') + ' btn-sm" data-action="clarity-toggle">' +
+      (state.clarity ? '高清大字已开启 · 点此关闭' : '标准界面 · 点此开启高清大字') + '</button></div>' +
+      '</div></div>';
+  }
+  function applyClarity(on) {
+    state.clarity = !!on;
+    if (state.clarity) document.documentElement.setAttribute('data-clarity', '1');
+    else document.documentElement.removeAttribute('data-clarity');
+    saveState();
+    if (state.view === 'me') renderView();
+    toast(state.clarity ? '已开启高清大字模式：字号、对比度与动画线条都已增强' : '已恢复标准界面');
   }
   function netCardHTML() {
     netRead();
@@ -589,7 +641,12 @@
       '<div class="cast-code-big">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</div>' +
       '<p class="cm-desc">用电视 / 投影仪上的浏览器扫描二维码，直接进入「自在练」电视大屏；或在本机打开第二个窗口进入大屏，输入相同投屏码即可实时同步遥控。</p>' +
       '<div class="cast-link" title="' + esc(url) + '">' + esc(url) + '</div>' +
-      '<div class="cm-status">' + (peers.length ? '● 已连接 ' + peers.length + ' 台大屏，可以实时同步画面' : '○ 等待大屏连接（同浏览器多窗口自动配对）') + '</div>' +
+      '<div class="cm-status' + (peers.length ? ' on' : '') + '">' + (peers.length ? '● 已连接 ' + peers.length + ' 台大屏，可以实时同步画面' : '○ 等待大屏连接（同浏览器多窗口自动配对）') + '</div>' +
+      '<div class="cm-diag">' + esc(castLinkText()) + '</div>' +
+      '<div class="cm-pair"><label for="cast-code-input">输入大屏上的 6 位投屏码配对</label>' +
+      '<div class="cm-pair-row"><input id="cast-code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="例如 123456" aria-label="6 位投屏码">' +
+      '<button class="btn btn-ghost btn-sm" data-action="cast-code-apply">' + icon('check') + '配对</button>' +
+      '<button class="btn btn-ghost btn-sm" data-action="cast-reconnect">' + icon('update') + '重新连接</button></div></div>' +
       '<div class="cm-actions">' +
       '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '本机进入大屏</button>' +
       (peers.length ? '<button class="btn btn-ghost btn-sm" data-action="cast-sync">' + icon('update') + '同步当前画面</button>' : '') +
@@ -602,11 +659,10 @@
   function tvPlans() {
     const eq = TV.equip;
     return PLANS.filter(function (p) {
-      const isDb = p.id.indexOf('dumbbell') === 0 || p.id.indexOf('dumbbell') > -1;
-      const isBand = p.id.indexOf('band') === 0 || p.id.indexOf('band') > -1;
-      if (eq === 'dumbbell') return isDb;
-      if (eq === 'band') return isBand;
-      if (eq === 'none') return !isDb && !isBand;
+      const g = comboGroupOf(p);
+      if (eq === 'dumbbell') return g === 'dumbbell';
+      if (eq === 'band') return g === 'band';
+      if (eq === 'none') return g === 'none';
       return true;
     });
   }
@@ -752,6 +808,11 @@
     if (!window.FitCast) return;
     window.FitCast.setRole(state.tv ? 'screen' : 'control');
     window.FitCast.onCommand(handleCastCmd);
+    window.FitCast.onState(function () {
+      if (state.view === 'me' && !state.player && !state.modal) renderView();
+      if (state.modal && state.modal.kind === 'cast') renderModal();
+      if (state.view === 'tv' && !state.player) renderView();
+    });
     window.FitCast.onPeers(function (list) {
       if (state.view === 'me' && !state.player && !state.modal) renderView();
       if (state.modal && state.modal.kind === 'cast') renderModal();
@@ -1359,7 +1420,9 @@
     }).join('');
     return '<section class="equip-choose" id="equip-choose" aria-label="主页选择：训练器械">' +
       '<div class="ec-head"><span class="ec-eyebrow">主页选择</span><b>今天用什么练？</b><span class="ec-sub">无器材保留现在这一版；选哑铃或拉力绳，首页会换成对应的器械页面</span></div>' +
-      '<div class="equip-cards">' + cards + '</div></section>';
+      '<div class="equip-cards">' + cards + '</div>' +
+      '<div class="ec-extra"><button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="combo">' + icon('sparkle') + '自选套餐 · AI 陪练（初 / 中 / 高档）</button>' +
+      '<span class="ec-extra-tip">' + EXERCISES.length + ' 个动作 · ' + PLANS.length + ' 套课程 · 可自选几样并调整一天几练</span></div></section>';
   }
   function greetWord() {
     const hr = new Date().getHours();
@@ -1736,11 +1799,222 @@
       '<button class="pd-more" data-action="open-ex" data-id="' + id + '">' + icon('list') + '查看「' + esc(exMap[id].name) + '」逐帧讲解与分步定格' + icon('arrow-right') + '</button></div>';
   }
 
+  /* ================= 套餐选择 & AI 陪练（v3.3） =================
+     用户可自助选几样课程 / AI 陪练方案，调整一天几练、每周练几天与初 / 中 / 高档，
+     全部在本机算法完成，离线同样可用。 */
+  const COMBO_PRESETS = [
+    { key: 'easy', name: '轻松一练', perDay: 1, daysPerWeek: 3, level: 1, desc: '一天 1 练 · 每周 3 天 · 初档' },
+    { key: 'steady', name: '稳步进阶', perDay: 2, daysPerWeek: 5, level: 2, desc: '一天 2 练 · 每周 5 天 · 中档' },
+    { key: 'pro', name: '高效塑形', perDay: 3, daysPerWeek: 6, level: 3, desc: '一天 3 练 · 每周 6 天 · 高档' }
+  ];
+  function coach() { return window.FitCoach || null; }
+  function comboGroupOf(p) {
+    if (p.gear === 'dumbbell' || p.focus.indexOf('哑铃') > -1) return 'dumbbell';
+    if (p.gear === 'band' || p.focus.indexOf('拉力绳') > -1) return 'band';
+    return 'none';
+  }
+  function aiSessionFromId(id) {
+    if (!coach() || !/^ai-\d-[a-z]+-[a-z]+-[a-z]+-\d+$/.test(String(id || ''))) return null;
+    const m = /^ai-(\d)-([a-z]+)-([a-z]+)-([a-z]+)-(\d+)$/.exec(id);
+    return coach().makeSession({
+      level: Number(m[1]), equip: m[2], part: m[3], goal: m[4],
+      seed: Number(m[5]), minutes: state.combo.minutes, exList: EXERCISES
+    });
+  }
+  function comboSessionOf(id, seed) {
+    const c = state.combo;
+    if (id && planMap[id]) {
+      const p = planMap[id], st = planStats(p);
+      return { kind: 'plan', id: p.id, name: p.name, minutes: st.minutes, sets: st.sets, level: p.level, theme: p.theme, rate: p.rate };
+    }
+    if (id && /^ai-/.test(String(id))) {
+      const se = aiSessionFromId(id);
+      if (se) return { kind: 'ai', id: se.id, name: se.name, minutes: se.minutes, sets: se.sets, level: se.level, theme: se.theme, rate: se.rate, session: se };
+    }
+    const se = coach() ? coach().makeSession({
+      level: c.level, equip: c.equip, part: c.part, goal: c.goal,
+      minutes: c.minutes, seed: seed, name: '', exList: EXERCISES
+    }) : null;
+    if (!se) return { kind: 'plan', id: 'beginner', name: '零基础全身入门', minutes: 8, sets: 9, level: 1, theme: 'cyan', rate: 6 };
+    return { kind: 'ai', id: se.id, name: se.name, minutes: se.minutes, sets: se.sets, level: se.level, theme: se.theme, rate: se.rate, session: se };
+  }
+  function comboWeek() {
+    const c = state.combo, days = clamp(c.daysPerWeek, 1, 7), perDay = clamp(c.perDay, 1, 4);
+    const step = 7 / days, idx = [];
+    for (let i = 0; i < days; i++) idx.push(Math.min(6, Math.floor(i * step)));
+    const picks = c.picks || [];
+    return idx.map(function (d, di) {
+      const sessions = [];
+      for (let s = 0; s < perDay; s++) {
+        const pickId = picks.length ? picks[(di * perDay + s) % picks.length] : '';
+        const item = comboSessionOf(pickId, c.aiSeed + di * 7 + s * 3);
+        sessions.push(Object.assign({ day: d, label: coach() ? coach().WEEK[d] : '第' + (d + 1) + '天', slot: coach() ? coach().DAY_SLOTS[s] : '第 ' + (s + 1) + ' 练' }, item));
+      }
+      return { day: d, label: coach() ? coach().WEEK[d] : '第' + (d + 1) + '天', sessions: sessions };
+    });
+  }
+  function startComboSession(sess) {
+    if (!sess) return;
+    const se = sess.session || (sess.kind === 'ai' ? aiSessionFromId(sess.id) : null);
+    if (sess.kind === 'plan') { startPlan(sess.id); return; }
+    if (!se) { toast('这套安排已失效，请重新生成'); return; }
+    startSession({
+      title: se.name, queue: buildPlanQueue(se), rate: se.rate, theme: se.theme || 'lime',
+      meta: { kind: 'ai', id: se.id }
+    });
+  }
+  function startComboDayAll(dayObj) {
+    if (!dayObj || !dayObj.sessions || !dayObj.sessions.length) return;
+    const queues = [], names = [];
+    let rate = 0, theme = 'lime';
+    dayObj.sessions.forEach(function (sess) {
+      let se = sess.session || (sess.kind === 'ai' ? aiSessionFromId(sess.id) : null);
+      if (sess.kind === 'plan') {
+        const p = planMap[sess.id];
+        if (!p) return;
+        se = p;
+      }
+      if (!se) return;
+      const q = buildPlanQueue(se);
+      if (!q.length) return;
+      queues.push(q);
+      names.push(se.name);
+      rate = Math.max(rate, se.rate || 6);
+      theme = se.theme || theme;
+    });
+    if (!queues.length) { toast('这一天的课程暂时不可用'); return; }
+    startSession({
+      title: dayObj.label + ' · 一天 ' + queues.length + ' 练连练',
+      queue: coach() ? coach().mergeQueue(queues) : queues.flat(),
+      rate: rate, theme: theme, meta: { kind: 'combo', id: 'day-' + dayObj.day }
+    });
+  }
+  function comboPickHTML() {
+    const c = state.combo;
+    const groups = [
+      { k: 'none', name: '无器材课程' }, { k: 'dumbbell', name: '哑铃课程' }, { k: 'band', name: '拉力绳课程' }
+    ];
+    return groups.map(function (g) {
+      const list = PLANS.filter(function (p) { return comboGroupOf(p) === g.k; });
+      if (!list.length) return '';
+      const chips = list.map(function (p) {
+        const on = c.picks.indexOf(p.id) > -1;
+        return '<button type="button" class="pick-chip' + (on ? ' on' : '') + '" data-action="combo-pick" data-id="' + p.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          (on ? icon('check') : icon('add-square')) + '<span>' + esc(p.name) + '</span></button>';
+      }).join('');
+      return '<div class="pick-group"><div class="pick-group-name">' + g.name + '<span>' + list.length + ' 套</span></div><div class="pick-grid">' + chips + '</div></div>';
+    }).join('');
+  }
+  function comboWeekHTML() {
+    const wk = comboWeek();
+    const grid = wk.map(function (d, di) {
+      const total = d.sessions.reduce(function (a, s) { return a + (s.minutes || 0); }, 0);
+      const rows = d.sessions.map(function (s, si) {
+        const lvl = coach() ? coach().levelMeta(s.level).name : '';
+        return '<div class="cw-sess"><span class="cw-slot">' + esc(s.slot) + '</span>' +
+          '<div class="cw-sess-main"><b>' + esc(s.name) + '</b><span>' + lvl + ' · ' + s.minutes + ' 分钟 · ' + s.sets + ' 个动作 · ' + (s.kind === 'ai' ? 'AI 编排' : '自选课程') + '</span></div>' +
+          '<button type="button" class="btn btn-ghost btn-xs" data-action="combo-start" data-day="' + di + '" data-slot="' + si + '">' + icon('play') + '开始</button></div>';
+      }).join('');
+      return '<div class="cw-day"><div class="cw-day-head"><b>' + esc(d.label) + '</b><span>' + d.sessions.length + ' 练 · 约 ' + total + ' 分钟</span></div>' +
+        '<div class="cw-sess-list">' + rows + '</div>' +
+        (d.sessions.length > 1 ? '<button type="button" class="btn btn-primary btn-xs cw-all" data-action="combo-day-all" data-day="' + di + '">' + icon('bolt') + '一天连练</button>' : '') +
+        '</div>';
+    }).join('');
+    return '<div class="cw-grid">' + grid + '</div>';
+  }
+  function comboPackHTML() {
+    const c = state.combo;
+    const presets = COMBO_PRESETS.map(function (p) {
+      const on = c.preset === p.key;
+      return '<button type="button" class="combo-preset' + (on ? ' on' : '') + '" data-action="combo-preset" data-val="' + p.key + '"><b>' + p.name + '</b><span>' + p.desc + '</span></button>';
+    }).join('');
+    const perDay = [1, 2, 3, 4].map(function (n) {
+      return '<button type="button" class="chip' + (c.perDay === n ? ' active' : '') + '" data-action="combo-set" data-key="perDay" data-val="' + n + '">一天 ' + n + ' 练</button>';
+    }).join('');
+    const days = [1, 2, 3, 4, 5, 6, 7].map(function (n) {
+      return '<button type="button" class="chip' + (c.daysPerWeek === n ? ' active' : '') + '" data-action="combo-set" data-key="daysPerWeek" data-val="' + n + '">每周 ' + n + ' 天</button>';
+    }).join('');
+    const lv = coach() ? coach().LEVELS.map(function (l) {
+      return '<button type="button" class="chip' + (c.level === l.k ? ' active' : '') + '" data-action="combo-set" data-key="level" data-val="' + l.k + '">' + l.name + ' · ' + l.tag + '</button>';
+    }).join('') : '';
+    return '<div class="combo-panel">' +
+      '<div class="combo-sec"><div class="combo-sec-head"><b>① 选配套餐（也可以完全自定义）</b><span>点一下自动填好天数与档位</span></div><div class="combo-presets">' + presets + '</div></div>' +
+      '<div class="combo-sec"><div class="combo-sec-head"><b>② 调整一天几练 / 每周几天 / 难度档位</b><span>' + c.perDay + ' 练 × ' + c.daysPerWeek + ' 天 = 每周 ' + (c.perDay * c.daysPerWeek) + ' 练</span></div>' +
+      '<div class="combo-row"><span class="combo-label">一天几练</span><div class="chips">' + perDay + '</div></div>' +
+      '<div class="combo-row"><span class="combo-label">每周几天</span><div class="chips">' + days + '</div></div>' +
+      '<div class="combo-row"><span class="combo-label">难度档位</span><div class="chips">' + lv + '</div></div></div>' +
+      '<div class="combo-sec"><div class="combo-sec-head"><b>③ 自助选择几样要练的内容</b><span>已选 ' + c.picks.length + ' 样 · 课程与 AI 陪练方案可混搭</span></div>' +
+      comboPickHTML() +
+      (c.picks.some(function (id) { return /^ai-/.test(id); }) ? '<p class="combo-tip">已加入 ' + c.picks.filter(function (id) { return /^ai-/.test(id); }).length + ' 套 AI 陪练方案，会自动排进下方周计划。</p>' : '') +
+      '</div>' +
+      '<div class="combo-sec"><div class="combo-sec-head"><b>④ 你的训练周安排</b><span>按「每周 ' + c.daysPerWeek + ' 天 · 一天 ' + c.perDay + ' 练」自动排好，点开始即可跟练</span></div>' +
+      comboWeekHTML() + '</div></div>';
+  }
+  function comboAiHTML() {
+    const c = state.combo;
+    if (!coach()) return '<div class="empty">AI 陪练引擎未加载</div>';
+    const se = coach().makeSession({
+      level: c.level, equip: c.equip, part: c.part, goal: c.goal,
+      minutes: c.minutes, seed: c.aiSeed, exList: EXERCISES
+    });
+    if (!se) return '<div class="empty">当前筛选下没有可用动作，请换一种器械</div>';
+    const lvBtns = coach().LEVELS.map(function (l) {
+      return '<button type="button" class="ai-lvl' + (c.level === l.k ? ' on' : '') + '" data-action="combo-set" data-key="level" data-val="' + l.k + '">' +
+        '<b>' + l.name + '</b><span>' + l.tag + '</span><i>' + l.desc + '</i></button>';
+    }).join('');
+    const chip = function (key, val, list) {
+      return list.map(function (o) {
+        return '<button type="button" class="chip' + (c[key] === o.k ? ' active' : '') + '" data-action="combo-set" data-key="' + key + '" data-val="' + o.k + '">' + o.name + '</button>';
+      }).join('');
+    };
+    const phaseName = { warm: '热身激活', main: '主训练', fin: '强度收尾', cool: '拉伸恢复' };
+    let rows = '', lastPhase = '';
+    se.actions.forEach(function (a, i) {
+      if (a.phase !== lastPhase) { rows += '<div class="ai-phase">' + phaseName[a.phase] + '</div>'; lastPhase = a.phase; }
+      rows += '<div class="ai-act"><span class="ai-act-i">' + pad2(i + 1) + '</span><div class="ai-act-main"><b>' + esc(a.name) + '</b>' +
+        '<span>' + esc(a.reason) + '</span></div><button type="button" class="icon-btn" data-action="ex-open" data-id="' + a.id + '" aria-label="查看动作教学">' + icon('arrow-right') + '</button></div>';
+    });
+    const ex = exMap[se.actions[0] && se.actions[0].id];
+    const inPicks = c.picks.indexOf(se.id) > -1;
+    return '<div class="combo-panel">' +
+      '<div class="combo-sec"><div class="combo-sec-head"><b>① 自选难度档位（初 / 中 / 高）</b><span>档位决定动作难度、练 / 歇节奏与组数</span></div><div class="ai-lvls">' + lvBtns + '</div></div>' +
+      '<div class="combo-sec"><div class="combo-sec-head"><b>② 告诉 AI 陪练你想怎么练</b><span>完全离线组织，随时换一批</span></div>' +
+      '<div class="combo-row"><span class="combo-label">器械</span><div class="chips">' + chip('equip', c.equip, coach().EQUIPS) + '</div></div>' +
+      '<div class="combo-row"><span class="combo-label">主练部位</span><div class="chips">' + chip('part', c.part, coach().PARTS) + '</div></div>' +
+      '<div class="combo-row"><span class="combo-label">训练目标</span><div class="chips">' + chip('goal', c.goal, coach().GOALS) + '</div></div>' +
+      '<div class="combo-row"><span class="combo-label">目标时长</span><div class="chips">' + [10, 15, 20, 30].map(function (m) {
+        return '<button type="button" class="chip' + (c.minutes === m ? ' active' : '') + '" data-action="combo-set" data-key="minutes" data-val="' + m + '">' + m + ' 分钟</button>';
+      }).join('') + '</div></div>' +
+      '<div class="combo-ai-actions">' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="ai-shuffle">' + icon('swap') + '换一批动作</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="combo-pick" data-id="' + se.id + '">' + (inPicks ? icon('check') + '已加入套餐' : icon('add-square') + '加入我的套餐') + '</button>' +
+      '</div></div>' +
+      '<div class="combo-sec"><div class="combo-sec-head"><b>③ AI 组织好的这一练</b><span>' + se.sets + ' 个动作 · 约 ' + se.minutes + ' 分钟 · 约 ' + se.kcal + ' 千卡</span></div>' +
+      '<div class="ai-summary"><b>' + esc(se.name) + '</b><p>' + esc(se.reason) + '</p><p class="ai-sum-tip">' + esc(coach().explain(se)) + '</p></div>' +
+      (ex ? '<div class="ai-demo">' + demoCardHTML(ex.id, 'ai') + '</div>' : '') +
+      '<div class="ai-act-list">' + rows + '</div>' +
+      '<div class="combo-start-row"><button type="button" class="btn btn-primary" data-action="ai-start">' + icon('play') + '立即跟练这套</button></div>' +
+      '</div></div>';
+  }
+  function viewCombo() {
+    const c = state.combo;
+    const tabs = '<div class="combo-tabs">' +
+      '<button type="button" class="combo-tab' + (state.comboTab === 'pack' ? ' on' : '') + '" data-action="combo-tab" data-val="pack">' + icon('calendar') + '套餐选择 · 一天几练</button>' +
+      '<button type="button" class="combo-tab' + (state.comboTab === 'ai' ? ' on' : '') + '" data-action="combo-tab" data-val="ai">' + icon('sparkle') + 'AI 陪练 · 初 / 中 / 高档</button>' +
+      '</div>';
+    return topbar({
+      eyebrow: '套餐与 AI 陪练',
+      title: '自选几样、定好一天几练，AI 帮你把动作排好',
+      sub: '支持初 / 中 / 高档自选，哑铃课程与动作已扩充；所有编排本机完成，离线也能用',
+      right: '<span class="pill hide-sm accent">' + icon('sparkle') + EXERCISES.length + ' 个动作 · ' + PLANS.length + ' 套课程</span>'
+    }) + tabs + (state.comboTab === 'ai' ? comboAiHTML() : comboPackHTML()) + footNote();
+  }
+
   /* ================= 跟练课程 ================= */
   const PLAN_FILTERS = [
     { key: 'all', label: '全部' }, { key: '1', label: '入门' }, { key: '2', label: '进阶' }, { key: '3', label: '高阶' },
     { key: 'stretch', label: '拉伸放松' }, { key: 'burn', label: '燃脂心肺' }, { key: 'office', label: '办公室轻练' },
-    { key: 'gear', label: '哑铃 · 拉力绳' }
+    { key: 'gear', label: '哑铃 · 拉力绳' }, { key: 'db', label: '哑铃专练' }
   ];
   function filteredPlans() {
     const f = state.planFilter;
@@ -1751,6 +2025,7 @@
       if (f === 'burn') return p.focus.indexOf('燃脂') > -1 || p.focus.indexOf('心肺') > -1;
       if (f === 'office') return p.id === 'office' || p.focus.indexOf('办公室') > -1;
       if (f === 'gear') return p.focus.indexOf('哑铃') > -1 || p.focus.indexOf('拉力绳') > -1;
+      if (f === 'db') return comboGroupOf(p) === 'dumbbell';
       return true;
     });
   }
@@ -1765,8 +2040,10 @@
       eyebrow: '跟练课程',
       title: '选一节课，跟着计时器做完它',
       sub: '每个动作自动倒计时、自动切换与休息，动作卡点开可看详细教学',
-      right: '<span class="pill hide-sm accent">' + icon('bolt') + PLANS.length + ' 套课程 · 徒手 / 哑铃 / 拉力绳</span>'
-    }) + '<div class="chips" style="margin-bottom:18px">' + chips + '</div>' +
+      right: '<button type="button" class="btn btn-primary btn-sm" data-action="nav" data-view="combo">' + icon('sparkle') + '套餐选择 · AI 陪练</button>'
+    }) + '<div class="combo-banner"><div><b>想自己定计划？</b><span>自选几样课程、调整一天几练，初 / 中 / 高档交给 AI 陪练编排</span></div>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="combo">' + icon('calendar') + '打开套餐与陪练</button></div>' +
+      '<div class="chips" style="margin-bottom:18px">' + chips + '</div>' +
       '<div class="plans-grid">' + (cards || '<div class="empty" style="grid-column:1/-1"><b>这个筛选下暂时没有课程</b>换个分类看看</div>') + '</div>' + footNote();
   }
 
@@ -2296,6 +2573,7 @@
       hapticsCardHTML() +
       themeCardHTML() +
       castCardHTML() +
+      clarityCardHTML() +
       netCardHTML() +
       musicCardHTML() +
       voiceCardHTML() +
@@ -3571,6 +3849,7 @@
         const on = equipKey() === e.key;
         return '<button type="button" class="se-chip' + (on ? ' active' : '') + '" data-action="equip-pick" data-equip="' + e.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + icon(e.icon) + '<span>' + e.name + '</span></button>';
       }).join('') + '</div>' +
+      '<button type="button" class="side-tv-btn' + (state.view === 'combo' ? ' active' : '') + '" data-action="nav" data-view="combo">' + icon('sparkle') + '<span>套餐选择 · AI 陪练</span></button>' +
       '<button type="button" class="side-tv-btn' + (state.tv ? ' active' : '') + '" data-action="tv-enter">' + icon('tv') + '<span>电视投影大屏</span></button></div>' +
       '<div class="side-card"><b>本周训练进度</b><div class="side-num">' + wk + '<span style="font-size:13px;color:var(--dim);font-weight:600"> / ' + goal + ' 次</span></div>' +
       '<div style="margin:9px 0 11px;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:var(--accent);border-radius:99px"></i></div>' +
@@ -3590,6 +3869,7 @@
     else if (state.view === 'home') v.innerHTML = viewHome();
     else if (state.view === 'body') v.innerHTML = viewBody();
     else if (state.view === 'plans') v.innerHTML = viewPlans();
+    else if (state.view === 'combo') v.innerHTML = viewCombo();
     else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
     else v.innerHTML = viewMe();
     if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
@@ -3604,7 +3884,7 @@
     renderModal();
   }
   function nav(view) {
-    if (!NAV.filter((n) => n.key === view).length) view = 'home';
+    if (!NAV.filter((n) => n.key === view).length && view !== 'combo') view = 'home';
     if (SPEAK_GUIDE) stopVoiceAll();
     if (state.tv && view !== 'tv') setTvMode(false, { quiet: true });
     state.view = view;
@@ -5056,6 +5336,69 @@
       case 'start-ex':
         if (exMap[el.dataset.id]) { beep(880, 0.06); startExercise(el.dataset.id); }
         break;
+      /* ---------------- 套餐选择 & AI 陪练 ---------------- */
+      case 'combo-tab':
+        state.comboTab = el.dataset.val === 'ai' ? 'ai' : 'pack';
+        renderView();
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        break;
+      case 'combo-preset': {
+        const pr = COMBO_PRESETS.filter(function (p) { return p.key === el.dataset.val; })[0];
+        if (!pr) break;
+        state.combo.preset = pr.key;
+        state.combo.perDay = pr.perDay;
+        state.combo.daysPerWeek = pr.daysPerWeek;
+        state.combo.level = pr.level;
+        saveState();
+        renderView();
+        toast('已套用「' + pr.name + '」：' + pr.desc + '，仍可继续微调');
+        break;
+      }
+      case 'combo-set': {
+        const key = el.dataset.key, val = el.dataset.val;
+        if (['perDay', 'daysPerWeek', 'level', 'minutes'].indexOf(key) > -1) state.combo[key] = Number(val);
+        else if (['equip', 'part', 'goal'].indexOf(key) > -1) state.combo[key] = val;
+        state.combo.preset = '';
+        if (key === 'level') state.comboTab = 'ai';
+        saveState();
+        renderView();
+        break;
+      }
+      case 'combo-pick': {
+        const pid = el.dataset.id;
+        if (!planMap[pid] && !/^ai-/.test(String(pid))) break;
+        const i = state.combo.picks.indexOf(pid);
+        if (i > -1) state.combo.picks.splice(i, 1);
+        else state.combo.picks.push(pid);
+        saveState();
+        renderView();
+        break;
+      }
+      case 'ai-shuffle':
+        state.combo.aiSeed = (state.combo.aiSeed + 1) % 999;
+        saveState();
+        renderView();
+        toast('AI 陪练已换一批动作');
+        break;
+      case 'ai-start': {
+        const se = coach() ? coach().makeSession({
+          level: state.combo.level, equip: state.combo.equip, part: state.combo.part,
+          goal: state.combo.goal, minutes: state.combo.minutes, seed: state.combo.aiSeed, exList: EXERCISES
+        }) : null;
+        if (se) { beep(880, 0.06); startComboSession({ kind: 'ai', session: se }); }
+        break;
+      }
+      case 'combo-start': {
+        const wk = comboWeek(), d = wk[Number(el.dataset.day)];
+        const sess = d && d.sessions[Number(el.dataset.slot)];
+        if (sess) { beep(880, 0.06); startComboSession(sess); }
+        break;
+      }
+      case 'combo-day-all': {
+        const d = comboWeek()[Number(el.dataset.day)];
+        if (d) { beep(880, 0.06); startComboDayAll(d); }
+        break;
+      }
       case 'toggle-topic': {
         const id = el.dataset.id;
         const open = !state.openTopics[id];
@@ -5181,8 +5524,25 @@
         castSend('sync');
         toast('已把当前画面同步到电视大屏');
         break;
+      case 'cast-code-apply': {
+        const inp = $('#cast-code-input');
+        const raw = String((inp && inp.value) || '').replace(/\D/g, '').slice(0, 6);
+        if (!/^\d{6}$/.test(raw)) { toast('请输入 6 位数字投屏码'); break; }
+        if (window.FitCast) window.FitCast.setCode(raw);
+        renderModal();
+        toast('已切换到投屏码 ' + raw.slice(0, 3) + ' ' + raw.slice(3) + '，正在寻找大屏');
+        break;
+      }
+      case 'cast-reconnect':
+        if (window.FitCast) window.FitCast.setRole(state.tv ? 'screen' : 'control');
+        renderModal();
+        toast('已重新广播心跳，正在重连大屏');
+        break;
       case 'net-lite-toggle':
         setNetLite(!NET.lite);
+        break;
+      case 'clarity-toggle':
+        applyClarity(!state.clarity);
         break;
       case 'modal-confirm': {
         state.records = [];
@@ -5680,7 +6040,7 @@
       ok = true;
     }
     else if (v === 'cast') { state.modal = { kind: 'cast' }; return true; }
-    else if (v === 'home' || v === 'plans' || v === 'me') { state.view = v; state.sheetStack = []; ok = true; }
+    else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo') { state.view = v; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
       state.view = 'body'; state.sheetStack = [];
@@ -5708,6 +6068,7 @@
   /* ================= 启动 ================= */
   loadState();
   applyTheme(readSavedTheme());   /* 首屏已由 index.html 内联脚本套用，这里补一次并同步浏览器地址栏颜色 */
+  if (state.clarity) document.documentElement.setAttribute('data-clarity', '1');
   if (state.tv) document.documentElement.setAttribute('data-tv', '1');
   cleanBustParam();
   initPWA();

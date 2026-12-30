@@ -28,7 +28,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d ? ' | ' + 
       overflow: document.documentElement.scrollWidth - window.innerWidth
     };
   });
-  ck('线上首页正常 + SW v19 激活接管 + 新数据/音乐/语音引擎就位', base.hero && base.keys.indexOf('fitfree-shell-v19') >= 0 && base.active && base.ctrl && base.detail === 75 && base.music && base.voice && base.overflow <= 1, base);
+  ck('线上首页正常 + SW v19 激活接管 + 新数据/音乐/语音引擎就位', base.hero && base.keys.indexOf('fitfree-shell-v19') >= 0 && base.active && base.ctrl && base.detail === 87 && base.music && base.voice && base.overflow <= 1, base);
   ck('线上版本号 3.2.0 且未误报可更新', /v3\.2\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
 
   await p.evaluate(() => { location.hash = '#me'; });
