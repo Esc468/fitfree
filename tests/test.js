@@ -34,12 +34,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.reload({ waitUntil: 'load' });
   check('首页加载：标题', (await page.title()).includes('自在练'));
   check('首页：hero 存在', await count('.hero') === 1);
-  check('首页：8 个部位入口', await count('.part-tile') === 8, await count('.part-tile'));
-  check('首页：5 张热门课程海报', await count('.poster-row .poster-card') === 5, await count('.poster-row .poster-card'));
-  check('首页：3 张知识速览', await count('.know-teaser') === 3);
+  check('首页：交互式总览（5 张入口卡 + 3 行快捷入口，不再堆叠课程 / 部位 / 知识板块）', await count('.hub-tile') === 5 && await count('.hub-link') === 3 && await count('.part-tile') === 0 && await count('.poster-row') === 0);
+  check('首页：器械卡 3 张（无器材 / 哑铃 / 拉力绳）', await count('#equip-choose .equip-card') === 3, await count('#equip-choose .equip-card'));
   let o = await overflow();
   check('首页：桌面无横向溢出', o.sw <= o.iw + 1, o.sw + '/' + o.iw);
   check('首页：无巨型未约束 SVG', await page.evaluate(() => Array.from(document.querySelectorAll('svg')).every((s) => { const r = s.getBoundingClientRect(); return r.width <= 320 && r.height <= 320; })));
+  /* 点器械卡进入「无器材训练页」：原来的完整板块都在这里 */
+  await page.click('#equip-choose .equip-card[data-equip="none"]');
+  await sleep(350);
+  check('训练页：顶部有「返回首页」', await count('.train-back') === 1);
+  check('训练页：8 个部位入口', await count('.part-tile') === 8, await count('.part-tile'));
+  check('训练页：5 张热门课程海报', await count('.poster-row .poster-card') === 5, await count('.poster-row .poster-card'));
+  check('训练页：3 张知识速览', await count('.know-teaser') === 3);
+  let ot = await overflow();
+  check('训练页：桌面无横向溢出', ot.sw <= ot.iw + 1, ot.sw + '/' + ot.iw);
+  await page.click('.train-back');
+  await sleep(300);
+  check('点「返回首页」回到交互式总览', await count('.hub-tile') === 5 && await count('.train-back') === 0);
 
   /* ---------- 2. 练哪里 ---------- */
   await page.click('.nav-item[data-view="body"]');

@@ -115,10 +115,12 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.1.0';
+  const APP_VERSION = '4.2.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
+    /* 首页形态：'' 交互式总览页（hub）/ 'train' 器械训练详情页（无器材 · 哑铃 · 拉力绳） */
+    homeSub: '',
     bodySide: 'front',
     bodyPart: 'chest',
     bodyDemo: '',
@@ -1498,7 +1500,7 @@
       '<div class="ring-center"><div class="ring-num">' + done + '<small>/' + goal + '</small></div><div class="ring-label">本周训练 · 次</div></div></div>';
   }
   /** 首页最上面的「主页选择」：三个器械卡片，当前页面高亮 */
-  function equipChooserHTML() {
+  function equipChooserHTML(compact) {
     const cur = equipKey();
     const gc = gearCounts();
     const cards = EQUIP.map(function (e) {
@@ -1508,15 +1510,16 @@
         '<span class="eq-ico">' + icon(e.icon) + '</span>' +
         '<span class="eq-main"><b>' + e.name + '<small>' + e.sub + '</small></b>' +
         '<span class="eq-desc">' + e.desc + '</span>' +
-        '<span class="eq-meta">' + n + ' 个动作 · ' + (on ? '<em>当前页面</em>' : '点此切换') + '</span></span>' +
+        '<span class="eq-meta">' + n + ' 个动作 · ' + (on ? (compact ? '<em>当前器械</em>' : '<em>当前页面</em>') : (compact ? '点此进入' : '点此切换')) + '</span></span>' +
         '<span class="eq-go">' + icon(on ? 'check' : 'arrow-right') + '</span></button>';
     }).join('');
     return '<section class="equip-choose" id="equip-choose" aria-label="主页选择：训练器械">' +
-      '<div class="ec-head"><span class="ec-eyebrow">主页选择</span><b>今天用什么练？</b><span class="ec-sub">无器材保留现在这一版；选哑铃或拉力绳，首页会换成对应的器械页面</span></div>' +
+      '<div class="ec-head"><span class="ec-eyebrow">主页选择</span><b>今天用什么练？</b><span class="ec-sub">点一张进入专属训练页：动作清单、配重 / 阻力与幅度速查都在里面</span></div>' +
       '<div class="equip-cards">' + cards + '</div>' +
-      '<div class="ec-extra"><button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="combo">' + icon('sparkle') + '自选套餐 · AI 陪练（初 / 中 / 高档）</button>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="motion">' + icon('motion') + '体感跟练 · 动作镜像</button>' +
-      '<span class="ec-extra-tip">' + EXERCISES.length + ' 个动作 · ' + PLANS.length + ' 套课程 · 可自选几样并调整一天几练</span></div></section>';
+      (compact ? '' :
+        '<div class="ec-extra"><button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="combo">' + icon('sparkle') + '自选套餐 · AI 陪练（初 / 中 / 高档）</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="motion">' + icon('motion') + '体感跟练 · 动作镜像</button>' +
+        '<span class="ec-extra-tip">' + EXERCISES.length + ' 个动作 · ' + PLANS.length + ' 套课程 · 可自选几样并调整一天几练</span></div>') + '</section>';
   }
   function greetWord() {
     const hr = new Date().getHours();
@@ -1569,7 +1572,7 @@
       '<button class="sec-link" data-action="nav" data-view="plans">全部 ' + PLANS.length + ' 套课程' + icon('arrow-right') + '</button></div>' +
       '<div class="poster-row">' + posterButton(plan) + '</div>' : '';
 
-    return topbar({
+    return trainBackHTML('dumbbell') + topbar({
       eyebrow: fmtShortDate(now) + ' · 哑铃页面',
       title: greetWord() + '，今天练哑铃',
       sub: '一副哑铃练全身：推、拉、蹲、髋铰链与手臂；每个动作都标了建议配重与训练幅度',
@@ -1632,7 +1635,7 @@
       '<li>固定点要能承力：立柱、门框、关紧的门缝；别挂在不牢的挂钩上硬拉</li>' +
       '<li>放回要慢：别松手让带子弹回，尤其不要对着脸和眼睛</li></ul></div>';
 
-    return topbar({
+    return trainBackHTML('band') + topbar({
       eyebrow: fmtShortDate(now) + ' · 拉力绳页面',
       title: greetWord() + '，今天练拉力绳',
       sub: '一条弹力带练全身：先看使用动态讲解，再按轻 / 中 / 重阻力选动作',
@@ -1640,12 +1643,101 @@
     }) + installTipHTML() + equipChooserHTML() + hero + guide + levels + listHtml + plans + safety + footNote();
   }
 
-  /** 首页入口：按「主页选择」分发到 无器材（原版画面）/ 哑铃 / 拉力绳 三个页面 */
-  function viewHome() {
+  /* ================= 首页 · 交互式总览（hub） =================
+     主页只留「今天练什么」与几个入口卡片，点一下进到对应页面；
+     原来的完整训练页（练哪里 / 热门跟练 / 动作清单 / 使用教学…）收进「器械训练页」，
+     由主页右侧的器械卡或 hero 里的「进入训练页」按钮进入，训练页顶部有「返回首页」。 */
+  function hubTile(o) {
+    return '<button type="button" class="hub-tile' + (o.wide ? ' wide' : '') + (o.tone ? ' tone-' + o.tone : '') + '" data-action="' + (o.action || 'nav') + '"' +
+      (o.view ? ' data-view="' + o.view + '"' : '') + (o.id ? ' data-id="' + o.id + '"' : '') + (o.tab ? ' data-tab="' + o.tab + '"' : '') + '>' +
+      '<span class="ht-ico">' + icon(o.icon) + '</span>' +
+      '<span class="ht-main"><b>' + o.title + '</b><small>' + o.sub + '</small></span>' +
+      (o.meta ? '<span class="ht-meta">' + o.meta + '</span>' : '') +
+      '<span class="ht-go">' + icon('arrow-right') + '</span></button>';
+  }
+  function hubLink(o) {
+    return '<button type="button" class="hub-link" data-action="' + (o.action || 'nav') + '"' +
+      (o.view ? ' data-view="' + o.view + '"' : '') + (o.id ? ' data-id="' + o.id + '"' : '') + '>' +
+      '<span class="hl-ico">' + icon(o.icon) + '</span>' +
+      '<span class="hl-main"><b>' + o.title + '</b><small>' + o.sub + '</small></span>' +
+      '<span class="hl-go">' + icon('arrow-right') + '</span></button>';
+  }
+  function homeDietEntryHTML() {
+    const DD = dietData();
+    if (!DD) return '';
+    const dgk = dietGoalKey();
+    const dtg = dietTargets(dgk);
+    const dpick = dietPickMenu(DD, dgk);
+    if (!dpick) return '';
+    const mainDishes = dpick.meals.map(function (m) { return m.dishes[0] ? m.dishes[0].n : ''; }).filter(Boolean).slice(0, 3).join(' · ');
+    return '<button class="home-diet" data-action="nav" data-view="knowledge" data-tab="diet">' +
+      '<div class="hd-left"><span class="hd-tag">' + DD.goals[dgk].short + ' · ' + esc(dpick.menu.title) + '</span>' +
+      '<b>每日 ' + dtg.target + ' 千卡 · 蛋白 ' + dtg.protein + 'g</b>' +
+      '<p>' + esc(mainDishes) + '</p></div>' +
+      '<div class="hd-right"><span class="hd-go">看搭配' + icon('arrow-right') + '</span></div></button>';
+  }
+  function trainBackHTML(eq) {
+    const em = equipMeta(eq);
+    return '<button type="button" class="train-back" data-action="home-back">' + icon('arrow-left') +
+      '<span>返回首页</span><small>' + em.name + ' · 专属训练页</small></button>';
+  }
+  function viewHub() {
+    const now = new Date();
     const eq = equipKey();
-    if (eq === 'dumbbell') return homeDumbbellHTML();
-    if (eq === 'band') return homeBandHTML();
-    return homeNoneHTML(equipChooserHTML());
+    const em = equipMeta(eq);
+    const streak = streakDays();
+    const rec = eq === 'dumbbell' ? (planById('dumbbell-full') || recommendedPlan()) : eq === 'band' ? (planById('band-tone') || recommendedPlan()) : recommendedPlan();
+    const st = planStats(rec);
+
+    let heroExtra;
+    if (CLOUD.on && CLOUD.user) heroExtra = '<button class="btn btn-ghost" data-action="blog-open">' + icon('add-square') + '今日打卡</button>';
+    else if (CLOUD.on) heroExtra = '<button class="btn btn-ghost" data-action="cloud-open-login">' + icon('login') + '登录 / 注册</button>';
+    else heroExtra = '<button class="btn btn-ghost" data-action="nav" data-view="knowledge" data-tab="diet">' + icon('food') + '今日吃什么</button>';
+
+    const hero = '<section class="hero hub-hero"><div class="hero-content">' +
+      '<div class="hero-eyebrow"><span class="live"></span>今日推荐 · ' + rec.name + '</div>' +
+      '<h2>把身体，练成<em>你喜欢的样子</em>。</h2>' +
+      '<p class="hero-desc">' + rec.desc + '</p>' +
+      '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="' + rec.id + '">' + icon('play') + '开始今日训练</button>' +
+      '<button class="btn btn-ghost" data-action="home-train">' + icon(em.icon) + '进入' + em.name + '训练页</button>' + heroExtra + '</div>' +
+      '<div class="hero-rec">' + icon('timer') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · ' + DIFF_LABEL[rec.level] + '</span></div>' +
+      '</div>' + weekRingHTML() + '</section>';
+
+    const g1 = '<div class="hub-grid">' +
+      hubTile({ wide: true, tone: 'accent', icon: 'motion', title: '体感跟练', sub: '摄像头识别骨骼 · 8 个动感游戏', view: 'motion', meta: '双排行榜' }) +
+      hubTile({ icon: 'dumbbell', title: '跟练课程', sub: '计时器自动切换动作与休息', view: 'plans', meta: PLANS.length + ' 套' }) +
+      hubTile({ icon: 'body', title: '动作库', sub: '分部位动态示范与逐帧讲解', view: 'body', meta: EXERCISES.length + ' 个' }) +
+      hubTile({ icon: 'sparkle', title: 'AI 套餐', sub: '初 / 中 / 高档 · 自选几样、一天几练', view: 'combo', meta: '离线可用' }) +
+      hubTile({ icon: 'book', title: '知识 · 计算', sub: '原理 · 误区 · 热量与饮食计算', view: 'knowledge', meta: '算一算' }) +
+      '</div>';
+
+    const g2 = '<div class="hub-links">' +
+      hubLink({ action: 'goto-rank', icon: 'target', title: '排行榜', sub: '姿势标准分 · 连续训练分' }) +
+      hubLink({ action: 'open-plan', id: 'office', icon: 'clock', title: '上班也能练', sub: '办公室久坐轻健身 · 椅子上的 4 个小动作' }) +
+      hubLink({ icon: 'user', title: '我的', sub: '训练记录 · 身体打卡 · 主题 · 投屏', view: 'me' }) +
+      '</div>';
+
+    return topbar({
+      eyebrow: fmtShortDate(now),
+      title: greetWord() + '，今天想练点什么？',
+      sub: '首页只放入口：点一下卡片就进去，动作、课程、体感、排行榜各有自己的页面',
+      right: '<span class="pill accent">' + icon('flame') + '连续打卡 ' + streak + ' 天</span>'
+    }) + installTipHTML() + homeModeHTML() + hero +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>开始练</h2><span>点卡片进入</span></div>' + g1 +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>逛逛</h2><span>更多内容在独立页面</span></div>' + g2 +
+      '<div class="hub-diet"><div class="hub-sec-head"><h2><span class="dot"></span>今天吃什么</h2><span>一日搭配照着吃</span></div>' + homeDietEntryHTML() + '</div>' +
+      '<div class="hub-equip-wrap">' + equipChooserHTML(true) + '</div>' + footNote();
+  }
+
+  /** 首页入口：默认交互式总览；进入训练页后按「主页选择」分发到 无器材 / 哑铃 / 拉力绳 三个页面 */
+  function viewHome() {
+    if (state.homeSub === 'train') {
+      const eq = equipKey();
+      if (eq === 'dumbbell') return homeDumbbellHTML();
+      if (eq === 'band') return homeBandHTML();
+      return homeNoneHTML(equipChooserHTML());
+    }
+    return viewHub();
   }
 
   function homeNoneHTML(eqBar) {
@@ -1752,7 +1844,7 @@
         '<div class="ho-chips">' + offChips + '</div></div>';
     }
 
-    return topbar({
+    return trainBackHTML('none') + topbar({
       eyebrow: fmtShortDate(now),
       title: greet + '，今天也要好好练',
       sub: '徒手、哑铃、拉力绳都能练；不限场地，把碎片时间变成看得见的变化',
@@ -4375,13 +4467,15 @@
     renderSheet();
     renderModal();
   }
-  function nav(view) {
+  function nav(view, sub) {
     if (!NAV.filter((n) => n.key === view).length && view !== 'combo') view = 'home';
     if (SPEAK_GUIDE) stopVoiceAll();
     if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
     stopMirror(true);
     if (state.tv && view !== 'tv') setTvMode(false, { quiet: true });
     state.view = view;
+    /* 只有从主页入口（器械卡 / 「进入训练页」）进来时显示训练页，其余回首页都回到交互式总览 */
+    state.homeSub = (view === 'home' && sub === 'train') ? 'train' : '';
     state.sheetStack = [];
     renderAll();
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -6207,8 +6301,23 @@
         state.gearFilter = k === 'dumbbell' ? 'dumbbell' : k === 'band' ? 'band' : 'all';
         saveState();
         castSend('equip', { key: k });
+        /* 点器械卡 = 进入该器械的专属训练页（旧版完整页面），训练页顶部有「返回首页」回总览 */
+        nav('home', 'train');
+        toast(k === 'none' ? '已进入：无器材训练页' : '已进入：' + equipMeta(k).name + '训练页');
+        break;
+      }
+      case 'home-train':
+        nav('home', 'train');
+        break;
+      case 'home-back':
         nav('home');
-        toast(k === 'none' ? '已切换到：无器材（原版画面）' : '已切换到：' + equipMeta(k).name + ' 页面');
+        break;
+      case 'goto-rank': {
+        nav('motion');
+        setTimeout(function () {
+          const card = document.getElementById('rank-card') || document.getElementById('rank-wrap');
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 450);
         break;
       }
       case 'scroll-to': {
@@ -6592,7 +6701,7 @@
       ok = true;
     }
     else if (v === 'cast') { state.modal = { kind: 'cast' }; return true; }
-    else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo' || v === 'motion') { state.view = v; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
+    else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo' || v === 'motion') { state.view = v; state.homeSub = ''; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
       state.view = 'body'; state.sheetStack = [];

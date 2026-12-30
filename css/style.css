@@ -3121,3 +3121,103 @@ html[data-clarity="1"] .nav-item span { font-weight: 650; }
   .demo-stage > .guide-switch .gs-btn { font-size: 10px; padding: 4px 7px; }
   .dm-btn { padding: 5px 9px; font-size: 10.5px; }
 }
+
+/* ============================================================
+   v4.2 首页 · 交互式总览（hub）+ 器械训练页「返回首页」
+   主页只放入口卡片：点一下进入各自页面，不再把所有板块堆在首页
+   ============================================================ */
+.train-back {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 8px 14px 8px 11px;
+  border-radius: 99px; background: var(--surface); border: 1px solid var(--line-2);
+  color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: border-color .16s, transform .16s, background .16s;
+}
+.train-back svg { width: 16px; height: 16px; color: var(--accent); }
+.train-back small { font-size: 11px; font-weight: 600; color: var(--dim); margin-left: 2px; }
+@media (hover: hover) { .train-back:hover { border-color: rgba(var(--accent-rgb), .5); transform: translateX(-2px); background: var(--surface-2); } }
+
+.hub-hero { margin-bottom: 4px; }
+.hub-sec-head { display: flex; align-items: center; gap: 10px; margin: 26px 2px 12px; }
+.hub-sec-head h2 { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 800; letter-spacing: -.2px; }
+.hub-sec-head h2 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.hub-sec-head > span { font-size: 12px; color: var(--dim); }
+
+/* 主入口：大卡片（体感跟练为宽卡） */
+.hub-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hub-tile {
+  position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "ico go" "main meta";
+  row-gap: 16px; align-items: start; min-height: 140px; padding: 16px 16px 15px;
+  border-radius: 22px; text-align: left; color: var(--text); cursor: pointer; overflow: hidden;
+  background: linear-gradient(180deg, var(--surface), var(--panel-b));
+  border: 1px solid var(--line);
+  transition: transform .18s, border-color .18s, box-shadow .18s, background .18s;
+}
+.hub-tile.wide { grid-column: span 2; min-height: 156px; background:
+  radial-gradient(90% 140% at 100% 0%, rgba(var(--accent-rgb), .22), transparent 58%),
+  linear-gradient(160deg, var(--surface-2), var(--panel-b) 76%);
+  border-color: rgba(var(--accent-rgb), .3); }
+.ht-ico { grid-area: ico; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.ht-ico svg { width: 22px; height: 22px; }
+.hub-tile.wide .ht-ico { width: 52px; height: 52px; border-radius: 17px; background: linear-gradient(135deg, var(--accent-bright), var(--accent-deep)); color: var(--accent-ink); box-shadow: 0 12px 26px -14px rgba(var(--accent-rgb), .9); }
+.hub-tile.wide .ht-ico svg { width: 26px; height: 26px; }
+.ht-go { grid-area: go; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line-2); color: var(--muted); transition: .18s; }
+.ht-go svg { width: 15px; height: 15px; }
+.ht-main { grid-area: main; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ht-main b { font-size: 18px; font-weight: 800; letter-spacing: -.2px; line-height: 1.25; }
+.hub-tile.wide .ht-main b { font-size: 23px; }
+.ht-main small { font-size: 12px; line-height: 1.55; color: var(--muted); }
+.ht-meta { grid-area: meta; align-self: end; justify-self: end; white-space: nowrap; font-size: 11px; font-weight: 800; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(var(--accent-rgb), .22); padding: 4px 10px; border-radius: 99px; }
+@media (hover: hover) {
+  .hub-tile:hover { transform: translateY(-3px); border-color: rgba(var(--accent-rgb), .55); box-shadow: 0 22px 40px -28px rgba(var(--accent-rgb), .85); }
+  .hub-tile:hover .ht-go { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+}
+.hub-tile:active { transform: scale(.985); }
+
+/* 次级入口：轻量列表行 */
+.hub-links { display: grid; gap: 8px; }
+.hub-link {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px;
+  border-radius: 18px; text-align: left; color: var(--text); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line);
+  transition: transform .16s, border-color .16s, background .16s;
+}
+.hl-ico { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: rgba(var(--accent-rgb), .08); color: var(--accent); }
+.hl-ico svg { width: 19px; height: 19px; }
+.hl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hl-main b { font-size: 15px; font-weight: 800; }
+.hl-main small { font-size: 12px; color: var(--muted); }
+.hl-go { flex: 0 0 auto; width: 24px; height: 24px; display: grid; place-items: center; color: var(--dim); transition: .16s; }
+.hl-go svg { width: 16px; height: 16px; }
+@media (hover: hover) {
+  .hub-link:hover { border-color: rgba(var(--accent-rgb), .42); background: linear-gradient(180deg, var(--surface), var(--panel-a)); transform: translateX(3px); }
+  .hub-link:hover .hl-go { color: var(--accent); }
+}
+.hub-link:active { transform: scale(.99); }
+
+.hub-diet .home-diet { margin-top: 0; }
+.hub-equip-wrap { margin-top: 28px; }
+.hub-equip-wrap .equip-choose { margin-bottom: 0; padding: 0; background: transparent; border: 0; }
+.hub-equip-wrap .ec-head { margin-bottom: 10px; }
+.hub-equip-wrap .ec-sub { display: none; }
+.hub-equip-wrap .equip-card { padding: 12px 13px; }
+.hub-equip-wrap .eq-desc { display: none; }
+.hub-equip-wrap .ec-extra { margin-top: 12px; }
+
+@media (max-width: 860px) {
+  .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hub-tile { min-height: 126px; padding: 14px 14px 13px; border-radius: 20px; }
+  .hub-tile.wide { min-height: 142px; }
+  .hub-tile.wide .ht-main b { font-size: 20px; }
+  .ht-main b { font-size: 16px; }
+  .hub-tile:not(.wide) .ht-main b { font-size: 15.5px; }
+  .ht-main small { font-size: 11.5px; }
+  .hub-sec-head { margin: 22px 2px 10px; }
+  .hub-sec-head h2 { font-size: 16.5px; }
+}
+@media (max-width: 640px) {
+  .train-back { margin-bottom: 12px; padding: 7px 13px 7px 10px; font-size: 12.5px; }
+  .train-back small { display: none; }
+  .hub-link { padding: 11px 12px; border-radius: 16px; }
+  .hl-ico { width: 34px; height: 34px; border-radius: 11px; }
+  .hub-tile.wide .ht-ico { width: 44px; height: 44px; border-radius: 14px; }
+}

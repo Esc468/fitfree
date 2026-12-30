@@ -371,6 +371,9 @@ function stubTTS(seed) {
   await p.evaluate(() => { try { localStorage.removeItem('fitfree.v1'); localStorage.removeItem('fitfree.v1:demoView'); } catch (e) {} });
   await p.reload({ waitUntil: 'networkidle2' });
   await sleep(1000);
+  /* v4.2：首页为交互式总览，先点「无器材」器械卡进入训练页 */
+  await p.evaluate(() => { document.querySelector('#equip-choose .equip-card[data-equip="none"]').click(); });
+  await sleep(700);
   const homeNone = await p.evaluate(() => ({
     cards: Array.prototype.slice.call(document.querySelectorAll('#equip-choose .equip-card')).map((n) => n.getAttribute('data-equip') + ':' + /当前页面/.test(n.textContent)),
     names: Array.prototype.slice.call(document.querySelectorAll('#equip-choose .equip-card b')).map((n) => n.firstChild.textContent),
@@ -460,8 +463,11 @@ function stubTTS(seed) {
   /* 器械选择持久化 + 返回无器材恢复原版画面 */
   await p.reload({ waitUntil: 'networkidle2' });
   await sleep(1000);
+  const hubPersist = await p.evaluate(() => ({ hub: document.querySelectorAll('.hub-tile').length, active: (document.querySelector('#equip-choose .equip-card.active') || {}).getAttribute('data-equip') || '' }));
+  await p.evaluate(() => { const c = document.querySelector('#equip-choose .equip-card[data-equip="band"]'); if (c) c.click(); });
+  await sleep(700);
   const persistEq = await p.evaluate(() => ({ heroBand: !!document.querySelector('.hero-band'), active: (document.querySelector('#equip-choose .equip-card.active') || {}).getAttribute('data-equip') || '' }));
-  check('主页选择持久化：刷新后仍停在拉力绳页面', persistEq.heroBand && persistEq.active === 'band', persistEq);
+  check('主页选择持久化：刷新后总览仍选中拉力绳，点卡片进入拉力绳训练页', hubPersist.hub === 5 && hubPersist.active === 'band' && persistEq.heroBand && persistEq.active === 'band', { hubPersist, persistEq });
   await p.evaluate(() => { document.querySelector('#equip-choose .equip-card[data-equip="none"]').click(); });
   await sleep(900);
   const backNone = await p.evaluate(() => ({ secs: Array.prototype.slice.call(document.querySelectorAll('#view h2')).map((n) => n.textContent.trim()), hero: !!document.querySelector('#view .hero'), ls: JSON.parse(localStorage.getItem('fitfree.v1') || '{}').equip || '', gear: JSON.parse(localStorage.getItem('fitfree.v1') || '{}').gearFilter || '' }));

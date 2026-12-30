@@ -97,6 +97,9 @@ async function injectFrames(page, poses, gap) {
   /* 贴一个必然被拒绝的摄像头，验证体感跟练失败提示（先不点开启，先看切换） */
   await page.evaluate(() => { document.querySelector('[data-action="nav"][data-view="home"]').click(); });
   await sleep(400);
+  /* v4.2：首页为总览页，示范卡在动作库里；先点底栏「练哪里」再开第一个动作 */
+  await page.evaluate(() => { const b = document.querySelector('[data-action="nav"][data-view="body"]'); if (b) b.click(); });
+  await sleep(600);
   await page.evaluate(() => { const b = document.querySelector('[data-action="open-ex"]'); if (b) b.click(); });
   await page.waitForSelector('.sheet .demo-card-wrap[data-demo]', { timeout: 5000 });
   await sleep(400);

@@ -107,6 +107,8 @@ function stubTTS() {
   check('办公室课程：8 动作 + 7 次休息 / 合计约 6–7 分钟', data.plan && data.plan.planEx === 8 && data.plan.planRest === 7 && data.plan.planSec >= 300 && data.plan.planSec <= 420, data.plan);
   check('视角顺序常量：侧/正/后/斜/仰/斜俯/俯/特写/对侧', data.viewOrder.join() === 'side,front,back,iso,low,high,top,close,mirror', data.viewOrder);
 
+  await p.evaluate(() => { const c = document.querySelector('#equip-choose .equip-card[data-equip="none"]'); if (c) c.click(); });
+  await sleep(600);
   const home = await p.evaluate(() => {
     const box = document.querySelector('.home-office');
     const chips = Array.prototype.slice.call(document.querySelectorAll('.home-office .ho-chip'));
@@ -335,7 +337,7 @@ function stubTTS() {
     };
   });
   check('「我的」：语音卡改为三张中文讲解人卡 + 语速 / 字幕跟读 / 试听（旧音色列表已移除）', me.vc && me.personas.join() === '温柔女声/正在用,沉稳男声/切换,元气助教/切换' && me.activePersona === '温柔女声' && me.rates.join() === '慢,适中,快' && me.rateVals.join() === '0.92,1,1.12' && me.activeRate === '适中' && me.oldPicks === 0 && me.testBtn && /已关闭/.test(me.readBtn), me);
-  check('「我的」：音乐卡新增风格自选（自动/律动/电子/燃脂/力量/清冷/舒缓）', me.mc && me.styles.join() === '自动*,律动,电子,燃脂,力量,清冷,舒缓' && /当前：自动（随课程主题）/.test(me.musicText), { styles: me.styles });
+  check('「我的」：音乐卡新增风格自选（自动/律动/电子/燃脂/力量/清冷/舒缓/放克/电音）', me.mc && me.styles.join() === '自动*,律动,电子,燃脂,力量,清冷,舒缓,放克,电音' && /当前：自动（随课程主题）/.test(me.musicText), { styles: me.styles });
 
   /* 换讲解人 → 沉稳男声（偏好 Yunxi），播报切换提示 */
   await p.evaluate(() => { window.__tts.spoken.length = 0; document.querySelector('#view .voice-card .persona-card[data-val="calm"]').click(); });
@@ -402,12 +404,14 @@ function stubTTS() {
       styles: window.FitMusic.styles().map((s) => s.key).join(',')
     };
   });
-  check('音乐风格选「舒缓」→ 持久化 + 当前风格显示 + 引擎支持 6 种风格', ms1.ls === 'chill' && ms1.active === '舒缓' && /当前：舒缓/.test(ms1.text) && ms1.has && ms1.name === '舒缓' && ms1.styles === 'pulse,drive,burn,power,cool,chill', ms1);
+  check('音乐风格选「舒缓」→ 持久化 + 当前风格显示 + 引擎支持 8 种风格', ms1.ls === 'chill' && ms1.active === '舒缓' && /当前：舒缓/.test(ms1.text) && ms1.has && ms1.name === '舒缓' && ms1.styles === 'pulse,drive,burn,power,cool,chill,funk,electro', ms1);
   await p.screenshot({ path: path.join(SHOTS, 'v23-me-voice-music.png') });
 
   /* ================= D. 办公室课程跟练 + 音乐风格生效 + 休息语音 ================= */
   await p.evaluate(() => { location.hash = '#home'; });
   await sleep(500);
+  await p.evaluate(() => { const c = document.querySelector('#equip-choose .equip-card[data-equip="none"]'); if (c) c.click(); });
+  await sleep(700);
   await p.click('.home-office [data-action="start-plan"][data-id="office"]');
   await sleep(900);
   const pl1 = await p.evaluate(() => {
@@ -488,6 +492,8 @@ function stubTTS() {
   await pm.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await pm.goto(ROOT + '#home', { waitUntil: 'networkidle2' });
   await sleep(900);
+  await pm.evaluate(() => { const c = document.querySelector('#equip-choose .equip-card[data-equip="none"]'); if (c) c.click(); });
+  await sleep(800);
   const mHome = await pm.evaluate(() => {
     const box = document.querySelector('.home-office');
     const r = box.getBoundingClientRect();
@@ -546,7 +552,7 @@ function stubTTS() {
       sw: document.documentElement.scrollWidth, iw: window.innerWidth
     };
   });
-  check('移动端 390：「我的」语音卡 + 音乐风格卡不溢出', mMe.vc && mMe.mc && mMe.vcRight <= 391 && mMe.max <= 391 && mMe.sw <= mMe.iw && mMe.rates === 3 && mMe.styles === 7, mMe);
+  check('移动端 390：「我的」语音卡 + 音乐风格卡不溢出', mMe.vc && mMe.mc && mMe.vcRight <= 391 && mMe.max <= 391 && mMe.sw <= mMe.iw && mMe.rates === 3 && mMe.styles === 9, mMe);
   await pm.evaluate(() => { document.querySelector('#view .voice-card').scrollIntoView({ block: 'center' }); });
   await sleep(300);
   await pm.screenshot({ path: path.join(SHOTS, 'v23-m-me-voice.png') });
