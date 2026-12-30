@@ -61,7 +61,7 @@ function check(name, ok, extra) {
   check('A FitQR 已加载，HELLO WORLD 为 version 1 / 21×21', qr.ver === 1 && qr.size === 21, [qr.ver, qr.size]);
   check('A 三个定位图形（finder）位置与形态符合标准', qr.finders, qr.finders);
   check('A 矩阵黑白分布合理（约 50%）', qr.dark > 170 && qr.dark < 265, qr.dark + '/441');
-  check('A 送屏链接可编码为二维码', qr.urlVer >= 1 && qr.urlSize >= 22 && /#tv/.test(qr.url), [qr.urlVer, qr.urlSize, qr.url]);
+  check('A 送屏链接可编码为二维码', qr.urlVer >= 1 && qr.urlSize >= 21 && /#tv/.test(qr.url), [qr.urlVer, qr.urlSize, qr.url]);
   check('A 生成 SVG 二维码且带路径', qr.svgOk, qr.svgOk);
   check('A 超长内容安全拒绝', qr.tooLong, qr.tooLong);
 
