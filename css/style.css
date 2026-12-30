@@ -3221,3 +3221,14 @@ html[data-clarity="1"] .nav-item span { font-weight: 650; }
   .hl-ico { width: 34px; height: 34px; border-radius: 11px; }
   .hub-tile.wide .ht-ico { width: 44px; height: 44px; border-radius: 14px; }
 }
+
+/* ============================================================
+   v4.2.1 伴奏试听 / 讲解试听
+   ============================================================ */
+.music-card .mp-tip { flex: 1 1 180px; min-width: 0; font-size: 11.5px; line-height: 1.55; color: var(--dim); }
+.music-card.previewing { border-color: rgba(var(--accent-rgb), .42); box-shadow: 0 16px 34px -30px rgba(var(--accent-rgb), .8); }
+.music-card.previewing .ic-badge { color: var(--accent); border-color: rgba(var(--accent-rgb), .38); }
+.music-card [data-action="music-preview"] { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .music-card .mp-tip { flex-basis: 100%; }
+}

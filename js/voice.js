@@ -274,6 +274,7 @@
     let started = false;
 
     const step = function () {
+      Q.timer = 0;
       if (id !== Q.seq) return;
       if (Q.i >= Q.items.length) {
         const h = Q.hooks;
@@ -300,8 +301,23 @@
         onerror: function () { if (id === Q.seq) Q.timer = setTimeout(step, 120); }
       });
       if (!ok) step();
+      else S.speaking = true;      /* 有的内核不发 onstart，这里先标记为正在朗读，试听按钮才能切换成「停止」 */
     };
-    step();
+    /* Chromium / WebView 内核：cancel() 后同一轮事件里立刻 speak() 会被吞掉（点了没声音），
+       所以打断后先停一拍（约 70ms）再读第一句；期间若又被新的朗读/停止打断，seq 已变，直接作废 */
+    const begin = function () {
+      Q.timer = 0;
+      if (id !== Q.seq) return;
+      try { if (sy.paused) sy.resume(); } catch (err) { /* ignore */ }
+      S.paused = false;
+      step();
+    };
+    if (interrupt) {
+      try { sy.cancel(); } catch (err) { /* ignore */ }
+      Q.timer = setTimeout(begin, 70);
+    } else {
+      step();
+    }
     return true;
   }
 
@@ -316,6 +332,8 @@
     if (sy) { try { sy.cancel(); } catch (err) { /* ignore */ } }
   }
   function stop() { seqCancel(); }
+  /* 是否正在读 / 排着要读（含打断后 70ms 的等待窗口），试听按钮据此切换「试听 ↔ 停止」 */
+  function active() { return !!(S.speaking || Q.hooks || Q.i < Q.items.length || Q.timer); }
   function pause() {
     const sy = synth();
     if (!sy || !S.speaking) return;
@@ -421,6 +439,7 @@
     resume: resume,
     onCaption: onCaption,
     speaking: function () { return S.speaking; },
+    active: active,
     state: function () { return { read: S.read, persona: S.persona, rate: S.rate, speaking: S.speaking, supported: available(), voices: voices().length }; }
   };
   window.FitVoice = F;

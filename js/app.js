@@ -115,7 +115,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.2.0';
+  const APP_VERSION = '4.2.1';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -449,6 +449,7 @@
     const F = window.FitMusic;
     const p = state.player;
     if (!F) return;
+    if (MUSIC_PREVIEW.on) stopMusicPreview(true);   /* 开始 / 继续跟练时结束试听，把伴奏交还给训练 */
     if (!MUSIC.on || !p || p.finished) {
       if (F.state().on) F.stop();
       syncMusicBtn();
@@ -477,10 +478,45 @@
   function setMusic(on) {
     MUSIC.on = !!on;
     try { localStorage.setItem(STORE_KEY + ':music', MUSIC.on ? '1' : '0'); } catch (err) { /* ignore */ }
+    if (!MUSIC.on) stopMusicPreview(true);
     if (window.FitMusic) window.FitMusic.setVolume(musicVolume());
     syncMusic();
     if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
     toast(MUSIC.on ? '训练音乐已开启' : '训练音乐已关闭，只保留提示音');
+  }
+
+  /* ---------- 伴奏试听：在「我的」页不用开练也能先听当前风格（8 秒自动停，点其它风格立即换着听） ---------- */
+  const MUSIC_PREVIEW = { on: false, style: '', timer: null };
+  const MUSIC_PREVIEW_MS = 8000;
+  function stopMusicPreview(quiet) {
+    if (MUSIC_PREVIEW.timer) { clearTimeout(MUSIC_PREVIEW.timer); MUSIC_PREVIEW.timer = null; }
+    if (!MUSIC_PREVIEW.on) return;
+    MUSIC_PREVIEW.on = false;
+    MUSIC_PREVIEW.style = '';
+    const F = window.FitMusic;
+    if (F && (!state.player || state.player.finished)) {
+      try { F.setDuck(false); F.stop(); } catch (err) { /* ignore */ }
+    }
+    if (!quiet && state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
+  }
+  function startMusicPreview(styleKey) {
+    const F = window.FitMusic;
+    if (!F || !F.start) { toast('当前浏览器不支持实时伴奏'); return; }
+    if (state.player && !state.player.finished) { toast('跟练进行中，伴奏跟着当前环节播放'); return; }
+    stopMusicPreview(true);
+    const key = (styleKey && F.hasStyle(styleKey)) ? styleKey : musicStyle('lime');
+    const ok = F.start({ style: key, bpm: F.baseBpm(key), phase: 'work', vol: musicVolume() });
+    if (!ok) { toast('当前浏览器不支持实时伴奏'); return; }
+    MUSIC_PREVIEW.on = true;
+    MUSIC_PREVIEW.style = key;
+    MUSIC_PREVIEW.timer = setTimeout(function () {
+      MUSIC_PREVIEW.timer = null;
+      if (!MUSIC_PREVIEW.on) return;
+      stopMusicPreview(false);
+      toast('试听结束：' + F.styleName(key));
+    }, MUSIC_PREVIEW_MS + 20);
+    renderView();
+    toast('试听伴奏：' + F.styleName(key) + '（' + Math.round(MUSIC_PREVIEW_MS / 1000) + ' 秒）');
   }
 
   /* ---------- 媒体控制：手机锁屏 / 通知栏 / 耳机线控 / 电脑媒体键 / 键盘都能控制伴奏与跟练 ---------- */
@@ -866,14 +902,21 @@
   }
 
   function musicCardHTML() {
+    const previewing = MUSIC_PREVIEW.on;
+    const listenKey = previewing ? MUSIC_PREVIEW.style : musicStyle('lime');
+    const listenName = window.FitMusic ? window.FitMusic.styleName(listenKey) : '律动';
     const styleChips = MUSIC_STYLE_OPTS.map((s) => '<button class="chip' + (MUSIC.style === s.key ? ' active' : '') + '" data-action="music-style" data-val="' + s.key + '">' + s.label + '</button>').join('');
     const curName = MUSIC.style && window.FitMusic ? window.FitMusic.styleName(MUSIC.style) : '自动（随课程主题）';
-    return '<div class="card install-card music-card">' +
+    return '<div class="card install-card music-card' + (previewing ? ' previewing' : '') + '">' +
       '<span class="ic-badge">' + icon('music') + '</span>' +
       '<div class="ic-main"><b>训练音乐 · 节奏跟着动作走</b>' +
       '<p>跟练时自动配乐：BPM 按当前动作的节奏对齐（例如「下放 2 秒 · 推起 1 秒」约 120 BPM），休息环节自动放慢并加铺底。八种风格可自选，也可交给课程主题自动切换（HIIT 用燃脂拍、哑铃抗阻用力量拍）。新增动感风格「放克」「电音」：切分律动与 132 BPM 电音，体感游戏和塑形课最带劲。当前：' + esc(curName) + '。</p>' +
       '<p class="music-ctl-hint">控制方式：手机锁屏 / 通知栏的媒体卡片、耳机线控、电脑媒体键都能播放·暂停、切风格（上一首 / 下一首）、跳环节（快进 / 快退）；电脑上跟练时也可按空格暂停、M 开关音乐、[ 和 ] 换风格。</p>' +
       '<div class="music-row"><span class="mv-label">风格</span><div class="chips">' + styleChips + '</div></div>' +
+      '<div class="music-row music-row-listen"><span class="mv-label">试听</span>' +
+      '<button class="btn btn-sm ' + (previewing ? 'btn-primary' : 'btn-ghost') + '" data-action="music-preview" aria-pressed="' + (previewing ? 'true' : 'false') + '">' +
+      icon(previewing ? 'stop' : 'play') + (previewing ? '停止试听' : '试听伴奏') + '</button>' +
+      '<span class="mp-tip">' + (previewing ? '正在播放「' + esc(listenName) + '」· 8 秒后自动停止，点其它风格立刻换着听' : '不用开练，先听 8 秒当前风格（' + esc(listenName) + '）；点不同风格会马上换着听') + '</span></div>' +
       '<div class="music-row"><span class="mv-label">开关</span><button class="btn btn-sm ' + (MUSIC.on ? 'btn-ghost' : 'btn-primary') + '" data-action="music-toggle">' + (MUSIC.on ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
       '<span class="music-vol"><span class="mv-label">音量</span>' +
       MUSIC_VOL_LABEL.map((v, i) => '<button class="chip' + (MUSIC.vol === i ? ' active' : '') + '" data-action="music-vol" data-val="' + i + '">' + v + '</button>').join('') +
@@ -948,13 +991,46 @@
         '配音只保留普通话，其它语言的音色一律不启用；讲解按短句停顿、语调有起伏，不再一口气平铺直叙。</p>' +
         '<div class="mv-block"><span class="mv-label">讲解人</span><div class="persona-row">' + people + '</div></div>' +
         '<div class="music-row"><span class="mv-label">字幕跟读</span><button class="btn btn-sm ' + (read ? 'btn-ghost' : 'btn-primary') + '" data-action="voice-read">' + (read ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
-        '<button class="btn btn-ghost btn-sm" data-action="voice-test">' + icon('play') + '试听</button></div>' +
+        '<button class="btn btn-ghost btn-sm" data-action="voice-test">' + icon('play') + '试听讲解</button></div>' +
         '<div class="music-row"><span class="mv-label">语速</span><div class="chips">' + rates + '</div></div>' +
         '<p class="mv-hint">当前讲解人：' + esc(V.personaName ? V.personaName() : '温柔女声') + ' · 只用系统普通话配音，已隐藏其它语言音色</p>';
     }
     return '<div class="card install-card voice-card">' +
       '<span class="ic-badge">' + icon('voice') + '</span>' +
       '<div class="ic-main"><b>语音讲解 · 听教练讲动作</b>' + body + '</div></div>';
+  }
+  /* 试听讲解：点一下按当前讲解人 + 语速读示例句，再点停止；按钮在「试听讲解 ↔ 停止试听」间切换 */
+  function voiceTestActive() {
+    const V = window.FitVoice;
+    if (!V) return false;
+    return V.active ? !!V.active() : !!V.speaking();
+  }
+  function syncVoiceTestBtn() {
+    const btn = document.querySelector('#view .voice-card [data-action="voice-test"]');
+    if (!btn) return;
+    const on = voiceTestActive();
+    btn.classList.toggle('btn-primary', on);
+    btn.classList.toggle('btn-ghost', !on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.innerHTML = icon(on ? 'stop' : 'play') + (on ? '停止试听' : '试听讲解');
+  }
+  function voiceTestToggle() {
+    const V = window.FitVoice;
+    if (!V) return;
+    if (voiceTestActive()) {
+      V.stop();
+      syncVoiceTestBtn();
+      toast('已停止试听');
+      return;
+    }
+    if (!V.available()) { toast('当前浏览器不支持语音朗读，换系统浏览器试试'); return; }
+    const ok = V.say('你好，我是你的讲解员。发力的时候呼气，还原的时候吸气。动作做到最胀的那一拍，就是发力峰值。', {
+      onstart: syncVoiceTestBtn,
+      onend: syncVoiceTestBtn
+    });
+    if (!ok) { toast('没有找到可用的普通话语音，请检查系统语音设置'); return; }
+    syncVoiceTestBtn();
+    toast('正在试听讲解：' + (V.personaName ? V.personaName() : '讲解人'));
   }
 
   /* ---------- 多种讲解：把同一个动作的讲解稿按不同方式重新组织 ---------- */
@@ -4443,6 +4519,7 @@
       '<button class="tab-item' + (state.view === n.key ? ' active' : '') + '" data-action="nav" data-view="' + n.key + '">' + icon(n.icon) + '<span>' + n.label + '</span></button>').join('');
   }
   function renderView() {
+    if (MUSIC_PREVIEW.on && (state.view !== 'me' || state.player)) stopMusicPreview(true);
     const v = $('#view');
     if (!v) return;
     stopMirror(true);
@@ -4472,6 +4549,7 @@
     if (SPEAK_GUIDE) stopVoiceAll();
     if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
     stopMirror(true);
+    stopMusicPreview(true);
     if (state.tv && view !== 'tv') setTvMode(false, { quiet: true });
     state.view = view;
     /* 只有从主页入口（器械卡 / 「进入训练页」）进来时显示训练页，其余回首页都回到交互式总览 */
@@ -6233,19 +6311,22 @@
         const sv = el.dataset.val || '';
         MUSIC.style = (sv && window.FitMusic && window.FitMusic.hasStyle(sv)) ? sv : '';
         try { localStorage.setItem(STORE_KEY + ':musicStyle', MUSIC.style); } catch (err) { /* ignore */ }
+        if (MUSIC_PREVIEW.on) { startMusicPreview(MUSIC.style); break; }   /* 正在试听：不经过跟练同步，直接换成新风格接着听 */
         syncMusic();
         renderView();
         toast(MUSIC.style && window.FitMusic ? '训练音乐风格：' + window.FitMusic.styleName(MUSIC.style) : '训练音乐风格：随课程主题自动切换');
+        break;
+      }
+      case 'music-preview': {
+        if (MUSIC_PREVIEW.on) { stopMusicPreview(false); toast('已停止试听'); }
+        else startMusicPreview(MUSIC.style || '');
         break;
       }
       case 'voice-read':
         setVoiceRead(!voiceRead());
         break;
       case 'voice-test':
-        if (window.FitVoice) {
-          if (window.FitVoice.speaking()) window.FitVoice.stop();
-          else window.FitVoice.say('你好，我是你的讲解员。发力的时候呼气，还原的时候吸气。动作做到最胀的那一拍，就是发力峰值。');
-        }
+        voiceTestToggle();
         break;
       case 'voice-persona': {
         if (!window.FitVoice) break;

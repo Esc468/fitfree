@@ -63,14 +63,14 @@ function check(name, ok, extra) {
   });
   check('燃脂 / 力量伴奏已实际调度出拍（steps 递增且风格生效）', beat.burn.ok && beat.burn.style === 'burn' && beat.burn.steps >= 3 && beat.power.style === 'power' && beat.power.steps >= 3, beat);
 
-  /* 3. 「我的」音乐卡：7 个风格 chip（含自动）+ 控制说明 */
+  /* 3. 「我的」音乐卡：9 个风格 chip（含自动）+ 控制说明 */
   await page.evaluate(() => { location.hash = '#me'; });
   await sleep(500);
   const me = await page.evaluate(() => {
     const mc = document.querySelector('#view .music-card');
     return { chips: Array.from(mc.querySelectorAll('[data-action="music-style"]')).map((b) => b.textContent).join(','), hint: (mc.querySelector('.music-ctl-hint') || {}).textContent || '' };
   });
-  check('「我的」音乐卡：7 个风格选项 + 手机 / 电脑控制说明', me.chips === '自动,律动,电子,燃脂,力量,清冷,舒缓' && /锁屏/.test(me.hint) && /媒体键/.test(me.hint) && /空格/.test(me.hint), me);
+  check('「我的」音乐卡：9 个风格选项 + 手机 / 电脑控制说明', me.chips === '自动,律动,电子,燃脂,力量,清冷,舒缓,放克,电音' && /锁屏/.test(me.hint) && /媒体键/.test(me.hint) && /空格/.test(me.hint), me);
 
   /* 4. 跟练：媒体会话元数据 + 动作处理器 */
   await page.goto(ROOT + '#ex/squat-bw', { waitUntil: 'networkidle2' });
