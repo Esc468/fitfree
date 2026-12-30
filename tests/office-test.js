@@ -1,4 +1,4 @@
-/* v4.12.0 办公室轻健身（1–2 分钟独立小锻炼）+「牛马一分钟 · 工位跟练」节奏游戏 端到端验证：
+/* v4.13.0 办公室轻健身（1–2 分钟独立小锻炼）+「牛马一分钟 · 工位跟练」节奏游戏 端到端验证：
    A 数据：11 个 1–2 分钟小锻炼（60 / 90 / 120 秒），动作全部来自动作库（办公室 8 个坐姿动作）；100 拍谱面（24 / 36 / 40 三段）
    B 页面：#office 视图（牛马一分钟 hero + 分类筛选 + 11 张卡片 + 看示范 + 开始跟练走播放器 + 完成写记录）
    C 游戏：DOM 结构、自动跟练（不用点屏幕，音块踩线自动完美）、暂停继续、慢练 0.8×、音效开关、结算评级 + 最佳成绩 + 记录、再来一遍、关闭、深链 #office/game
@@ -404,8 +404,8 @@ function check(name, ok, extra) {
   const swSrc = fs.readFileSync(path.join(repo, 'sw.js'), 'utf8');
   const appSrc = fs.readFileSync(path.join(repo, 'js', 'app.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(repo, 'index.html'), 'utf8');
-  check('版本 4.12.0 / 缓存 fitfree-shell-v38（app.js / sw.js / version.json 一致）',
-    meta.version === '4.12.0' && meta.cache === 'fitfree-shell-v38' && /const CACHE = 'fitfree-shell-v38'/.test(swSrc) && /const VERSION = '4\.12\.0'/.test(swSrc) && /const APP_VERSION = '4\.12\.0'/.test(appSrc),
+  check('版本 4.13.0 / 缓存 fitfree-shell-v39（app.js / sw.js / version.json 一致）',
+    meta.version === '4.13.0' && meta.cache === 'fitfree-shell-v39' && /const CACHE = 'fitfree-shell-v39'/.test(swSrc) && /const VERSION = '4\.13\.0'/.test(swSrc) && /const APP_VERSION = '4\.13\.0'/.test(appSrc),
     { v: meta.version, c: meta.cache });
   const assets = (swSrc.match(/const ASSETS = \[([\s\S]*?)\];/) || [])[1] || '';
   const list = (assets.match(/'([^']+)'/g) || []).map((s) => s.slice(1, -1));
@@ -417,7 +417,7 @@ function check(name, ok, extra) {
     /js\/office\.js[\s\S]*js\/office-game\.js[\s\S]*js\/app\.js/.test(htmlSrc) && !/js\/app\.js[\s\S]*js\/office\.js/.test(htmlSrc.replace(/<script src="js\/office[\s\S]*?<\/script>/g, '')));
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.12.0 办公室轻健身 + 牛马一分钟游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.13.0 办公室轻健身 + 牛马一分钟游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

@@ -545,18 +545,17 @@
 
     var sL = P(5), sR = P(6), eL = P(7), eR = P(8), wL = P(9), wR = P(10);
     var hL = P(11), hR = P(12), kL = P(13), kR = P(14), aL = P(15), aR = P(16), nose = P(0);
-    var skin = '#f3c49d', skinD = '#d9a378', hair = '#1b2330', band = '#3f86d8', bandHi = '#8ec2f6';
-    var shirt = '#f3f6fa', shirtFar = '#c9d4e2', vest = '#3b7ed6', vestFar = '#2f66b3';
-    var pants = '#2b3544', pantsFar = '#222936', shoe = '#f7f9fc', shoeFar = '#cfd8e4', sole = '#3b7ed6';
-    var limbW = Math.max(5, scale * 0.058);
-    var armW = Math.max(4, scale * 0.05);
+    var bone = '#f7f2de', boneDim = '#a9acb6', boneFar = '#8d8f99', ink = '#0b1016';
+    var limbW = Math.max(5.2, scale * 0.058);
+    var armW = Math.max(4.2, scale * 0.048);
     var edge = Math.max(1.6, scale * 0.011);
 
-    function strokeLimb(pts, width, fill, far) {
+    /* Q 版小骷髅 · 骨节火柴人：骨头白 + 深色描边 + 圆骨节，头是圆润小骷髅（眼窝高光用主题强调色） */
+    function boneLimb(pts, width, fill, far) {
       if (pts.length < 2) return;
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (!far) { ctx.shadowColor = hexA(C.accent, 0.32); ctx.shadowBlur = scale * 0.03; }
+      if (!far) { ctx.shadowColor = hexA(C.accent, 0.3); ctx.shadowBlur = scale * 0.028; }
       ctx.strokeStyle = '#0d1520'; ctx.lineWidth = width + edge * 2;
       ctx.beginPath(); ctx.moveTo(X(pts[0]), Y(pts[0]));
       for (var i = 1; i < pts.length; i++) ctx.lineTo(X(pts[i]), Y(pts[i]));
@@ -568,146 +567,141 @@
       ctx.stroke();
       ctx.restore();
     }
-    function hand(p, far) {
+    function knob(p, r, far) {
       if (!p) return;
       ctx.save();
-      ctx.beginPath(); ctx.arc(X(p), Y(p), Math.max(2.8, armW * 0.46), 0, Math.PI * 2);
-      ctx.fillStyle = far ? skinD : skin; ctx.fill();
-      ctx.strokeStyle = '#0d1520'; ctx.lineWidth = edge; ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(p), Y(p), r, 0, Math.PI * 2);
+      ctx.fillStyle = far ? boneDim : '#fffdf0'; ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.4, edge); ctx.stroke();
       ctx.restore();
     }
-    function shoeAt(ankle, knee, hip, farSide) {
+    function footAt(ankle, knee, farSide) {
       if (!ankle) return;
       var cx = X(ankle), cy = Y(ankle);
-      var dirX = (knee ? (ankle.x - knee.x) : 0) + (knee ? (ankle.x - knee.x) : 0.02);
-      dirX = dirX >= 0 ? 1 : -1;
-      var w = Math.max(10, scale * 0.072), h = Math.max(7, scale * 0.044);
+      var dx = knee ? ankle.x - knee.x : 0.02;
+      var dirX = dx >= 0 ? 1 : -1;
+      var len = Math.max(12, scale * 0.078);
+      var fw = Math.max(4, scale * 0.036);
       ctx.save();
-      ctx.translate(cx + dirX * w * 0.18, cy + h * 0.18);
-      ctx.beginPath(); ctx.ellipse(0, 0, w * 0.62, h * 0.52, 0, 0, Math.PI * 2);
-      ctx.fillStyle = farSide ? shoeFar : shoe; ctx.fill();
-      ctx.strokeStyle = '#0d1520'; ctx.lineWidth = edge; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-w * 0.42, h * 0.2); ctx.lineTo(w * 0.46, h * 0.2);
-      ctx.strokeStyle = sole; ctx.lineWidth = Math.max(2, h * 0.24); ctx.lineCap = 'round'; ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#0d1520'; ctx.lineWidth = fw + edge * 1.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dirX * len, cy + len * 0.16); ctx.stroke();
+      ctx.strokeStyle = farSide ? boneFar : bone; ctx.lineWidth = fw;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dirX * len, cy + len * 0.16); ctx.stroke();
       ctx.restore();
     }
 
-    /* 远侧腿 / 远侧手臂（颜色压暗，区分前后） */
-    if (hR && kR && aR) strokeLimb([hR, kR, aR], limbW, pantsFar, true);
-    shoeAt(aR, kR, hR, true);
-    if (sR && eR && wR) strokeLimb([sR, eR, wR], armW, shirtFar, true);
-    hand(wR, true);
+    var shMid = (sL && sR) ? { x: (sL.x + sR.x) / 2, y: (sL.y + sR.y) / 2 } : null;
+    var hipMid = (hL && hR) ? { x: (hL.x + hR.x) / 2, y: (hL.y + hR.y) / 2 } : null;
 
-    /* 近侧腿 + 白球鞋 */
-    if (hL && kL && aL) strokeLimb([hL, kL, aL], limbW, pants, false);
-    shoeAt(aL, kL, hL, false);
+    /* 远侧腿 / 远侧手臂（灰骨色 + 略细，区分前后） */
+    if (hR && kR && aR) boneLimb([hR, kR, aR], limbW * 0.92, boneFar, true);
+    footAt(aR, kR, true);
+    knob(kR, Math.max(2.2, limbW * 0.34), true);
+    knob(aR, Math.max(2.2, limbW * 0.34), true);
+    if (sR && eR && wR) boneLimb([sR, eR, wR], armW * 0.92, boneFar, true);
+    else if (sR && wR) boneLimb([sR, wR], armW * 0.92, boneFar, true);
+    knob(eR, Math.max(2, armW * 0.38), true);
+    knob(wR, Math.max(2.2, armW * 0.42), true);
 
-    /* 躯干：蓝马甲 + 白衬衫领口 */
-    if (sL && sR && hL && hR) {
-      var sx1 = X(sL), sy1 = Y(sL), sx2 = X(sR), sy2 = Y(sR), hx1 = X(hL), hy1 = Y(hL), hx2 = X(hR), hy2 = Y(hR);
-      var mx = (sx1 + sx2) / 2, my = (sy1 + sy2) / 2, hmy = (hy1 + hy2) / 2;
-      var dxs = sx2 - sx1, dys = sy2 - sy1, sw = Math.hypot(dxs, dys) || 1;
-      var px = -dys / sw, py = dxs / sw;           /* 肩线法向：用来加宽肩膀 */
-      var padS = Math.max(3, scale * 0.02), padH = Math.max(2.5, scale * 0.016);
-      var tx = hx2 - hx1, ty = hy2 - hy1, tw = Math.hypot(tx, ty) || 1;
-      var qx = -ty / tw, qy = tx / tw;
+    /* 近侧腿 + 脚骨 */
+    if (hL && kL && aL) boneLimb([hL, kL, aL], limbW, bone, false);
+    footAt(aL, kL, false);
+    knob(kL, Math.max(2.4, limbW * 0.36), false);
+    knob(aL, Math.max(2.4, limbW * 0.36), false);
+
+    /* 脊柱 + 肋骨（三根弧形肋骨随躯干朝向摆动） */
+    if (shMid && hipMid) {
+      boneLimb([shMid, hipMid], Math.max(6, scale * 0.064), bone, false);
+      var sx = X(shMid), sy = Y(shMid), tx = X(hipMid), ty = Y(hipMid);
+      var vx = tx - sx, vy = ty - sy;
+      var tl = Math.hypot(vx, vy) || 1;
+      var ux = vx / tl, uy = vy / tl;
+      var nx = -uy, ny = ux;
+      var half = 0;
+      if (sL && sR) half = Math.hypot(X(sL) - X(sR), Y(sL) - Y(sR)) * 0.5;
+      if (!(half > 1)) half = tl * 0.3;
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(sx1 + px * padS, sy1 + py * padS);
-      ctx.quadraticCurveTo(mx + px * (padS + 3), my + py * (padS + 3), sx2 - px * padS, sy2 - py * padS);
-      ctx.lineTo(hx2 - qx * padH, hy2 - qy * padH);
-      ctx.lineTo(hx1 + qx * padH, hy1 + qy * padH);
-      ctx.closePath();
-      ctx.fillStyle = vest; ctx.fill();
-      ctx.strokeStyle = '#0d1520'; ctx.lineWidth = edge; ctx.lineJoin = 'round'; ctx.stroke();
-      /* 马甲受光面 + 白色衬衫 V 领 */
-      ctx.clip();
-      ctx.fillStyle = 'rgba(255,255,255,.14)';
-      ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(mx, my); ctx.lineTo(hx1, hy1); ctx.lineTo(hx1 - padH, hy1); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = shirt;
-      ctx.beginPath();
-      ctx.moveTo(mx, my - edge);
-      ctx.lineTo(mx + Math.max(4, sw * 0.2), my + Math.max(6, scale * 0.035));
-      ctx.lineTo(mx, my + Math.max(12, scale * 0.09));
-      ctx.lineTo(mx - Math.max(4, sw * 0.2), my + Math.max(6, scale * 0.035));
-      ctx.closePath(); ctx.fill();
-      ctx.restore();
-      /* 马甲中线拉链 */
-      ctx.save();
-      ctx.strokeStyle = 'rgba(13,21,32,.38)'; ctx.lineWidth = Math.max(1.2, edge * 0.8); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(mx, my + Math.max(12, scale * 0.09)); ctx.lineTo(mx, hmy); ctx.stroke();
+      ctx.strokeStyle = 'rgba(247,242,222,.56)'; ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1.6, scale * 0.02);
+      var ts = [0.2, 0.4, 0.6];
+      for (var ri = 0; ri < ts.length; ri++) {
+        var tt = ts[ri];
+        var bx = sx + vx * tt, by = sy + vy * tt;
+        var w = half * (1 - ri * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(bx - nx * w, by - ny * w);
+        ctx.quadraticCurveTo(bx + ux * w * 0.5, by + uy * w * 0.5, bx + nx * w, by + ny * w);
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (sL && hL) {
-      strokeLimb([sL, hL], Math.max(8, scale * 0.085), vest, false);
+      boneLimb([sL, hL], Math.max(6, scale * 0.064), bone, false);
     } else if (sR && hR) {
-      strokeLimb([sR, hR], Math.max(8, scale * 0.085), vestFar, true);
+      boneLimb([sR, hR], Math.max(6, scale * 0.064), boneFar, true);
     }
 
-    /* 近侧手臂（白衬衫袖子）+ 手 */
-    if (sL && eL && wL) strokeLimb([sL, eL, wL], armW, shirt, false);
-    else if (sL && wL) strokeLimb([sL, wL], armW, shirt, false);
-    hand(wL, false);
+    /* 肩 / 髋骨节 + 近侧手臂（骨白）+ 肘腕骨节 */
+    knob(sR, Math.max(2.6, limbW * 0.38), true);
+    knob(hR, Math.max(2.6, limbW * 0.38), true);
+    if (sL && eL && wL) boneLimb([sL, eL, wL], armW, bone, false);
+    else if (sL && wL) boneLimb([sL, wL], armW, bone, false);
+    knob(eL, Math.max(2.2, armW * 0.4), false);
+    knob(wL, Math.max(2.4, armW * 0.42), false);
+    knob(sL, Math.max(2.8, limbW * 0.4), false);
+    knob(hL, Math.max(2.8, limbW * 0.4), false);
 
-    /* 脖子 + 头（短发 + 蓝头带 + 卡通五官）：头往肩膀方向收一点，避免长脖子 */
+    /* 脖子 + Q 版骷髅头（颅骨 + 下颌 + 大眼窝 + 鼻孔 + 小牙） */
     var head = nose || (P(3) && P(4) ? { x: (P(3).x + P(4).x) / 2, y: (P(3).y + P(4).y) / 2 - 0.02 } : null);
-    var shMid2 = (sL && sR) ? { x: (sL.x + sR.x) / 2, y: (sL.y + sR.y) / 2 } : null;
-    var hr = Math.max(10, scale * 0.056);
+    var hr = Math.max(11, scale * 0.06);
     if (head) {
       var hx = X(head), hy = Y(head) - scale * 0.01;
-      if (shMid2) {
-        var shX = X(shMid2), shY = Y(shMid2);
-        var topLimit = shY - hr * 1.02;
+      if (shMid) {
+        var shX = X(shMid), shY = Y(shMid);
+        var topLimit = shY - hr * 1.12;
         if (hy > topLimit) hy = topLimit;
         hy = hy + (topLimit - hy) * 0.62;
         ctx.save();
-        ctx.strokeStyle = '#0d1520'; ctx.lineWidth = Math.max(6, scale * 0.042) + edge * 2; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#0d1520'; ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(5, scale * 0.034) + edge * 2;
         ctx.beginPath(); ctx.moveTo(hx, hy + hr * 0.55); ctx.lineTo(shX, shY); ctx.stroke();
-        ctx.strokeStyle = skinD; ctx.lineWidth = Math.max(5, scale * 0.036);
+        ctx.strokeStyle = bone; ctx.lineWidth = Math.max(5, scale * 0.034);
         ctx.beginPath(); ctx.moveTo(hx, hy + hr * 0.55); ctx.lineTo(shX, shY); ctx.stroke();
         ctx.restore();
       }
       ctx.save();
-      /* 头轮廓 + 皮肤 */
-      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2);
-      ctx.fillStyle = skin; ctx.fill();
-      ctx.strokeStyle = '#0d1520'; ctx.lineWidth = Math.max(1.8, edge); ctx.stroke();
-      /* 头发：顶部深色 + 刘海 */
-      ctx.save();
-      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.clip();
-      ctx.fillStyle = hair;
+      var olw = Math.max(2, edge * 1.15);
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = bone; ctx.strokeStyle = ink; ctx.lineWidth = olw;
+      /* 下颌 */
       ctx.beginPath();
-      ctx.moveTo(hx - hr, hy - hr * 0.12);
-      ctx.quadraticCurveTo(hx - hr * 0.9, hy - hr * 1.25, hx + hr * 0.1, hy - hr * 1.18);
-      ctx.quadraticCurveTo(hx + hr * 1.02, hy - hr * 1.12, hx + hr, hy - hr * 0.08);
-      ctx.lineTo(hx + hr * 0.72, hy - hr * 0.36);
-      ctx.lineTo(hx + hr * 0.42, hy - hr * 0.16);
-      ctx.lineTo(hx + hr * 0.05, hy - hr * 0.44);
-      ctx.lineTo(hx - hr * 0.4, hy - hr * 0.18);
-      ctx.closePath(); ctx.fill();
-      /* 蓝色头带 */
-      ctx.fillStyle = band;
+      ctx.moveTo(hx - hr * 0.6, hy + hr * 0.3);
+      ctx.quadraticCurveTo(hx - hr * 0.6, hy + hr * 1.02, hx, hy + hr * 1.02);
+      ctx.quadraticCurveTo(hx + hr * 0.6, hy + hr * 1.02, hx + hr * 0.6, hy + hr * 0.3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      /* 颅骨 */
+      ctx.beginPath(); ctx.ellipse(hx, hy - hr * 0.1, hr, hr * 0.96, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      /* 大眼窝 + 主题色高光 */
+      ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.ellipse(hx - hr * 0.4, hy - hr * 0.08, hr * 0.3, hr * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(hx + hr * 0.4, hy - hr * 0.08, hr * 0.3, hr * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = C.accent;
+      ctx.beginPath(); ctx.arc(hx - hr * 0.32, hy - hr * 0.02, Math.max(1.2, hr * 0.1), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx + hr * 0.48, hy - hr * 0.02, Math.max(1.2, hr * 0.1), 0, Math.PI * 2); ctx.fill();
+      /* 鼻孔 */
+      ctx.fillStyle = ink;
       ctx.beginPath();
-      ctx.moveTo(hx - hr * 1.02, hy - hr * 0.5);
-      ctx.quadraticCurveTo(hx, hy - hr * 0.78, hx + hr * 1.02, hy - hr * 0.5);
-      ctx.lineTo(hx + hr * 1.0, hy - hr * 0.18);
-      ctx.quadraticCurveTo(hx, hy - hr * 0.42, hx - hr * 1.0, hy - hr * 0.18);
+      ctx.moveTo(hx, hy + hr * 0.2);
+      ctx.lineTo(hx - hr * 0.17, hy + hr * 0.46);
+      ctx.quadraticCurveTo(hx, hy + hr * 0.54, hx + hr * 0.17, hy + hr * 0.46);
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = bandHi; ctx.lineWidth = Math.max(1, hr * 0.08); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(hx - hr * 0.62, hy - hr * 0.55); ctx.quadraticCurveTo(hx - hr * 0.1, hy - hr * 0.68, hx + hr * 0.32, hy - hr * 0.6); ctx.stroke();
-      ctx.restore();
-      /* 耳朵 */
-      ctx.fillStyle = skin;
-      ctx.beginPath(); ctx.arc(hx - hr * 0.96, hy + hr * 0.08, hr * 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#0d1520'; ctx.lineWidth = Math.max(1.2, edge * 0.8); ctx.stroke();
-      /* 眼睛 / 眉毛 / 微笑 */
-      ctx.fillStyle = '#1b2330';
-      ctx.beginPath(); ctx.arc(hx + hr * 0.3, hy + hr * 0.08, Math.max(1.3, hr * 0.11), 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(hx + hr * 0.68, hy + hr * 0.08, Math.max(1.2, hr * 0.1), 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = hair; ctx.lineWidth = Math.max(1.2, hr * 0.09); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(hx + hr * 0.2, hy - hr * 0.12); ctx.lineTo(hx + hr * 0.4, hy - hr * 0.16); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(hx + hr * 0.58, hy - hr * 0.16); ctx.lineTo(hx + hr * 0.78, hy - hr * 0.1); ctx.stroke();
-      ctx.strokeStyle = '#9a4a3a'; ctx.lineWidth = Math.max(1.2, hr * 0.09);
-      ctx.beginPath(); ctx.arc(hx + hr * 0.36, hy + hr * 0.26, hr * 0.34, 0.15, Math.PI - 0.55); ctx.stroke();
+      /* 牙 */
+      ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.4, hr * 0.09); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hx - hr * 0.34, hy + hr * 0.68); ctx.lineTo(hx + hr * 0.34, hy + hr * 0.68); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx - hr * 0.17, hy + hr * 0.68); ctx.lineTo(hx - hr * 0.17, hy + hr * 0.86); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx, hy + hr * 0.68); ctx.lineTo(hx, hy + hr * 0.88); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx + hr * 0.17, hy + hr * 0.68); ctx.lineTo(hx + hr * 0.17, hy + hr * 0.86); ctx.stroke();
       ctx.restore();
     }
   }

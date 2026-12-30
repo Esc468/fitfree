@@ -103,7 +103,7 @@
   function points(v) {
     const P = [v[0], v[1]];
     const S = [P[0] + B.torso * Math.cos(rad(v[2])), P[1] - B.torso * Math.sin(rad(v[2]))];
-    const H = [S[0] + (B.neck + 8) * Math.cos(rad(v[3])), S[1] - (B.neck + 8) * Math.sin(rad(v[3]))];
+    const H = [S[0] + (B.neck - 4) * Math.cos(rad(v[3])), S[1] - (B.neck - 4) * Math.sin(rad(v[3]))];
     const arm = (a1, a2) => {
       const E = [S[0] + B.upper * Math.cos(rad(a1)), S[1] - B.upper * Math.sin(rad(a1))];
       const W = [E[0] + B.fore * Math.cos(rad(a2)), E[1] - B.fore * Math.sin(rad(a2))];
@@ -350,7 +350,7 @@
       '<path class="dc-corner" d="M11 27V11H27M293 11H309V27M11 165V181H27M293 181H309V165"/>' +
       '</g>';
     const joints = JOINT_CLASS.map((c, i) =>
-      '<circle class="fig-joint ' + c + '" data-joint="' + i + '" cx="0" cy="0" r="' + (c === 'far' ? 1.9 : 2.4) + '"/>').join('');
+      '<circle class="fig-joint ' + c + '" data-joint="' + i + '" cx="0" cy="0" r="' + (c === 'far' ? 2.7 : 3.3) + '"/>').join('');
     /* 拉力绳：从固定锚点到手腕的弹力绳；front=true 时画在身前（盖在腿部之上），否则画在身后 */
     const bandFront = !!(sp.gear === 'band' && sp.band && sp.band.front);
     const bandMarkup = (sp.gear === 'band' && sp.band)
@@ -385,20 +385,23 @@
         '<path class="fig-trail tr1" data-ref="trail1" d=""/>' +
       '</g>' +
       (bandMarkup && !bandFront ? bandMarkup : '') +
-      '<path class="demo-far" data-ref="farArm" d="" style="stroke:url(#' + gFar + ')"/>' +
-      '<path class="demo-far" data-ref="farLeg" d="" style="stroke:url(#' + gFar + ')"/>' +
-      '<path class="fig-neck" data-ref="neck" d="" style="stroke:#dba57c"/>' +
-      '<path class="fig-wear" data-ref="torsoWear" d="" style="stroke:url(#' + gBody + ')"/>' +
+      '<path class="demo-far" data-ref="farArm" d=""/>' +
+      '<path class="demo-far" data-ref="farLeg" d=""/>' +
+      '<path class="fig-wear" data-ref="torsoWear" d=""/>' +
+      '<g class="fig-ribs" data-ref="ribs" aria-hidden="true">' +
+        '<path d="M-10 -7Q0 -11.5 10 -7"/><path d="M-11.5 -1Q0 -5.5 11.5 -1"/><path d="M-10 5Q0 1 10 5"/>' +
+      '</g>' +
       '<path class="demo-torso" data-ref="torso" d=""/>' +
+      '<path class="fig-neck" data-ref="neck" d=""/>' +
       '<path class="fig-collar" data-ref="collar" d=""/>' +
-      '<path class="demo-near" data-ref="nearLeg" d="" style="stroke:#2f3948"/>' +
-      '<path class="demo-near thin" data-ref="nearArm" d="" style="stroke:#f1f5fa"/>' +
+      '<path class="demo-near" data-ref="nearLeg" d=""/>' +
+      '<path class="demo-near thin" data-ref="nearArm" d=""/>' +
       '<g class="fig-joints">' + joints + '</g>' +
       '<g class="fig-gear" aria-hidden="true">' +
-        '<g class="fig-shoe far" data-ref="shoeF"><path d="M-10 -4H3A6 6 0 0 1 9 1V4H-9A2 2 0 0 1 -11 2Z"/><path class="fig-sole" d="M-11 4H9"/></g>' +
-        '<g class="fig-shoe near" data-ref="shoeN"><path d="M-10 -4H3A6 6 0 0 1 9 1V4H-9A2 2 0 0 1 -11 2Z"/><path class="fig-sole" d="M-11 4H9"/></g>' +
-        '<rect class="fig-shorts" data-ref="shorts" x="-10" y="-8" width="20" height="16" rx="6"/>' +
-        '<path class="fig-shorts-line" data-ref="shortsLine" d="M-8 6H8"/>' +
+        '<g class="fig-shoe far" data-ref="shoeF"><path class="sk-foot" d="M0 0H13"/></g>' +
+        '<g class="fig-shoe near" data-ref="shoeN"><path class="sk-foot" d="M0 0H13"/></g>' +
+        '<rect class="fig-shorts" data-ref="shorts" x="-8" y="-9" width="16" height="18" rx="5.5"/>' +
+        '<path class="fig-shorts-line" data-ref="shortsLine" d="M-4.5 0H4.5"/>' +
         (sp.gear === 'dumbbell'
           ? '<g class="demo-db far" data-ref="dbF"><rect class="db-bar" x="-1.7" y="-8" width="3.4" height="16" rx="1.2"/><rect class="db-plate" x="-6" y="-10.5" width="12" height="4.6" rx="1.4"/><rect class="db-plate" x="-6" y="5.9" width="12" height="4.6" rx="1.4"/></g>' +
             '<g class="demo-db" data-ref="dbN"><rect class="db-bar" x="-1.7" y="-8" width="3.4" height="16" rx="1.2"/><rect class="db-plate" x="-6" y="-10.5" width="12" height="4.6" rx="1.4"/><rect class="db-plate" x="-6" y="5.9" width="12" height="4.6" rx="1.4"/></g>'
@@ -406,16 +409,16 @@
         (bandFront ? bandMarkup : '') +
       '</g>' +
       '<circle class="fig-head-halo" data-ref="headHalo" cx="0" cy="0" r="19" fill="url(#' + gHalo + ')"/>' +
-      '<circle class="demo-head" data-ref="head" cx="0" cy="0" r="' + B.headR + '" fill="url(#' + gHead + ')"/>' +
+      '<circle class="demo-head" data-ref="head" cx="0" cy="0" r="' + B.headR + '" fill="none" stroke="none"/>' +
       '<g class="fig-face" data-ref="face">' +
-        '<path class="fig-hair" d="M-10.3 -0.6A10.3 10.3 0 0 1 10.3 -0.6L7.6 -2.2 5.2 0.4 2.4 -1.8 -0.6 0.8 -3.6 -1.6 -6.8 0.4Z"/>' +
-        '<path class="fig-band" d="M-10.2 -3.4Q0 -5.6 10.1 -3.4L9.7 -1.1Q0 -3.2 -9.8 -1.1Z"/>' +
-        '<path class="fig-band-shine" d="M-6.2 -3.6Q-1 -4.7 4 -4"/>' +
-        '<circle class="fig-ear" cx="-8.8" cy="1.4" r="2.1"/>' +
-        '<path class="fig-brow" d="M2.4 -0.9Q4.6 -1.7 6.6 -0.9"/>' +
-        '<circle class="fig-eye" cx="4.8" cy="0.9" r="1.3"/>' +
-        '<path class="fig-smile" d="M6.6 4.1Q8.2 4.9 9.4 3.6"/>' +
-        '<circle class="fig-nose" cx="9.8" cy="2.2" r="1.7"/>' +
+        '<path class="sk-head" d="M0 -16.2C8.6 -16.2 15 -10.6 15 -3.4C15 1 13.2 4.4 11 6.8C10.2 10.6 8 14.6 4.2 15.2C3.6 15.6 2 16 0 16C-2 16 -3.6 15.6 -4.2 15.2C-8 14.6 -10.2 10.6 -11 6.8C-13.2 4.4 -15 1 -15 -3.4C-15 -10.6 -8.6 -16.2 0 -16.2Z"/>' +
+        '<ellipse class="sk-socket" cx="-5.9" cy="-2.4" rx="4.3" ry="5.1"/>' +
+        '<ellipse class="sk-socket" cx="5.9" cy="-2.4" rx="4.3" ry="5.1"/>' +
+        '<circle class="sk-glint" cx="-4.7" cy="-1.1" r="1.45"/>' +
+        '<circle class="sk-glint" cx="7.1" cy="-1.1" r="1.45"/>' +
+        '<path class="sk-nose" d="M0 2.4L-2.7 7.3Q0 8.4 2.7 7.3Z"/>' +
+        '<path class="sk-teeth" d="M-5.4 10.6H5.4M-2.7 10.6V13.4M0 10.6V13.6M2.7 10.6V13.4"/>' +
+        '<path class="sk-crack" d="M-9.4 -9.8l2.3 2.5-1.7 1.7"/>' +
       '</g></g>' +
       '</g>' +
       '</svg>' +
@@ -547,7 +550,7 @@
     if (!node) return;
     const A = leg[2], T = leg[3];
     const a = Math.atan2(T[1] - A[1], T[0] - A[0]) * 180 / Math.PI;
-    node.setAttribute('transform', 'translate(' + fx(T[0]) + ' ' + fx(T[1]) + ') rotate(' + fx(a) + ')');
+    node.setAttribute('transform', 'translate(' + fx(A[0]) + ' ' + fx(A[1]) + ') rotate(' + fx(a) + ')');
   }
 
   /* 哑铃器械：跟随手掌位置，握把与手臂方向垂直 */
@@ -618,7 +621,7 @@
 
     /* 人物美化：运动服上衣、发型朝向、关节圆点、落地投影 */
     if (r.face) {
-      r.face.setAttribute('transform', 'translate(' + fx(q.H[0]) + ' ' + fx(q.H[1]) + ') rotate(' + fx(90 - v[3]) + ') scale(1.12)');
+      r.face.setAttribute('transform', 'translate(' + fx(q.H[0]) + ' ' + fx(q.H[1]) + ') rotate(' + fx(90 - v[3]) + ') scale(0.9)');
     }
     if (inst.joints && inst.joints.length) {
       const jp = [q.armF[1], q.armF[2], q.legF[1], q.legF[2],
@@ -662,6 +665,11 @@
       const tr = 'translate(' + fx(q.P[0]) + ' ' + fx(q.P[1]) + ') rotate(' + fx(a) + ')';
       r.shorts.setAttribute('transform', tr);
       if (r.shortsLine) r.shortsLine.setAttribute('transform', tr);
+    }
+    if (r.ribs) {
+      const ra = Math.atan2(q.S[1] - q.P[1], q.S[0] - q.P[0]) * 180 / Math.PI + 90;
+      const rx = q.P[0] + (q.S[0] - q.P[0]) * 0.6, ry = q.P[1] + (q.S[1] - q.P[1]) * 0.6;
+      r.ribs.setAttribute('transform', 'translate(' + fx(rx) + ' ' + fx(ry) + ') rotate(' + fx(ra) + ')');
     }
     if (r.bring) {
       const at = (FOCUS[inst.spec.focus] || FOCUS.core)(q);

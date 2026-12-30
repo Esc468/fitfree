@@ -71,7 +71,7 @@ function ttsStub(opts) {
     const items = (arr.match(/['"][^'"]+['"]/g) || []).map((s) => s.slice(1, -1).replace(/^\.\//, ''));
     return { v: vj.version, cache: cache, swVer: ver, items: items, voice: items.indexOf('js/voice.js'), app: (window.FitApp && window.FitApp.version) || '' };
   });
-  check('版本 4.12.0 / SW 缓存名 fitfree-shell-v38', meta.v === '4.12.0' && meta.cache === 'fitfree-shell-v38', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
+  check('版本 4.13.0 / SW 缓存名 fitfree-shell-v39', meta.v === '4.13.0' && meta.cache === 'fitfree-shell-v39', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
   check('SW 预缓存 38 项且包含 js/voice.js / js/motion.js', meta.items.length === 38 && meta.voice > -1 && meta.items.indexOf('js/motion.js') > -1, { n: meta.items.length, voice: meta.voice });
 
   /* ---------- A 语音引擎 API / 音量 / 队列 ---------- */

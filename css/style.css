@@ -4677,3 +4677,30 @@ html[data-tv="1"] body { overflow: hidden; }
   .rl-tab { flex: 0 0 70px; }
   .coach-grid { grid-template-columns: 1fr; }
 }
+
+/* ================= v4.13.0：动态示范人物改为「Q 版小骷髅 · 骨节火柴人」 =================
+   骨头白亮色近端 / 灰骨远端，圆骨节可动；头是圆润小骷髅（大眼窝 + 小牙 + 一点点高光），
+   没有衣服头发，全部主题下示范卡都是深色舞台，白色骨头对比清晰 */
+.demo-figure { filter: drop-shadow(0 0 6px rgba(244, 240, 220, .22)); }
+.demo-svg .demo-far { fill: none; stroke: #8d8f99; stroke-width: 8.2; stroke-linecap: round; stroke-linejoin: round; opacity: .95; }
+.demo-svg .demo-near { fill: none; stroke: #f7f2de; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.demo-svg .demo-near.thin { stroke-width: 8.2; }
+.demo-svg .fig-wear { fill: none; stroke: #f7f2de; stroke-width: 8.6; stroke-linecap: round; stroke-linejoin: round; }
+.demo-svg .demo-torso { display: none; }
+.demo-svg .fig-collar { display: none; }
+.demo-svg .fig-neck { fill: none; stroke: #f7f2de; stroke-width: 6; stroke-linecap: round; }
+.demo-svg .fig-ribs { fill: none; stroke: rgba(247, 242, 222, .55); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.demo-svg .fig-joint.near { fill: #fffdf0; stroke: #0b1016; stroke-width: 1.6; opacity: .96; }
+.demo-svg .fig-joint.far { fill: #a9acb6; stroke: #0b1016; stroke-width: 1.4; opacity: .92; }
+.demo-svg .demo-head { fill: none; stroke: none; }
+.demo-svg .sk-head { fill: #f7f2de; stroke: #0b1016; stroke-width: 2.2; stroke-linejoin: round; }
+.demo-svg .sk-socket { fill: #0b1016; }
+.demo-svg .sk-glint { fill: var(--accent); opacity: .92; }
+.demo-svg .sk-nose { fill: #0b1016; }
+.demo-svg .sk-teeth { fill: none; stroke: #0b1016; stroke-width: 1.5; stroke-linecap: round; }
+.demo-svg .sk-crack { fill: none; stroke: #0b1016; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.demo-svg .fig-shoe path { fill: none; stroke: #f7f2de; stroke-width: 6.4; stroke-linecap: round; }
+.demo-svg .fig-shoe.far path { stroke: #8d8f99; }
+.demo-svg .fig-shorts { fill: #f7f2de; stroke: #0b1016; stroke-width: 1.8; }
+.demo-svg .fig-shorts-line { fill: none; stroke: rgba(11, 16, 22, .55); stroke-width: 1.6; stroke-linecap: round; }
+.demo-svg .fig-trail { stroke: #f7f2de; }
