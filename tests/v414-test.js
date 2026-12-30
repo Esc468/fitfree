@@ -1,5 +1,5 @@
-/* v4.14.1 动态指导 5.0 + 视角自动轮换 + 讲解员在线语音 / 逐字字幕 端到端验证：
-   A 版本 4.14.1 / fitfree-shell-v41 / 更新说明首条写动态指导
+/* v4.15.0 动态指导 5.0 + 视角自动轮换 + 讲解员在线语音 / 逐字字幕 端到端验证：
+   A 版本 4.15.0 / fitfree-shell-v42 / 更新说明首条写动态指导
    B 动态指导：发力热区（主动肌 + 协同肌）、发力点标签、发力顺序条、加粗箭头、关节脉冲环
    C 呼气 / 发力时热区点亮变粗（data-heat=hot），吸气 / 还原回落（cool）
    D 视角自动轮换：默认自动、定时切换并同步视角按钮 / 多角度列表；点视角即锁定手动；自动视角按钮可恢复
@@ -75,8 +75,8 @@ function fakeAudio() {
   const swSrc = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
   const meta = await page.evaluate(async () => (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json());
   const mApp = appSrc.match(/const APP_VERSION = '([^']+)'/);
-  check('版本 4.14.1 / 缓存 fitfree-shell-v41（app.js / sw.js / version.json 一致）',
-    meta.version === '4.14.1' && meta.cache === 'fitfree-shell-v41' && /const CACHE = 'fitfree-shell-v41'/.test(swSrc) && /const VERSION = '4\.14\.1'/.test(swSrc) && mApp && mApp[1] === '4.14.1',
+  check('版本 4.15.0 / 缓存 fitfree-shell-v42（app.js / sw.js / version.json 一致）',
+    meta.version === '4.15.0' && meta.cache === 'fitfree-shell-v42' && /const CACHE = 'fitfree-shell-v42'/.test(swSrc) && /const VERSION = '4\.15\.0'/.test(swSrc) && mApp && mApp[1] === '4.15.0',
     { v: meta.version, c: meta.cache, app: mApp && mApp[1] });
   check('更新说明 4 条：动态指导重做 / 自动视角 / 在线语音 + 逐字字幕 / 旧功能保持',
     Array.isArray(meta.notes) && meta.notes.length === 4 && /更新/.test(meta.notes[0]) && /胶囊/.test(meta.notes[0]) && /自动/.test(meta.notes[2]) && /在线/.test(meta.notes[2]) && /逐字字幕/.test(meta.notes[2]) && /Q 版小骷髅/.test(meta.notes[3]) && /投屏 2\.0/.test(meta.notes[3]),
@@ -271,7 +271,7 @@ function fakeAudio() {
   check('全程无脚本报错', errs.length === 0, errs.slice(0, 3));
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.14.1 动态指导 5.0 + 自动视角 + 在线讲解员 / 逐字字幕：' + pass + '/' + results.length + ' 通过（失败 ' + (results.length - pass) + '）=====');
+  console.log('\n===== v4.15.0 动态指导 5.0 + 自动视角 + 在线讲解员 / 逐字字幕：' + pass + '/' + results.length + ' 通过（失败 ' + (results.length - pass) + '）=====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })();

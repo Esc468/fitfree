@@ -593,6 +593,17 @@
     }
     return null;
   }
+  /** 全部动作（带所属部位信息）；kind 传 'stretch' 得到 20 个拉伸，'massage' 得到 7 个按摩，省略为全部 27 项 */
+  function relaxAll(kind) {
+    const out = [];
+    RELAX.forEach(function (a) {
+      a.items.forEach(function (it) {
+        if (kind && it.kind !== kind) return;
+        out.push(Object.assign({ area: a.key, areaName: a.name, areaEn: a.en, areaTone: a.tone, areaIcon: a.icon }, it));
+      });
+    });
+    return out;
+  }
   function coachById(id) { for (let i = 0; i < COACHES.length; i++) if (COACHES[i].id === id) return COACHES[i]; return null; }
   function courseById(id) {
     for (let i = 0; i < COACHES.length; i++) {
@@ -689,7 +700,7 @@
     PART_NAME: PART_NAME, DIFF_NAME: DIFF_NAME, EQUIP_NAME: EQUIP_NAME,
     BAND: BAND, WARM: WARM, RELAX: RELAX, COACHES: COACHES, TEACH: TEACH,
     teachById: function (id) { return TEACH.filter(function (t) { return t.id === id; })[0] || null; },
-    bandById: bandById, warmById: warmById, relaxArea: relaxArea, relaxItem: relaxItem,
+    bandById: bandById, warmById: warmById, relaxArea: relaxArea, relaxItem: relaxItem, relaxAll: relaxAll,
     coachById: coachById, courseById: courseById, coursesOf: coursesOf,
     itemInfo: itemInfo, warmQueue: warmQueue, warmSec: warmSec, warmMins: warmMins,
     courseQueue: courseQueue, courseSec: courseSec, courseMins: courseMins,

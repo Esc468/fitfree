@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.14.1';
+  const APP_VERSION = '4.15.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -2996,6 +2996,7 @@
     else if (top.type === 'posture' && window.FitPosture && window.FitPosture.byId(top.id)) root.innerHTML = postureSheetHTML(window.FitPosture.byId(top.id));
     else if (top.type === 'studio-warm' && window.FitStudio && window.FitStudio.warmById(top.id)) root.innerHTML = studioWarmSheetHTML(window.FitStudio.warmById(top.id));
     else if (top.type === 'studio-band' && window.FitStudio && window.FitStudio.bandById(top.id)) root.innerHTML = studioBandSheetHTML(window.FitStudio.bandById(top.id));
+    else if (top.type === 'relax' && window.FitStudio && window.FitStudio.relaxItem(top.id)) root.innerHTML = relaxSheetHTML(window.FitStudio.relaxItem(top.id));
     else if (top.type === 'install') root.innerHTML = installGuideSheetHTML();
     else if (top.type === 'login') root.innerHTML = loginSheetHTML();
     else if (top.type === 'apply') root.innerHTML = applySheetHTML();
@@ -3699,7 +3700,63 @@
     startSession({ title: b.name + ' · 3 组跟练', queue: q, rate: b.kcal, theme: 'lime', meta: { kind: 'studio-band', id: b.id } });
   }
 
-  /* ---------- 拉伸按摩馆（7 个部位：拉伸 + 自我按摩） ---------- */
+  /* ---------- 拉伸按摩馆（7 个部位：拉伸 + 自我按摩；20 个拉伸做成可点击卡片页） ---------- */
+  /* 20 个拉伸卡片页的单张卡片：点开看步骤弹层（open-relax） */
+  function rlXCardHTML(it, no) {
+    const hasDemo = it.ex && exMap[it.ex];
+    return '<button type="button" class="rl-xcard tone-' + (it.areaTone || 'lime') + '" data-action="open-relax" data-id="' + it.id + '" aria-label="' + esc(it.name) + '，点击看步骤">' +
+      '<span class="rlx-top"><i class="rlx-no">' + pad2(no) + '</i><span class="rlx-part">' + icon(it.areaIcon || 'heart') + it.areaName + '</span>' +
+      (hasDemo ? '<em class="rlx-demo">' + icon('motion') + '示范</em>' : '') + '</span>' +
+      '<b class="rlx-name">' + it.name + '</b>' +
+      '<span class="rlx-sub">' + (it.sub || '') + '</span>' +
+      '<span class="rlx-foot"><span class="rlx-sec">' + icon('timer') + it.sec + ' 秒</span><span class="rlx-go">看步骤' + icon('arrow-right') + '</span></span>' +
+      '</button>';
+  }
+  /* 部位分区里的动作卡：也改成可点击（open-relax 弹层看步骤） */
+  function rlCardHTML(it) {
+    const kindName = it.kind === 'massage' ? '自我按摩' : '拉伸';
+    const hasDemo = it.ex && exMap[it.ex];
+    return '<button type="button" class="rl-card ' + it.kind + '" data-action="open-relax" data-id="' + it.id + '" aria-label="' + esc(it.name) + '，点击看步骤">' +
+      '<span class="rl-head"><span class="rl-kind">' + kindName + '</span><b>' + it.name + '</b><span class="rl-sec">' + icon('timer') + it.sec + ' 秒</span></span>' +
+      '<span class="rl-sub">' + (it.sub || '') + '</span>' +
+      '<span class="rl-foot"><span class="rl-mini">' + it.steps.length + ' 步 · ' + (it.cues ? it.cues.length : 0) + ' 个提示' + (hasDemo ? ' · 带动态示范' : '') + '</span><span class="rl-go">看步骤' + icon('arrow-right') + '</span></span>' +
+      '</button>';
+  }
+  /* 20 个拉伸卡片页：一页看完所有拉伸，点卡片打开步骤弹层 */
+  function rlStretchDeckHTML() {
+    const S = window.FitStudio;
+    const list = S && S.relaxAll ? S.relaxAll('stretch') : [];
+    if (!list.length) return '';
+    return '<div class="hub-sec-head"><h2><span class="dot"></span>' + list.length + ' 个拉伸 · 点卡片看步骤</h2><span>点任意卡片看分步做法 / 提示 / 感觉，可单独跟练；带动态示范的还能看动作</span></div>' +
+      '<div class="rl-deck">' + list.map(function (it, i) { return rlXCardHTML(it, i + 1); }).join('') + '</div>';
+  }
+  /* 拉伸 / 按摩详情弹层：步骤、注意事项、做到位的感觉、动态示范、跟练这一步 */
+  function relaxSheetHTML(it) {
+    const S = window.FitStudio;
+    const area = (S && S.relaxArea(it.area)) || { name: it.areaName || '', tone: it.areaTone || 'lime', icon: it.areaIcon || 'heart' };
+    const kindName = it.kind === 'massage' ? '自我按摩' : '拉伸';
+    const hasDemo = it.ex && exMap[it.ex];
+    const steps = it.steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+    const cues = (it.cues || []).map(function (c) { return '<li>' + icon('check') + '<span>' + c + '</span></li>'; }).join('');
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(it.name) + ' ' + kindName + '详情">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">' + kindName + '详情</span><span class="pill accent">' + icon('timer') + it.sec + ' 秒</span></div>' +
+      '<div class="sheet-scroll">' +
+      '<div class="rls-hero tone-' + area.tone + '">' +
+      '<span class="rls-ico">' + icon(area.icon) + '</span>' +
+      '<div class="rls-main"><span class="rls-tags"><span class="rls-tag kind ' + it.kind + '">' + kindName + '</span><span class="rls-tag">' + icon('target') + area.name + '</span>' +
+      (hasDemo ? '<span class="rls-tag demo">' + icon('motion') + '动态示范</span>' : '') + '</span>' +
+      '<h2>' + it.name + '</h2><p>' + (it.sub || '') + '</p></div></div>' +
+      '<div class="rls-sec"><h4>' + icon('list') + '怎么做<em>' + it.steps.length + ' 步</em></h4><ol class="rls-steps">' + steps + '</ol></div>' +
+      (cues ? '<div class="rls-sec"><h4>' + icon('shield') + '注意事项</h4><ul class="rls-cues">' + cues + '</ul></div>' : '') +
+      (it.feel ? '<div class="rls-feel">' + icon('heart') + '<div><b>做到位的感觉</b><span>' + it.feel + '</span></div></div>' : '') +
+      '<div class="rls-tip">' + icon('bulb') + '<span>' + (hasDemo ? '点「看示范」先看一遍动态示范，或直接「跟练这一步」跟着计时与口令做；出现刺痛、麻木立即停止。' : '点「跟练这一步」跟着计时与口令做；动作放慢配合呼吸，出现刺痛、麻木立即停止。') + '</span></div>' +
+      '</div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>' + it.name + '</b><span>' + area.name + ' · ' + kindName + ' · ' + it.sec + ' 秒</span></div>' +
+      (hasDemo ? '<button type="button" class="btn btn-ghost btn-sm" data-action="open-ex" data-id="' + it.ex + '">' + icon('motion') + '看示范</button>' : '') +
+      '<button type="button" class="btn btn-primary" data-action="relax-item-start" data-val="' + it.id + '">' + icon('play') + '跟练这一步</button></div>' +
+      '</div></div>';
+  }
   function viewRelax() {
     const S = window.FitStudio;
     if (!S) return topbar({ eyebrow: '拉伸按摩馆', title: '拉伸与自我按摩', sub: '数据加载中…', right: '' }) + footNote();
@@ -3710,20 +3767,7 @@
         '<span class="rlt-ico">' + icon(a.icon) + '</span><b>' + a.name + '</b><em>' + a.items.length + ' 项</em></button>';
     }).join('');
     const m = S.relaxMins(cur);
-    const cards = cur.items.map(function (it) {
-      const kindName = it.kind === 'massage' ? '自我按摩' : '拉伸';
-      const steps = it.steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
-      const cues = (it.cues || []).map(function (c) { return '<li>' + icon('check') + '<span>' + c + '</span></li>'; }).join('');
-      return '<div class="rl-card ' + it.kind + '">' +
-        '<div class="rl-head"><span class="rl-kind">' + kindName + '</span><b>' + it.name + '</b><span class="rl-sec">' + icon('timer') + it.sec + ' 秒</span></div>' +
-        '<div class="rl-sub">' + it.sub + '</div>' +
-        '<ol class="rl-steps">' + steps + '</ol>' +
-        (cues ? '<ul class="rl-cues">' + cues + '</ul>' : '') +
-        (it.feel ? '<div class="rl-feel">' + icon('heart') + '<span>做到位的感觉：' + it.feel + '</span></div>' : '') +
-        '<div class="rl-actions"><button type="button" class="btn btn-primary btn-sm" data-action="relax-item-start" data-val="' + it.id + '">' + icon('play') + '跟练这一步</button>' +
-        (it.ex && exMap[it.ex] ? '<button type="button" class="btn btn-ghost btn-sm" data-action="open-ex" data-id="' + it.ex + '">' + icon('motion') + '看动态示范</button>' : '') +
-        '</div></div>';
-    }).join('');
+    const cards = cur.items.map(rlCardHTML).join('');
     return topbar({
       eyebrow: '拉伸按摩馆 · 跟着做就行',
       title: '拉伸 + 自我按摩，按部位来',
@@ -3739,7 +3783,8 @@
       '<button type="button" class="btn btn-primary" data-action="relax-start" data-val="' + cur.key + '">' + icon('play') + '跟练' + cur.name + '全套</button>' +
       '<small>' + cur.items.length + ' 个动作连做 · 约 ' + S.relaxSec(cur) + ' 秒</small></div>' +
       '</section>' +
-      '<div class="hub-sec-head"><h2><span class="dot"></span>' + cur.name + ' · 拉伸与按摩</h2><span>先拉伸再按摩，力度以酸胀不痛为准</span></div>' +
+      rlStretchDeckHTML() +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>' + cur.name + ' · 全部动作（点开看步骤）</h2><span>先拉伸再按摩，力度以酸胀不痛为准 · ' + cur.items.length + ' 张卡片</span></div>' +
       '<div class="rl-grid">' + cards + '</div>' +
       '<div class="card rl-notes"><b>' + icon('shield') + '拉伸与按摩通用原则</b><ul>' +
       '<li>拉伸保持 20–30 秒、配合深呼吸，不弹震不硬压；两侧时间对称。</li>' +
@@ -7335,6 +7380,9 @@
       case 'coach-start':
         { beep(880, 0.06); startCoachCourse(el.dataset.val); }
         break;
+      case 'open-relax':
+        if (window.FitStudio && window.FitStudio.relaxItem(el.dataset.id)) pushSheet({ type: 'relax', id: el.dataset.id });
+        break;
       case 'relax-area':
         if (window.FitStudio && window.FitStudio.relaxArea(el.dataset.val)) {
           state.relaxArea = el.dataset.val; saveState(); beep(760, 0.05);
@@ -7345,7 +7393,7 @@
         { beep(880, 0.06); startRelaxArea(el.dataset.val); }
         break;
       case 'relax-item-start':
-        { beep(880, 0.06); startRelaxItem(el.dataset.val); }
+        { if (state.sheetStack.length) closeSheet(); beep(880, 0.06); startRelaxItem(el.dataset.val); }
         break;
       case 'warm-start':
         if (window.FitWarm && window.FitWarm.byId(el.dataset.id)) { closeSheet(); beep(880, 0.06); startWarmRoutine(el.dataset.id); }

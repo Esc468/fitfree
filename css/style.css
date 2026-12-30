@@ -4982,3 +4982,95 @@ html[data-clarity="1"] .update-fab .uf-s { font-size: 11px; }
 @media (max-width: 760px) { .rl-teach { grid-template-columns: 1fr; } }
 html[data-tv="1"] .rt-main b { font-size: 17px; }
 html[data-tv="1"] .rt-main li { font-size: 15px; }
+
+/* ============================================================
+   v4.15.0：20 个拉伸 · 可点击卡片页 + 拉伸详情弹层
+   ============================================================ */
+/* —— 20 个拉伸卡片页（.rl-deck > .rl-xcard） —— */
+.rl-deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 4px 0 20px; }
+.rl-xcard {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 13px 13px 11px 16px; border-radius: 16px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line);
+  --ptone: var(--accent); --ptone-rgb: var(--accent-rgb);
+  transition: border-color .16s, transform .14s, box-shadow .16s, background .16s;
+  -webkit-tap-highlight-color: transparent;
+}
+.rl-xcard::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ptone); opacity: .9; }
+.rl-xcard:hover, .rl-xcard:focus-visible { border-color: rgba(var(--ptone-rgb), .55); transform: translateY(-1px); box-shadow: 0 10px 24px -18px rgba(var(--ptone-rgb), .95); }
+.rl-xcard:active { transform: scale(.98); }
+.rlx-top { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.rlx-no { font-style: normal; font-size: 10.5px; font-weight: 900; letter-spacing: .4px; color: var(--ptone); background: rgba(var(--ptone-rgb), .14); padding: 1px 6px; border-radius: 7px; font-variant-numeric: tabular-nums; }
+.rlx-part { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.rlx-part svg { width: 12px; height: 12px; color: var(--ptone); }
+.rlx-demo { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-size: 9.5px; font-weight: 800; color: var(--ptone); padding: 1px 6px; border-radius: 99px; border: 1px solid rgba(var(--ptone-rgb), .4); white-space: nowrap; }
+.rlx-demo svg { width: 10px; height: 10px; }
+.rlx-name { font-size: 14.5px; font-weight: 800; line-height: 1.35; color: var(--text); }
+.rlx-sub { font-size: 11px; line-height: 1.5; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rlx-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; margin-top: auto; padding-top: 5px; }
+.rlx-sec { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.rlx-sec svg { width: 12px; height: 12px; }
+.rlx-go { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 800; color: var(--ptone); white-space: nowrap; }
+.rlx-go svg { width: 12px; height: 12px; }
+/* —— 部位分区里的动作卡改为可点击（button.rl-card） —— */
+button.rl-card { width: 100%; text-align: left; font: inherit; cursor: pointer; transition: border-color .16s, transform .14s, box-shadow .16s; -webkit-tap-highlight-color: transparent; }
+button.rl-card:hover, button.rl-card:focus-visible { border-color: rgba(var(--accent-rgb), .5); transform: translateY(-1px); box-shadow: 0 10px 24px -20px rgba(var(--accent-rgb), .9); }
+button.rl-card.massage:hover, button.rl-card.massage:focus-visible { border-color: rgba(255, 180, 84, .65); }
+button.rl-card:active { transform: scale(.99); }
+.rl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 5px; }
+.rl-mini { font-size: 11px; color: var(--muted); }
+.rl-go { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 800; color: var(--accent-text, var(--accent)); white-space: nowrap; }
+.rl-go svg { width: 13px; height: 13px; }
+/* —— 拉伸 / 按摩详情弹层（.rls-*） —— */
+.rls-hero {
+  display: flex; gap: 13px; align-items: flex-start; padding: 15px 15px 14px; margin: 14px 0 14px; border-radius: 18px;
+  background: linear-gradient(130deg, rgba(var(--ptone-rgb), .18), var(--surface) 72%); border: 1px solid rgba(var(--ptone-rgb), .32);
+  --ptone: var(--accent); --ptone-rgb: var(--accent-rgb);
+}
+.rls-ico { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(var(--ptone-rgb), .18); color: var(--ptone); }
+.rls-ico svg { width: 23px; height: 23px; }
+.rls-main { min-width: 0; }
+.rls-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.rls-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: rgba(var(--ptone-rgb), .14); color: var(--ptone); white-space: nowrap; }
+.rls-tag svg { width: 11px; height: 11px; }
+.rls-tag.kind.massage { background: rgba(255, 180, 84, .18); color: #d9860f; }
+.rls-main h2 { margin: 6px 0 3px; font-size: 20px; font-weight: 900; color: var(--text); line-height: 1.3; }
+.rls-main p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.rls-sec { margin: 12px 0 0; }
+.rls-sec h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; color: var(--text); }
+.rls-sec h4 svg { width: 16px; height: 16px; color: var(--accent); }
+.rls-sec h4 em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); }
+.rls-steps { margin: 0; padding: 0; list-style: none; counter-reset: rls; display: flex; flex-direction: column; gap: 8px; }
+.rls-steps li {
+  counter-increment: rls; position: relative; padding: 10px 12px 10px 44px; border-radius: 13px;
+  background: var(--surface-2); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.65; color: var(--text);
+}
+.rls-steps li::before {
+  content: counter(rls); position: absolute; left: 11px; top: 10px; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(var(--accent-rgb), .16); color: var(--accent-text, var(--accent));
+  font-size: 12px; font-weight: 900;
+}
+.rls-cues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rls-cues li { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; line-height: 1.6; color: var(--text); }
+.rls-cues svg { width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--accent); }
+.rls-feel { display: flex; gap: 9px; align-items: flex-start; margin-top: 13px; padding: 11px 13px; border-radius: 14px; background: rgba(var(--accent-rgb), .08); border: 1px dashed rgba(var(--accent-rgb), .42); }
+.rls-feel svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--accent-2, var(--accent)); }
+.rls-feel b { display: block; font-size: 12.5px; font-weight: 800; color: var(--text); }
+.rls-feel span { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.rls-tip { display: flex; gap: 7px; align-items: flex-start; margin: 12px 0 2px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.rls-tip svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--accent); }
+@media (max-width: 760px) {
+  .rl-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .rl-xcard { padding: 11px 10px 10px 13px; border-radius: 14px; }
+  .rlx-name { font-size: 13.5px; }
+  .rlx-sub { -webkit-line-clamp: 1; }
+}
+@media (max-width: 380px) {
+  .rl-xcard { padding: 10px 8px 9px 12px; }
+  .rlx-name { font-size: 12.5px; }
+  .rlx-part { font-size: 10px; }
+}
+html[data-tv="1"] .rlx-name { font-size: 18px; }
+html[data-tv="1"] .rlx-sub { font-size: 13px; }
+html[data-tv="1"] .rls-main p, html[data-tv="1"] .rls-steps li { font-size: 16px; }
+html[data-clarity="1"] .rlx-name { font-size: 16px; }

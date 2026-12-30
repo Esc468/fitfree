@@ -1,4 +1,4 @@
-/* v4.14.1 点按可爱音效 + 拉伸讲堂 / 新拉伸动作 端到端验证：
+/* v4.15.0 点按可爱音效 + 拉伸讲堂 / 新拉伸动作 端到端验证：
    A 点按音效：FitSfx 五声音阶短音、pointerdown 捕获、不同控件不同音色、可开关并持久化、禁用/示范区不响
    B 拉伸讲堂：8 讲（作用 / 方式 / 时机 / 力度 / 顺序 / 误区 / 禁忌 / 久坐急救），每讲 ≥4 条要点，渲染在 #relax 页
    C 新拉伸动作：拉伸 12 → 20 个（共 27 项），胸 3 / 腰 3 / 背 5 / 大臂 4 / 腿 7，新增项含步骤 / 提示 / 感觉，示范引用有效
@@ -130,13 +130,31 @@ function check(name, ok, extra) {
   const legs = await page.evaluate(() => ({
     cards: document.querySelectorAll('.rl-card').length,
     names: Array.from(document.querySelectorAll('.rl-card .rl-head b')).map((x) => x.textContent),
-    ex: Array.from(document.querySelectorAll('.rl-card [data-action="open-ex"]')).length,
-    steps: Array.from(document.querySelectorAll('.rl-card')).slice(4).every((c) => c.querySelectorAll('.rl-steps li').length >= 2 && c.querySelectorAll('.rl-cues li').length >= 2 && !!c.querySelector('.rl-feel')),
+    openable: document.querySelectorAll('.rl-card[data-action="open-relax"]').length,
+    deck: document.querySelectorAll('.rl-deck .rl-xcard').length,
     teach: document.querySelectorAll('.rl-teach .rt-card').length,
     sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth
   }));
-  check('切到「腿部」：7 张拉伸卡 + 1 张按摩卡，新增 4 字臀部 / 蝴蝶式 / 坐姿腿后侧都写清步骤、提示与感觉，坐姿腿后侧带「看动态示范」',
-    legs.cards === 7 && legs.names[4] === '仰卧「4 字」臀部拉伸' && legs.names[5] === '蝴蝶式内收肌拉伸' && legs.names[6] === '坐姿腿后侧拉伸' && legs.steps && legs.ex >= 1 && legs.teach === 8, legs);
+  const legsOk = legs.cards === 7 && legs.openable === 7 && legs.deck === 20 && legs.names[4] === '仰卧「4 字」臀部拉伸' && legs.names[5] === '蝴蝶式内收肌拉伸' && legs.names[6] === '坐姿腿后侧拉伸' && legs.teach === 8;
+  await page.evaluate(() => { const c = document.querySelectorAll('.rl-card[data-action="open-relax"]'); c[c.length - 1].click(); });
+  await sleep(450);
+  const sheet = await page.evaluate(() => {
+    const sh = document.querySelector('#sheet-root .sheet');
+    return sh ? {
+      title: (sh.querySelector('.sheet-top .st-title') || {}).textContent || '',
+      h2: (sh.querySelector('.rls-main h2') || {}).textContent || '',
+      steps: sh.querySelectorAll('.rls-steps li').length,
+      cues: sh.querySelectorAll('.rls-cues li').length,
+      feel: !!sh.querySelector('.rls-feel'),
+      demo: sh.querySelectorAll('.sheet-cta [data-action="open-ex"]').length,
+      cta: !!sh.querySelector('.sheet-cta [data-action="relax-item-start"]')
+    } : null;
+  });
+  check('切到「腿部」：7 张可点击卡 + 20 张拉伸卡片页；点「坐姿腿后侧拉伸」弹出详情（3 步 / 提示 / 感觉 / 看示范 / 跟练这一步）',
+    legsOk && sheet && sheet.title === '拉伸详情' && sheet.h2 === '坐姿腿后侧拉伸' && sheet.steps >= 3 && sheet.cues >= 2 && sheet.feel && sheet.demo === 1 && sheet.cta, { legs, sheet });
+  await page.evaluate(() => document.querySelector('#sheet-root [data-action="sheet-back"]').click());
+  await sleep(400);
+  check('点弹层返回箭头关闭拉伸详情，回到拉伸按摩馆', await page.evaluate(() => !document.querySelector('#sheet-root .sheet')), null);
   check('移动端 390 拉伸按摩馆（含拉伸讲堂）无横向溢出', legs.sw <= legs.cw, [legs.sw, legs.cw]);
   await page.evaluate(() => document.querySelector('.rl-teach').scrollIntoView({ block: 'start' }));
   await sleep(400);
@@ -146,7 +164,7 @@ function check(name, ok, extra) {
   check('全程 0 页面异常 / 控制台错误', errs.length === 0, errs.slice(0, 4));
 
   const passed = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.14.1 音效 + 拉伸讲堂测试：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
+  console.log('\n===== v4.15.0 音效 + 拉伸讲堂测试：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
   await browser.close();
   process.exit(passed === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });
