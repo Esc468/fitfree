@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.14.0';
+  const APP_VERSION = '4.14.1';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -432,6 +432,96 @@
       o.start(t); o.stop(t + dur + 0.04);
     } catch (err) { /* 无音频环境时忽略 */ }
   }
+
+  /* ================= 点按可爱音效（Web Audio 合成，不需要额外音频文件） =================
+     小气泡「啵」：五声音阶里的两三个短音（50–100ms），软、轻、不吵闹：
+       tap 普通按钮 / soft 底部标签 / primary 主按钮 / toggle 选择项 / back 返回关闭
+     可在「我的 → 点按可爱音效」开关，存 fitfree.v1:sfx；关掉后只记录不发声。 */
+  const SFX = { on: true, log: [] };
+  try { if (localStorage.getItem(STORE_KEY + ':sfx') === '0') SFX.on = false; } catch (err) { /* ignore */ }
+  const SFX_NOTES = {
+    tap: [[1046.5, 0.00, 0.055], [1568.0, 0.045, 0.070]],
+    soft: [[880.0, 0.00, 0.050], [1174.7, 0.040, 0.060]],
+    primary: [[784.0, 0.00, 0.055], [1046.5, 0.050, 0.055], [1318.5, 0.100, 0.100]],
+    toggle: [[1318.5, 0.00, 0.050], [1760.0, 0.050, 0.075]],
+    back: [[987.8, 0.00, 0.055], [740.0, 0.050, 0.085]]
+  };
+  function sfxPlay(kind) {
+    const k = SFX_NOTES[kind] ? kind : 'tap';
+    const notes = SFX_NOTES[k];
+    SFX.log.push(k);
+    if (SFX.log.length > 30) SFX.log.shift();
+    if (!SFX.on) return false;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) {
+        audioCtx = (window.FitMusic && window.FitMusic.ctx) ? window.FitMusic.ctx() : null;
+        if (!audioCtx && Ctx) audioCtx = new Ctx();
+      }
+      if (!audioCtx) return false;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const base = audioCtx.currentTime + 0.004;
+      notes.forEach(function (n) {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(n[0], base + n[1]);
+        o.frequency.exponentialRampToValueAtTime(n[0] * 1.06, base + n[1] + n[2]);   /* 尾巴轻轻上翘，像气泡破掉 */
+        g.gain.setValueAtTime(0.0001, base + n[1]);
+        g.gain.exponentialRampToValueAtTime(0.07, base + n[1] + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, base + n[1] + n[2]);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(base + n[1]); o.stop(base + n[1] + n[2] + 0.02);
+      });
+      return true;
+    } catch (err) { return false; }
+  }
+  function sfxKind(el) {
+    if (!el || !el.closest) return '';
+    const b = el.closest('button, [data-action], [role="button"], .chip, .tab-item, .hub-tile, .hub-link, .rl-tab, .equip-card, .theme-opt, .coach-card, .region');
+    if (!b) return '';
+    if (b.disabled || b.getAttribute('aria-disabled') === 'true' || b.hasAttribute('data-nosfx')) return '';
+    if (b.closest('#fit-voice-cap, .demo-stage, .demo-svg')) return '';
+    if (b.classList.contains('btn-primary') || b.classList.contains('demo-auto-btn') || b.classList.contains('player-big')) return 'primary';
+    if (b.classList.contains('tab-item') || b.classList.contains('tabbar') || b.closest('.tabbar')) return 'soft';
+    if (b.classList.contains('train-back') || b.getAttribute('data-action') === 'nav' || b.getAttribute('data-action') === 'sheet-close' || b.getAttribute('data-action') === 'player-exit') return 'back';
+    if (b.classList.contains('chip') || b.classList.contains('theme-opt') || b.classList.contains('hub-link')) return 'toggle';
+    return 'tap';
+  }
+  function syncSfxBtns() {
+    const list = document.querySelectorAll('[data-action="toggle-sfx"]');
+    for (let i = 0; i < list.length; i++) {
+      list[i].textContent = SFX.on ? '音效：开' : '音效：关';
+      list[i].classList.toggle('on', SFX.on);
+      list[i].setAttribute('aria-pressed', SFX.on ? 'true' : 'false');
+    }
+  }
+  function setSfx(on) {
+    SFX.on = !!on;
+    try { localStorage.setItem(STORE_KEY + ':sfx', SFX.on ? '1' : '0'); } catch (err) { /* ignore */ }
+    syncSfxBtns();
+    if (SFX.on) sfxPlay('toggle');
+    toast(SFX.on ? '已开启点按音效' : '已关闭点按音效');
+  }
+  function sfxCardHTML() {
+    const canSfx = !!(window.AudioContext || window.webkitAudioContext);
+    return '<div class="card install-card mobile-card sfx-card">' +
+      '<span class="ic-badge">' + icon('music') + '</span>' +
+      '<div class="ic-main"><b>点按可爱音效</b><p>' + (canSfx
+        ? '每次点按钮、切标签、选选项都会「啵」一声小气泡音（五声音阶短音，轻、软、不延迟）；可随时关掉，设置会自动记住。'
+        : '这台设备不支持网页音效，点按不会发声。') + '</p></div>' +
+      (canSfx ? '<button class="btn btn-ghost btn-sm' + (SFX.on ? ' on' : '') + '" data-action="toggle-sfx" aria-pressed="' + (SFX.on ? 'true' : 'false') + '">' + (SFX.on ? '音效：开' : '音效：关') + '</button>' : '') +
+      '</div>';
+  }
+  window.FitSfx = {
+    play: sfxPlay,
+    kind: sfxKind,
+    set: setSfx,
+    enabled: function () { return SFX.on; },
+    log: function () { return SFX.log.slice(); },
+    clearLog: function () { SFX.log.length = 0; },
+    notes: function () { return SFX_NOTES; }
+  };
 
   /* ================= 训练音乐（js/music.js 实时合成；开关 / 风格 / 音量存本机） ================= */
   const MUSIC = { on: true, vol: 1, level: 72, style: '' };
@@ -3657,6 +3747,13 @@
       '<li>按摩力度由轻到重，以酸胀能忍受为准；酸点按住 3–5 秒再放松。</li>' +
       '<li>急性扭伤、红肿发热、皮肤破损、发热或疑似骨折时不要按摩，先就医。</li>' +
       '<li>孕期、骨质疏松、静脉曲张或正在服抗凝药的人，按摩前请先咨询医生。</li></ul></div>' +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>拉伸讲堂 · 先懂再拉</h2><span>' + (S.TEACH ? S.TEACH.length : 0) + ' 个必读小知识：作用 / 方式 / 时机 / 力度 / 顺序 / 误区 / 禁忌 / 久坐急救</span></div>' +
+      '<div class="rl-teach">' + (S.TEACH || []).map(function (t) {
+        return '<div class="rt-card tone-' + t.tone + '">' +
+          '<span class="rt-ico">' + icon(t.icon) + '</span>' +
+          '<div class="rt-main"><b>' + t.title + '</b><em>' + t.sub + '</em>' +
+          '<ul>' + t.points.map(function (p) { return '<li>' + p + '</li>'; }).join('') + '</ul></div></div>';
+      }).join('') + '</div>' +
       footNote();
   }
   function startRelaxArea(key) {
@@ -4139,6 +4236,7 @@
       '<div class="goal-box"><span class="gb-label">每周目标</span><div class="chips">' + goalChips + '</div></div></div>' +
       installCardHTML() +
       hapticsCardHTML() +
+      sfxCardHTML() +
       themeCardHTML() +
       castCardHTML() +
       clarityCardHTML() +
@@ -5003,6 +5101,71 @@
     const root = $('#update-bar-root');
     /* 更新提示条出现时给 body 加 has-update：内容整体下压让位，提示条不遮盖顶栏与首屏 */
     document.body.classList.toggle('has-update', !!(root && root.innerHTML));
+    syncUpdateFab();
+  }
+
+  /* ================= 顶部常驻「更新」胶囊（移动端显眼入口，不用往下翻） =================
+     - 有新版：橙色高亮 + 呼吸光晕，点一下立即更新（在线热更新 / 本地版下载新版）
+     - 检查中 / 更新中：转圈，不可按
+     - 已是最新：变灰不可按
+     - 离线 / 检查失败：灰色可点重试
+     固定在页面右上角，层级低于弹层（80）与播放器（100），不随内容滚动。 */
+  const UFAB = { el: null, last: '' };
+  function updateFabState() {
+    const cur = 'v' + UPDATE.current;
+    if (isLocalBuild()) {
+      const st = LOCALUPD.status;
+      if (st === 'new' && LOCALUPD.remote) return { key: 'new', b: '新版 v' + LOCALUPD.remote, s: '立即更新', act: 'download' };
+      if (st === 'checking') return { key: 'busy', b: '检查中…', s: cur, act: '' };
+      if (st === 'offline') return { key: 'retry', b: '当前离线', s: '点此重试', act: 'retry' };
+      if (st === 'error') return { key: 'retry', b: '检查失败', s: '点此重试', act: 'retry' };
+      return { key: 'latest', b: '已是最新', s: cur, act: '' };
+    }
+    if (UPDATE.applying || UPDATE.status === 'applying') return { key: 'busy', b: '更新中…', s: '马上刷新', act: '' };
+    if (UPDATE.ready) return { key: 'new', b: '新版 v' + (UPDATE.remote || UPDATE.current), s: '立即更新', act: 'apply' };
+    if (UPDATE.status === 'checking') return { key: 'busy', b: '检查中…', s: cur, act: '' };
+    if (UPDATE.status === 'offline') return { key: 'retry', b: '当前离线', s: '点此重试', act: 'retry' };
+    if (UPDATE.status === 'error') return { key: 'retry', b: '检查失败', s: '点此重试', act: 'retry' };
+    return { key: 'latest', b: '已是最新', s: cur, act: '' };
+  }
+  function ensureUpdateFab() {
+    if (UFAB.el && document.body && document.body.contains(UFAB.el)) return UFAB.el;
+    let el = document.getElementById('update-fab');
+    if (!el) {
+      el = document.createElement('button');
+      el.id = 'update-fab';
+      el.type = 'button';
+      el.className = 'update-fab';
+      el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<span class="uf-ico" aria-hidden="true"></span><span class="uf-txt"><b class="uf-b"></b><em class="uf-s"></em></span>';
+      document.body.appendChild(el);
+      el.addEventListener('click', function () {
+        const st = updateFabState();
+        if (!st.act) return;
+        if (st.act === 'apply') applyUpdate();
+        else if (st.act === 'download') downloadLocalUpdate();
+        else if (st.act === 'retry') { if (isLocalBuild()) checkLocalUpdate(true); else checkUpdate(true); }
+      });
+    }
+    UFAB.el = el;
+    return el;
+  }
+  function syncUpdateFab() {
+    if (!document.body) return;
+    const el = ensureUpdateFab();
+    if (!el) return;
+    const st = updateFabState();
+    const sig = st.key + '|' + st.b + '|' + st.s + '|' + st.act;
+    if (sig === UFAB.last) return;
+    UFAB.last = sig;
+    el.setAttribute('data-state', st.key);
+    el.disabled = !st.act;
+    el.setAttribute('aria-disabled', st.act ? 'false' : 'true');
+    el.setAttribute('aria-label', st.b + ' · ' + st.s + (st.act ? '（点击' + (st.key === 'new' ? '更新' : '重试') + '）' : ''));
+    const ib = el.querySelector('.uf-ico'), b = el.querySelector('.uf-b'), sl = el.querySelector('.uf-s');
+    if (ib) ib.innerHTML = st.key === 'new' ? icon('sparkle') : st.key === 'busy' ? '<span class="uf-spin"></span>' : st.key === 'retry' ? icon('rotate') : icon('check');
+    if (b) b.textContent = st.b;
+    if (sl) sl.textContent = st.s;
   }
   function renderUpdateBarInner() {
     const root = $('#update-bar-root');
@@ -5039,6 +5202,7 @@
 
   function refreshMeForUpdate() {
     if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
+    syncUpdateFab();
   }
   function markUpdateReady(remote, notes) {
     UPDATE.ready = true;
@@ -7496,6 +7660,9 @@
       case 'toggle-haptics':
         setHaptics(!MOBILE.haptics);
         break;
+      case 'toggle-sfx':
+        setSfx(!SFX.on);
+        break;
       case 'music-toggle':
         setMusic(!MUSIC.on);
         break;
@@ -7836,6 +8003,11 @@
     const panel = (e.target && e.target.closest && e.target.closest('.sheet')) || document;
     syncAngleNotes(panel);
   });
+  /* 点按可爱音效：捕获阶段监听 pointerdown，点到可交互控件就「啵」一声（不拦事件、不值当的不响） */
+  document.addEventListener('pointerdown', function (e) {
+    const k = sfxKind(e.target);
+    if (k) sfxPlay(k);
+  }, true);
   document.addEventListener('click', function (e) {
     const t = e.target;
     if (!(t instanceof Element)) return;

@@ -1,4 +1,4 @@
-/* v4.14.0 教练跟练 + 拉伸按摩馆 + 专项热身 + 拓展拉力绳 端到端验证：
+/* v4.14.1 教练跟练 + 拉伸按摩馆 + 专项热身 + 拓展拉力绳 端到端验证：
    A 数据：拓展拉力绳 12 个按难度 1→3 排列、字段齐全；专项热身 6 套引用全部有效；拉伸按摩馆 7 部位 19 项（12 拉伸 + 7 按摩）；6 位 AI 教练 18 套课队列都能生成且总时长符合标称分钟
    B 拉力绳页：10 个基础动作卡不变 + 拓展动作 12 张按 入门/进阶/高阶 分组 → 点开标准动作弹层 → 跟练 3 组
    C 热身页：原有 10 套热身卡不受影响 + 6 套专项热身卡 + 教练跟练 / 拉伸按摩馆 双入口 → 专项热身弹层 → 开始热身
@@ -6,7 +6,7 @@
    E 教练跟练：6 张教练卡、切换教练、3 套课、点开始进入播放器且语音人设切到该教练、深链 #coach/jing
    F 选择持久化：教练与部位刷新后保留
    G 移动端 390：#coach 与 #relax 不横向溢出、标签可横向滑动、截图
-   H 版本号 4.14.0 / SW 缓存 v40 / 预缓存 38 项（含 js/studio.js）
+   H 版本号 4.14.1 / SW 缓存 v41 / 预缓存 38 项（含 js/studio.js）
    运行前提：仓库根目录起静态服务，FIT_BASE 可覆盖地址 */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -67,9 +67,9 @@ function check(name, ok, extra) {
     const counts = S.counts();
     return { counts, band, warm, relax, coaches, badPick: S.bandById('nope'), courseById: !!S.courseById('c-lan-neck') };
   });
-  check('FitStudio 数据齐全：拉力绳 12 / 专项热身 6 / 拉伸按摩 7 部位 19 项（12 拉伸 + 7 按摩）/ 教练 6 位 18 套课',
-    data && data.counts.band === 12 && data.counts.warm === 6 && data.counts.relaxAreas === 7 && data.counts.relaxItems === 19 &&
-      data.counts.stretch === 12 && data.counts.massage === 7 && data.counts.coaches === 6 && data.counts.courses === 18,
+  check('FitStudio 数据齐全：拉力绳 12 / 专项热身 6 / 拉伸按摩 7 部位 27 项（20 拉伸 + 7 按摩）/ 教练 6 位 18 套课 + 拉伸讲堂 8 讲',
+    data && data.counts.band === 12 && data.counts.warm === 6 && data.counts.relaxAreas === 7 && data.counts.relaxItems === 27 &&
+      data.counts.stretch === 20 && data.counts.massage === 7 && data.counts.coaches === 6 && data.counts.courses === 18,
     data && data.counts);
   check('拓展拉力绳 12 个按难度由低到高排列：4 入门 → 4 进阶 → 4 高阶，每个都有阻力 lb/kg、幅度角、3 步以上步骤与纠错',
     data && data.band.map((b) => b.diff).join('') === '111122223333' && data.band.every((b) => b.ok) &&
@@ -81,7 +81,7 @@ function check(name, ok, extra) {
     data && data.warm.map((w) => [w.id, w.n, w.sec]));
   check('拉伸按摩馆 7 部位：颈 / 胸 / 腰 / 背 / 大臂 / 小臂 / 腿，每项含步骤、提示、感觉与时长，引用的动作库示范存在',
     data && data.relax.map((a) => a.name).join(',') === '颈部,胸,腰,背,大臂,小臂,腿部' &&
-      data.relax.every((a) => a.n >= 2 && a.ok && a.badEx.length === 0) && data.relax[6].n === 4,
+      data.relax.every((a) => a.n >= 2 && a.ok && a.badEx.length === 0) && data.relax[6].n === 7 && data.relax[0].n === 2 && data.relax[1].n === 3,
     data && data.relax.map((a) => a.name + ':' + a.n));
   check('6 位 AI 教练（林岚 / 周野 / 苏小满 / 陈屿 / 阿澈 / 沈静），人设 / 开场白齐全，每位 3 套课，队列步骤完整且总时长符合标称分钟',
     data && data.coaches.length === 6 && data.coaches.map((c) => c.name).join(',') === '林岚,周野,苏小满,陈屿,阿澈,沈静' &&
@@ -183,8 +183,8 @@ function check(name, ok, extra) {
   await page.goto(BASE + '#relax/legs', { waitUntil: 'networkidle2' });
   await sleep(600);
   const relaxD = await page.evaluate(() => ({ active: (document.querySelector('.rl-tab.active b') || {}).textContent || '', cards: document.querySelectorAll('.rl-card').length, names: Array.from(document.querySelectorAll('.rl-card .rl-head b')).map((x) => x.textContent), ex: document.querySelectorAll('.rl-card [data-action="open-ex"]').length }));
-  check('深链 #relax/legs：直接打开腿部，4 张卡（大腿前侧 / 大腿后侧 / 小腿靠墙 / 小腿揉捏）',
-    relaxD.active === '腿部' && relaxD.cards === 4 && relaxD.names.join('/') === '大腿前侧拉伸/大腿后侧拉伸/小腿靠墙拉伸/小腿揉捏放松', relaxD);
+  check('深链 #relax/legs：直接打开腿部，7 张卡（大腿前侧 / 大腿后侧 / 小腿靠墙 / 小腿揉捏 + 4 字臀部 / 蝴蝶式内收肌 / 坐姿腿后侧）',
+    relaxD.active === '腿部' && relaxD.cards === 7 && relaxD.names.join('/') === '大腿前侧拉伸/大腿后侧拉伸/小腿靠墙拉伸/小腿揉捏放松/仰卧「4 字」臀部拉伸/蝴蝶式内收肌拉伸/坐姿腿后侧拉伸', relaxD);
 
   /* ============ E 教练跟练 ============ */
   await page.goto(BASE + '#coach', { waitUntil: 'networkidle2' });
@@ -284,10 +284,10 @@ function check(name, ok, extra) {
   const assets = (swSrc.match(/ASSETS\s*=\s*\[([\s\S]*?)\]/) || [])[1] || '';
   const rawList = (assets.match(/'\.[^']*'/g) || []).map((x) => x.slice(1, -1));
   const list = rawList.filter((x) => x !== './').map((x) => x.replace(/^\.\//, ''));
-  const verOk = ver.meta.version === '4.14.0' && ver.meta.cache === 'fitfree-shell-v40' && /fitfree-shell-v40/.test(swSrc) && /VERSION = '4\.14\.0'/.test(swSrc) && ver.appVer === '4.14.0';
-  check('版本号 4.14.0 / SW 缓存 fitfree-shell-v40 / APP_VERSION 同步', verOk, { meta: ver.meta.version, cache: ver.meta.cache, appVer: ver.appVer });
+  const verOk = ver.meta.version === '4.14.1' && ver.meta.cache === 'fitfree-shell-v41' && /fitfree-shell-v41/.test(swSrc) && /VERSION = '4\.14\.1'/.test(swSrc) && ver.appVer === '4.14.1';
+  check('版本号 4.14.1 / SW 缓存 fitfree-shell-v41 / APP_VERSION 同步', verOk, { meta: ver.meta.version, cache: ver.meta.cache, appVer: ver.appVer });
   check('更新说明 4 条：首条介绍动态指导重做（发力点热区），末条注明教练跟练 / 投屏 2.0 与睡前轻健身保持不变',
-    Array.isArray(ver.meta.notes) && ver.meta.notes.length === 4 && /动态指导/.test(ver.meta.notes[0]) && /发力点/.test(ver.meta.notes[0]) && /教练跟练/.test(ver.meta.notes[3]) && /投屏 2\.0/.test(ver.meta.notes[3]) && /睡前轻健身/.test(ver.meta.notes[3]), ver.meta.notes[0]);
+    Array.isArray(ver.meta.notes) && ver.meta.notes.length === 4 && /更新/.test(ver.meta.notes[0]) && /胶囊/.test(ver.meta.notes[0]) && /教练跟练/.test(ver.meta.notes[3]) && /投屏 2\.0/.test(ver.meta.notes[3]) && /睡前轻健身/.test(ver.meta.notes[3]), ver.meta.notes[0]);
   check('SW 预缓存 38 项（清单 37 个文件 + 根路径，含 js/studio.js），清单文件都存在',
     rawList.length === 38 && list.indexOf('js/studio.js') > -1 && list.every((f) => fs.existsSync(path.join(__dirname, '..', f))), { n: rawList.length, hasStudio: list.indexOf('js/studio.js') > -1 });
   const allErrs = errs.concat(merrs);
@@ -295,6 +295,6 @@ function check(name, ok, extra) {
 
   await browser.close();
   const passed = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.14.0 教练跟练 / 拉伸按摩馆 / 专项热身 / 拓展拉力绳：' + passed + '/' + results.length + ' 通过 =====');
+  console.log('\n===== v4.14.1 教练跟练 / 拉伸按摩馆 / 专项热身 / 拓展拉力绳：' + passed + '/' + results.length + ' 通过 =====');
   process.exit(passed === results.length ? 0 : 1);
 })().catch((e) => { console.error('FATAL', e); process.exit(1); });
