@@ -76,7 +76,12 @@
     mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M4.5 7.8 12 13.2l7.5-5.4"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.8 18.3h2.4"/>',
     chat: '<path d="M4 5.5h16v10.2h-7.6L8 19.8v-4.1H4z"/><path d="M8.5 9.6h.01"/><path d="M12 9.6h.01"/><path d="M15.5 9.6h.01"/>',
-    band: '<rect x="2.2" y="8" width="3.4" height="8" rx="1.5"/><rect x="18.4" y="8" width="3.4" height="8" rx="1.5"/><path d="M5.6 10.4c2.2-2.8 3.8 2.8 6.4 0s4.2 2.8 6.4 0"/><path d="M5.6 13.6c2.2-2.8 3.8 2.8 6.4 0s4.2 2.8 6.4 0"/>'
+    band: '<rect x="2.2" y="8" width="3.4" height="8" rx="1.5"/><rect x="18.4" y="8" width="3.4" height="8" rx="1.5"/><path d="M5.6 10.4c2.2-2.8 3.8 2.8 6.4 0s4.2 2.8 6.4 0"/><path d="M5.6 13.6c2.2-2.8 3.8 2.8 6.4 0s4.2 2.8 6.4 0"/>',
+    tv: '<rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8 20.5h8"/><path d="M12 17v3.5"/><path d="M7 20.5h10"/>',
+    cast: '<path d="M3 18.5a2.5 2.5 0 0 1 2.5 2.5"/><path d="M3 14a7 7 0 0 1 7 7"/><path d="M3 9.5a11.5 11.5 0 0 1 11.5 11.5"/><path d="M3 6.5V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>',
+    qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18.5 14H20.5V16.5H18.5zM14 18.5h2.5v2H14zM18.5 18.5H20.5V20.5H18.5z"/>',
+    wifi: '<path d="M3 9.2a13.5 13.5 0 0 1 18 0"/><path d="M6.4 12.9a8.8 8.8 0 0 1 11.2 0"/><path d="M9.8 16.5a4 4 0 0 1 4.4 0"/><path d="M12 20h.01"/>',
+    'wifi-off': '<path d="M3 9.2a13.5 13.5 0 0 1 6.2-2.9"/><path d="M14.5 6.8a13.5 13.5 0 0 1 6.5 2.4"/><path d="M6.4 12.9a8.8 8.8 0 0 1 4.1-1.8"/><path d="M14.6 11.6a8.8 8.8 0 0 1 3 1.3"/><path d="M9.8 16.5a4 4 0 0 1 4.4 0"/><path d="M12 20h.01"/><path d="M3.5 3.5l17 17"/>'
   };
   function icon(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>';
@@ -106,7 +111,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '3.2.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -143,7 +148,9 @@
     /* 动作库的器械筛选：all 全部 / home 徒手拉伸等居家物品 / dumbbell 哑铃 / band 拉力绳 */
     gearFilter: 'all',
     /* 主页选择：none 无器材（现版本画面）/ dumbbell 哑铃页面 / band 拉力绳页面 */
-    equip: 'none'
+    equip: 'none',
+    /* 电视投影大屏模式：true 时界面铺满 16:9 电视，支持遥控器方向键操作 */
+    tv: false
   };
 
   /* ================= 配色模板（六套主题） =================
@@ -173,6 +180,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', t.bg);
     try { localStorage.setItem(THEME_KEY, t.key); } catch (err) { /* 存储不可用时本次会话生效 */ }
+    if (CAST_READY) castSend('theme', { key: t.key });
     return t;
   }
   function readSavedTheme() {
@@ -180,6 +188,44 @@
       const k = localStorage.getItem(THEME_KEY);
       return THEMES.some(function (t) { return t.key === k; }) ? k : 'vitality';
     } catch (err) { return 'vitality'; }
+  }
+
+  /* ================= 电视投影 / 大屏模式 & 网络状态 =================
+     所有大屏画面与送屏二维码均在本地生成，不依赖服务器，离线也能投屏。 */
+  const TV_KEY = STORE_KEY + ':tv';
+  const NET_LITE_KEY = STORE_KEY + ':lite';
+  const TV = { focus: 0, equip: 'all', full: false };
+  const NET = { online: true, type: '', downlink: 0, saveData: false, lite: false };
+
+  function netRead() {
+    try {
+      NET.online = navigator.onLine !== false;
+      const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (c) {
+        NET.type = c.effectiveType || '';
+        NET.downlink = typeof c.downlink === 'number' ? c.downlink : 0;
+        NET.saveData = !!c.saveData;
+      }
+      NET.lite = localStorage.getItem(NET_LITE_KEY) === '1';
+    } catch (err) { /* 存储或浏览器能力不可用时保持默认 */ }
+    return NET;
+  }
+  function netWeak() {
+    if (!NET.online) return true;
+    if (NET.saveData || NET.lite) return true;
+    return NET.type === 'slow-2g' || NET.type === '2g';
+  }
+  function netLabel() {
+    if (!NET.online) return '离线 · 全部功能可用';
+    const map = { 'slow-2g': '弱网（2G）', '2g': '慢速网络（2G）', '3g': '移动网络（3G）', '4g': '高速网络（4G）' };
+    const t = map[NET.type] || (NET.type ? '网络良好' : '已联网');
+    return t + (NET.saveData ? ' · 系统省流' : '') + (NET.lite ? ' · 省流模式' : '');
+  }
+  function setNetLite(on) {
+    NET.lite = !!on;
+    try { localStorage.setItem(NET_LITE_KEY, NET.lite ? '1' : '0'); } catch (err) { /* ignore */ }
+    if (state.view === 'me') renderView();
+    toast(NET.lite ? '已开启省流模式：暂停后台更新检查，离线缓存照常秒开' : '已关闭省流模式');
   }
 
   function loadState() {
@@ -201,6 +247,7 @@
       if (typeof data.lectureMode === 'string' && data.lectureMode) state.lectureMode = data.lectureMode;
       if (typeof data.gearFilter === 'string' && data.gearFilter) state.gearFilter = data.gearFilter;
       if (data.equip === 'none' || data.equip === 'dumbbell' || data.equip === 'band') state.equip = data.equip;
+      if (data.tv === true) state.tv = true;
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -211,7 +258,8 @@
         quiz: state.quiz.answers, openTopics: state.openTopics,
         installTipDismissed: state.installTipDismissed, guestMode: state.guestMode,
         dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat,
-        lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip
+        lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip,
+        tv: state.tv
       }));
     } catch (err) { /* ignore */ }
   }
@@ -281,6 +329,7 @@
   function renderModal() {
     const root = $('#modal-root');
     if (!state.modal) { root.innerHTML = ''; return; }
+    if (state.modal.kind === 'cast') { root.innerHTML = castModalHTML(); return; }
     const m = state.modal;
     root.innerHTML = '<div class="modal"><div class="modal-backdrop" data-action="modal-cancel"></div>' +
       '<div class="modal-card"><h3>' + esc(m.title) + '</h3><p>' + esc(m.text) + '</p>' +
@@ -395,6 +444,7 @@
     renderPlayerControls();
     updatePlayerClock();
     syncMusic();   /* 暂停 → 音乐淡出；继续 → 淡入并重新对齐节拍 */
+    castSend('pause', { paused: paused });
   }
   /** 媒体「上一首 / 下一首」= 切换伴奏风格（律动 → 电子 → 燃脂 → 力量 → 清冷 → 舒缓） */
   function cycleMusicStyle(dir) {
@@ -492,6 +542,241 @@
       '<div class="theme-grid">' + opts + '</div>' +
       '<p class="mv-hint">当前模板：' + curT.name + ' · ' + curT.desc + '</p>' +
       '</div></div>';
+  }
+
+  /* ================= 电视投影 · 大屏模式 & 扫码送屏 ================= */
+  function castPeers() {
+    try { return window.FitCast ? window.FitCast.peers() : []; } catch (err) { return []; }
+  }
+  function castCardHTML() {
+    const code = window.FitCast ? window.FitCast.code() : '------';
+    const peers = castPeers();
+    return '<div class="card install-card cast-card">' +
+      '<span class="ic-badge">' + icon('cast') + '</span>' +
+      '<div class="ic-main"><b>电视投影 · 大屏跟练</b>' +
+      '<p>一键切到 16:9 电视大屏：动作示范、倒计时与要点自动放大，电视遥控器方向键选课程、确认键开始、返回键退出。手机号开「扫码送屏」，电视扫码即可打开同一套大屏画面；同一浏览器打开两个窗口时，还能用投屏码实时同步遥控。</p>' +
+      '<div class="cast-actions">' +
+      '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '进入电视大屏</button>' +
+      '<button class="btn btn-ghost btn-sm" data-action="cast-open">' + icon('qr') + '扫码送屏 / 投屏码</button>' +
+      '</div>' +
+      '<p class="mv-hint">投屏码 <b class="cast-code-inline">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</b>' +
+      ' · ' + (peers.length ? '已连接 ' + peers.length + ' 台大屏' : '暂未连接大屏') +
+      ' · 也支持手机 / 电脑自带的无线投屏（Miracast / AirPlay / DLNA / HDMI）镜像本页</p>' +
+      '</div></div>';
+  }
+  function netCardHTML() {
+    netRead();
+    return '<div class="card install-card net-card">' +
+      '<span class="ic-badge">' + icon(NET.online ? 'wifi' : 'wifi-off') + '</span>' +
+      '<div class="ic-main"><b>网络与离线 · 秒开省流量</b>' +
+      '<p>全部动作讲解、动画与课程已预缓存，离线照常完整训练。打开页面 3.5 秒内连不上网络就自动回退本地缓存；静态资源命中缓存后不再重复下载，弱网更省流量。</p>' +
+      '<div class="net-row"><span>当前网络</span><b class="net-state-val">' + esc(netLabel()) + '</b></div>' +
+      '<div class="net-row"><span>省流模式</span><button class="btn btn-ghost btn-sm" data-action="net-lite-toggle">' +
+      (NET.lite ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button></div>' +
+      '<p class="mv-hint">省流模式会暂停后台自动检查更新，手动检查仍可用；训练、讲解与云同步不受影响。</p>' +
+      '</div></div>';
+  }
+  function castModalHTML() {
+    const code = window.FitCast ? window.FitCast.code() : '------';
+    const url = window.FitCast ? window.FitCast.tvUrl() : (String(location.href).split('#')[0] + '#tv');
+    const qr = window.FitQR ? window.FitQR.svg(url, { fg: '#090b0e', bg: '#ffffff', quiet: 3 }) : '';
+    const peers = castPeers();
+    return '<div class="modal"><div class="modal-backdrop" data-action="cast-close"></div>' +
+      '<div class="modal-card cast-modal">' +
+      '<div class="cm-head"><h3>' + icon('cast') + '把画面送到电视</h3>' +
+      '<button class="icon-btn" data-action="cast-close" aria-label="关闭">' + icon('x') + '</button></div>' +
+      '<div class="cast-qr-wrap">' + qr + '</div>' +
+      '<div class="cast-code-big">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</div>' +
+      '<p class="cm-desc">用电视 / 投影仪上的浏览器扫描二维码，直接进入「自在练」电视大屏；或在本机打开第二个窗口进入大屏，输入相同投屏码即可实时同步遥控。</p>' +
+      '<div class="cast-link" title="' + esc(url) + '">' + esc(url) + '</div>' +
+      '<div class="cm-status">' + (peers.length ? '● 已连接 ' + peers.length + ' 台大屏，可以实时同步画面' : '○ 等待大屏连接（同浏览器多窗口自动配对）') + '</div>' +
+      '<div class="cm-actions">' +
+      '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '本机进入大屏</button>' +
+      (peers.length ? '<button class="btn btn-ghost btn-sm" data-action="cast-sync">' + icon('update') + '同步当前画面</button>' : '') +
+      '<button class="btn btn-ghost btn-sm" data-action="cast-copy">' + icon('share') + '复制送屏链接</button>' +
+      '<button class="btn btn-ghost btn-sm" data-action="cast-refresh">' + icon('rotate') + '换投屏码</button>' +
+      '</div>' +
+      '<p class="cm-hint">没有智能电视？用手机 / 电脑自带的无线投屏（Miracast / AirPlay / 乐播 / DLNA）或 HDMI 线把屏幕镜像到电视，再点「进入电视大屏」即可全屏铺满。</p>' +
+      '</div></div>';
+  }
+  function tvPlans() {
+    const eq = TV.equip;
+    return PLANS.filter(function (p) {
+      const isDb = p.id.indexOf('dumbbell') === 0 || p.id.indexOf('dumbbell') > -1;
+      const isBand = p.id.indexOf('band') === 0 || p.id.indexOf('band') > -1;
+      if (eq === 'dumbbell') return isDb;
+      if (eq === 'band') return isBand;
+      if (eq === 'none') return !isDb && !isBand;
+      return true;
+    });
+  }
+  function tvClockText() {
+    const d = new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function viewTv() {
+    const list = tvPlans();
+    TV.focus = clamp(TV.focus, 0, Math.max(0, list.length - 1));
+    const cur = list[TV.focus];
+    const code = window.FitCast ? window.FitCast.code() : '------';
+    const peers = castPeers();
+    const eqBtns = [
+      { k: 'all', n: '全部课程' }, { k: 'none', n: '无器材' }, { k: 'dumbbell', n: '哑铃' }, { k: 'band', n: '拉力绳' }
+    ].map(function (e) {
+      return '<button class="tv-eq' + (TV.equip === e.k ? ' active' : '') + '" data-action="tv-pick-equip" data-val="' + e.k + '">' + e.n + '</button>';
+    }).join('');
+    const cards = list.map(function (p, i) {
+      const s = planStats(p);
+      return '<button class="tv-plan' + (i === TV.focus ? ' active' : '') + '" data-action="tv-focus" data-val="' + i + '"' +
+        (i === TV.focus ? ' id="tv-focus-card"' : '') + '>' +
+        '<span class="tvp-idx">' + pad2(i + 1) + '</span>' +
+        '<span class="tvp-main"><b>' + esc(p.name) + '</b><span>' + esc(PLAN_EN[p.id] || '') + ' · ' + s.minutes + ' 分钟 · ' + s.sets + ' 组</span></span>' +
+        '<span class="tvp-arrow">' + icon('arrow-right') + '</span></button>';
+    }).join('');
+    let preview = '<div class="tv-empty">这个分类下暂无课程，换个器械试试</div>';
+    if (cur) {
+      const first = (cur.items || []).filter(function (it) { return it.ex; })[0];
+      const ex = first && exMap[first.ex];
+      const s = planStats(cur);
+      preview = '<div class="tv-preview-inner">' +
+        '<div class="tv-preview-head"><span class="tv-kicker">大屏预览 · 按确认键开始</span>' +
+        '<h2>' + esc(cur.name) + '</h2><p>' + esc(PLAN_EN[cur.id] || '') + ' · 约 ' + s.minutes + ' 分钟 · ' + s.sets + ' 组动作 · 约 ' + s.kcal + ' 千卡</p></div>' +
+        (ex ? '<div class="tv-demo" id="tv-demo">' + demoCardHTML(ex.id, 'tv') + '</div>' : '') +
+        '<div class="tv-preview-cta"><button class="tv-start-btn" data-action="tv-start">' + icon('play') + '开始跟练</button>' +
+        '<button class="tv-secondary-btn" data-action="cast-open">' + icon('qr') + '扫码送屏</button></div>' +
+        '</div>';
+    }
+    return '<div class="tv-screen" id="tv-screen">' +
+      '<div class="tv-bar"><div class="tv-brand"><span class="tv-mark">' + icon('bolt') + '</span><b>自在练 · 电视大屏</b></div>' +
+      '<div class="tv-bar-right"><span class="tv-clock" id="tv-clock">' + tvClockText() + '</span>' +
+      '<span class="tv-conn' + (peers.length ? ' on' : '') + '">' + icon('cast') + (peers.length ? '已连接 ' + peers.length + ' 台' : '投屏码 ' + esc(code.slice(0, 3) + ' ' + code.slice(3))) + '</span>' +
+      '<button class="tv-mini-btn" data-action="tv-fullscreen">' + icon('tv') + '全屏</button>' +
+      '<button class="tv-mini-btn" data-action="tv-exit">' + icon('x') + '退出大屏</button></div></div>' +
+      '<div class="tv-body"><div class="tv-left"><div class="tv-eq-row">' + eqBtns + '</div>' +
+      '<div class="tv-list" id="tv-list">' + cards + '</div></div>' +
+      '<div class="tv-right">' + preview + '</div></div>' +
+      '<div class="tv-foot"><span>遥控器：<b>◀ ▶</b> 选课程 · <b>▲ ▼</b> 换分类 · <b>确认 / OK</b> 开始 · <b>返回</b> 退出 · <b>F</b> 全屏</span>' +
+      '<span class="tv-foot-net">' + esc(netLabel()) + '</span></div></div>';
+  }
+
+  function tvFullscreen(on) {
+    const el = document.documentElement;
+    const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (on === false) {
+      if (active) {
+        try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) { /* ignore */ }
+      }
+      TV.full = false;
+      return false;
+    }
+    if (active) { TV.full = true; return true; }
+    const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (fn) {
+      try {
+        const p = fn.call(el);
+        if (p && typeof p.catch === 'function') p.catch(function () { /* 电视浏览器 / 权限限制时静默降级 */ });
+        TV.full = true;
+        return true;
+      } catch (err) { /* ignore */ }
+    }
+    TV.full = false;
+    return false;
+  }
+  function setTvMode(on, opts) {
+    const o = opts || {};
+    state.tv = !!on;
+    if (state.tv) document.documentElement.setAttribute('data-tv', '1');
+    else document.documentElement.removeAttribute('data-tv');
+    try { localStorage.setItem(TV_KEY, state.tv ? '1' : '0'); } catch (err) { /* ignore */ }
+    if (window.FitCast) window.FitCast.setRole(state.tv ? 'screen' : 'control');
+    if (state.tv) {
+      state.view = 'tv';
+      state.sheetStack = [];
+      if (state.modal) { state.modal = null; renderModal(); }
+      if (o.full) tvFullscreen(true);
+    } else {
+      tvFullscreen(false);
+      if (state.view === 'tv') state.view = 'home';
+    }
+    saveState();
+    renderAll();
+    if (!o.quiet) toast(state.tv ? '已进入电视大屏模式 · 方向键选课程，确认键开始' : '已退出电视大屏模式');
+  }
+  function castFocus() {
+    const node = document.getElementById('tv-focus-card');
+    if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  let castSuppress = false;
+  let CAST_READY = false;
+  function castSend(cmd, payload) {
+    if (!CAST_READY || castSuppress || !window.FitCast) return;
+    try { window.FitCast.send(cmd, payload); } catch (err) { /* 投屏通道不可用时静默降级 */ }
+  }
+  function handleCastCmd(p) {
+    if (!p) return;
+    castSuppress = true;
+    try {
+      switch (p.cmd) {
+        case 'start':
+          if (p.kind === 'plan' && planMap[p.id]) startPlan(p.id);
+          else if (p.kind === 'ex' && exMap[p.id]) startExercise(p.id);
+          break;
+        case 'pause': if (state.player && !state.player.finished) playerSetPaused(!!p.paused); break;
+        case 'next': if (state.player && !state.player.finished) advancePlayer(); break;
+        case 'prev': if (state.player && !state.player.finished) playerJumpStep(-1); break;
+        case 'exit': if (state.player) exitPlayer(); break;
+        case 'theme':
+          if (THEMES.some(function (t) { return t.key === p.key; })) { applyTheme(p.key); renderAll(); }
+          break;
+        case 'equip':
+          if (EQUIP.some(function (e) { return e.key === p.key; })) {
+            state.equip = p.key;
+            state.gearFilter = p.key === 'dumbbell' ? 'dumbbell' : p.key === 'band' ? 'band' : 'all';
+            saveState();
+            if (state.tv) renderView(); else nav('home');
+          }
+          break;
+        case 'nav': nav(p.view); break;
+        case 'sync':
+          if (state.player && !state.player.finished && state.player.meta) {
+            castSend('start', state.player.meta);
+            castSend('pause', { paused: state.player.paused });
+          } else {
+            castSend('equip', { key: state.equip });
+          }
+          break;
+      }
+    } finally { castSuppress = false; }
+  }
+  function initCast() {
+    if (!window.FitCast) return;
+    window.FitCast.setRole(state.tv ? 'screen' : 'control');
+    window.FitCast.onCommand(handleCastCmd);
+    window.FitCast.onPeers(function (list) {
+      if (state.view === 'me' && !state.player && !state.modal) renderView();
+      if (state.modal && state.modal.kind === 'cast') renderModal();
+      if (state.view === 'tv' && !state.player) renderView();
+      if (list && list.length) toast('已连接电视大屏 · 可同步当前画面');
+    });
+    CAST_READY = true;
+  }
+  function initNet() {
+    netRead();
+    const refresh = function () {
+      netRead();
+      if (state.view === 'me' && !state.player && !state.modal) renderView();
+      if (state.view === 'tv' && !state.player) renderView();
+    };
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
+    try {
+      const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (c && typeof c.addEventListener === 'function') c.addEventListener('change', refresh);
+    } catch (err) { /* ignore */ }
+    setInterval(function () {
+      const el = document.getElementById('tv-clock');
+      if (el) el.textContent = tvClockText();
+    }, 15000);
   }
 
   function musicCardHTML() {
@@ -2010,6 +2295,8 @@
       installCardHTML() +
       hapticsCardHTML() +
       themeCardHTML() +
+      castCardHTML() +
+      netCardHTML() +
       musicCardHTML() +
       voiceCardHTML() +
       updateCardHTML() +
@@ -2216,6 +2503,7 @@
     syncMusic();     /* 训练音乐：按当前动作节奏起拍；休息 / 动作切换时在 advancePlayer 里换拍 */
     ensureBackGuard();
     state.player.timer = setInterval(playerTick, 200);
+    castSend('start', o.meta);
   }
   function stopTimer() {
     if (state.player && state.player.timer) { clearInterval(state.player.timer); state.player.timer = null; }
@@ -2228,12 +2516,13 @@
     if (!p) { root.innerHTML = ''; document.body.style.overflow = ''; renderUpdateBar(); return; }
     document.body.style.overflow = 'hidden';
     if (p.finished) { renderPlayerDone(); renderUpdateBar(); return; }
-    root.innerHTML = '<div class="player" id="player" style="--pl-glow:' + (THEME_GLOW[p.theme] || THEME_GLOW.lime) + '">' +
+    root.innerHTML = '<div class="player' + (state.tv ? ' tv-player' : '') + '" id="player" style="--pl-glow:' + (THEME_GLOW[p.theme] || THEME_GLOW.lime) + '">' +
       '<div class="player-top"><button class="icon-btn" data-action="player-exit" aria-label="结束训练">' + icon('x') + '</button>' +
       '<div class="pt-title"><b>' + esc(p.title) + '</b><span id="pl-block"></span></div>' +
       '<div class="pt-tools">' +
       '<button class="icon-btn voice-btn' + (voiceRead() ? ' on' : '') + '" data-action="voice-read" aria-pressed="' + (voiceRead() ? 'true' : 'false') + '" aria-label="' + (voiceRead() ? '关闭语音跟读' : '开启语音跟读') + '">' + icon(voiceRead() ? 'voice' : 'voice-off') + '</button>' +
       '<button class="icon-btn music-btn' + (MUSIC.on ? ' on' : '') + '" data-action="music-toggle" aria-pressed="' + (MUSIC.on ? 'true' : 'false') + '" aria-label="' + (MUSIC.on ? '关闭训练音乐' : '开启训练音乐') + '">' + icon(MUSIC.on ? 'music' : 'music-off') + '</button>' +
+      '<button class="icon-btn tv-full-btn" data-action="tv-fullscreen" aria-label="全屏显示">' + icon('tv') + '</button>' +
       '</div></div>' +
       '<div class="player-progress"><i id="pl-bar" style="width:0%"></i></div>' +
       '<div class="player-stage" id="pl-stage"></div>' +
@@ -2345,6 +2634,7 @@
     if (window.FitVoice && window.FitVoice.read() && p.queue[p.idx].type === 'rest') {
       window.FitVoice.say('休息 ' + p.queue[p.idx].sec + ' 秒，调整呼吸，准备下一个动作。');
     }
+    castSend('next');
   }
 
   function finishSession() {
@@ -2402,6 +2692,7 @@
     syncMusic();
     if (window.FitVoice) window.FitVoice.stop();
     renderPlayer();
+    castSend('exit');
     if (had && !had.finished) toast('已结束本次训练，未完成的训练不会记入档案');
   }
   function againPlayer() {
@@ -2533,9 +2824,30 @@
     renderUpdateBar();
     toast('已稍后提醒 · 可在「我的 → 版本与更新」下载新版或打开在线版');
   }
+  /** 带超时的轻量 JSON 请求：弱网下不会一直挂着，超时自动放弃并回退离线体验 */
+  function fetchJSON(url, ms, opts) {
+    let ctrl = null;
+    try { if (typeof AbortController === 'function') ctrl = new AbortController(); } catch (err) { /* ignore */ }
+    const o = Object.assign({ cache: 'no-store', credentials: 'same-origin' }, opts || {});
+    if (ctrl) o.signal = ctrl.signal;
+    const timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (err) { /* ignore */ } }, ms || 4500);
+    let p = null;
+    try { p = fetch(url, o); } catch (err) { clearTimeout(timer); return Promise.resolve(null); }
+    return Promise.resolve(p).then(function (r) {
+      clearTimeout(timer);
+      return r && r.ok ? r.json() : null;
+    }, function () {
+      clearTimeout(timer);
+      return null;
+    }).catch(function () {
+      clearTimeout(timer);
+      return null;
+    });
+  }
   /** 本地离线版：联网检查线上 version.json（manual=true 为手动点「检查更新」） */
   function checkLocalUpdate(manual) {
     if (!isLocalBuild()) return Promise.resolve(false);
+    if (!manual && NET.lite) return Promise.resolve(false);   /* 省流模式：跳过后台自动检查 */
     if (LOCALUPD.checking) return LOCALUPD.checking;
     /* 明确离线：不发起必然失败的请求 */
     if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
@@ -2544,13 +2856,7 @@
       return Promise.resolve(false);
     }
     if (manual) { LOCALUPD.status = 'checking'; refreshMeForUpdate(); }
-    let p = null;
-    try {
-      p = fetch(LOCAL_ONLINE_MANIFEST + '?t=' + Date.now(), { cache: 'no-store', mode: 'cors', credentials: 'omit' });
-    } catch (err) { p = null; }
-    const req = (p && typeof p.then === 'function')
-      ? p.then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; })
-      : Promise.resolve(null);
+    const req = fetchJSON(LOCAL_ONLINE_MANIFEST + '?t=' + Date.now(), 5000, { mode: 'cors', credentials: 'omit' });
     LOCALUPD.checking = req.then(function (data) {
       LOCALUPD.checking = null;
       LOCALUPD.checkedAt = Date.now();
@@ -2863,6 +3169,7 @@
   /** 检查更新：manual=true 为「我的」页手动点「检查更新」 */
   function checkUpdate(manual) {
     if (isLocalBuild()) return checkLocalUpdate(manual);   /* 本地离线版：改查线上新版，下载新安装包或打开在线版 */
+    if (!manual && NET.lite) return Promise.resolve(false);   /* 省流模式：跳过后台自动检查 */
     UPDATE.checkedAt = Date.now();
     if (!updateSupported()) {
       UPDATE.status = 'local';
@@ -2886,13 +3193,7 @@
       refreshMeForUpdate();
     }
     const reg = UPDATE.reg;
-    let verP = null;
-    try {
-      verP = fetch('version.json?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
-    } catch (err) { verP = null; }
-    const verPromise = (verP && typeof verP.then === 'function')
-      ? verP.then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; })
-      : Promise.resolve(null);
+    const verPromise = fetchJSON('version.json?t=' + Date.now(), 4500, { credentials: 'same-origin' });
     let swP = null;
     try { swP = (reg && reg.update) ? reg.update() : null; } catch (err) { swP = null; }
     const swPromise = (swP && typeof swP.then === 'function') ? swP.catch(function () { return null; }) : Promise.resolve(null);
@@ -3269,7 +3570,8 @@
       '<div class="side-equip"><span class="se-label">主页选择 · 训练器械</span><div class="se-chips">' + EQUIP.map(function (e) {
         const on = equipKey() === e.key;
         return '<button type="button" class="se-chip' + (on ? ' active' : '') + '" data-action="equip-pick" data-equip="' + e.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + icon(e.icon) + '<span>' + e.name + '</span></button>';
-      }).join('') + '</div></div>' +
+      }).join('') + '</div>' +
+      '<button type="button" class="side-tv-btn' + (state.tv ? ' active' : '') + '" data-action="tv-enter">' + icon('tv') + '<span>电视投影大屏</span></button></div>' +
       '<div class="side-card"><b>本周训练进度</b><div class="side-num">' + wk + '<span style="font-size:13px;color:var(--dim);font-weight:600"> / ' + goal + ' 次</span></div>' +
       '<div style="margin:9px 0 11px;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:var(--accent);border-radius:99px"></i></div>' +
       (wk >= goal ? '本周目标已达成，保持这份节奏。' : '坚持比强度更重要：每周 3 次、每次 20 分钟，胜过偶尔一次练到趴下。') + '</div>';
@@ -3284,7 +3586,8 @@
     const v = $('#view');
     if (!v) return;
     if (window.FitAnim) window.FitAnim.destroyIn(v);
-    if (state.view === 'home') v.innerHTML = viewHome();
+    if (state.view === 'tv') v.innerHTML = viewTv();
+    else if (state.view === 'home') v.innerHTML = viewHome();
     else if (state.view === 'body') v.innerHTML = viewBody();
     else if (state.view === 'plans') v.innerHTML = viewPlans();
     else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
@@ -3303,6 +3606,7 @@
   function nav(view) {
     if (!NAV.filter((n) => n.key === view).length) view = 'home';
     if (SPEAK_GUIDE) stopVoiceAll();
+    if (state.tv && view !== 'tv') setTvMode(false, { quiet: true });
     state.view = view;
     state.sheetStack = [];
     renderAll();
@@ -4825,6 +5129,61 @@
         state.modal = null;
         renderModal();
         break;
+      case 'tv-enter': {
+        setTvMode(true, { full: true });
+        break;
+      }
+      case 'tv-exit':
+        setTvMode(false);
+        break;
+      case 'tv-fullscreen':
+        tvFullscreen();
+        break;
+      case 'tv-pick-equip': {
+        TV.equip = el.dataset.val || 'all';
+        TV.focus = 0;
+        renderView();
+        break;
+      }
+      case 'tv-focus': {
+        TV.focus = Number(el.dataset.val) || 0;
+        renderView();
+        castFocus();
+        break;
+      }
+      case 'tv-start': {
+        const list = tvPlans();
+        const cur = list[TV.focus];
+        if (cur) startPlan(cur.id);
+        break;
+      }
+      case 'cast-open':
+        state.modal = { kind: 'cast' };
+        renderModal();
+        break;
+      case 'cast-close':
+        state.modal = null;
+        renderModal();
+        break;
+      case 'cast-refresh':
+        if (window.FitCast) window.FitCast.refreshCode();
+        renderModal();
+        toast('投屏码已更新');
+        break;
+      case 'cast-copy': {
+        const cu = window.FitCast ? window.FitCast.tvUrl() : (String(location.href).split('#')[0] + '#tv');
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(cu).then(function () { toast('送屏链接已复制'); }, function () { toast('请手动复制上方链接'); });
+        } else toast('请手动复制上方链接');
+        break;
+      }
+      case 'cast-sync':
+        castSend('sync');
+        toast('已把当前画面同步到电视大屏');
+        break;
+      case 'net-lite-toggle':
+        setNetLite(!NET.lite);
+        break;
       case 'modal-confirm': {
         state.records = [];
         state.recordsClearedAt = Date.now();
@@ -4936,6 +5295,7 @@
         /* 器械筛选跟着主页选择走：无器材=全部（现版本画面）/ 哑铃=只看哑铃 / 拉力绳=只看拉力绳 */
         state.gearFilter = k === 'dumbbell' ? 'dumbbell' : k === 'band' ? 'band' : 'all';
         saveState();
+        castSend('equip', { key: k });
         nav('home');
         toast(k === 'none' ? '已切换到：无器材（原版画面）' : '已切换到：' + equipMeta(k).name + ' 页面');
         break;
@@ -5249,9 +5609,47 @@
     if (mk === 'MediaStop') { e.preventDefault(); playerSetPaused(true); return; }
     if (e.key === 'Escape') {
       if (state.modal) { state.modal = null; renderModal(); return; }
+      if (state.tv) { if (state.player) exitPlayer(); else setTvMode(false); return; }
       if (state.sheetStack.length) { popSheet(); return; }
       if (state.player && state.player.finished) { exitPlayer(); }
       return;
+    }
+    /* 电视遥控器 / 大屏键盘：方向键选课程与分类，确认键开始 / 暂停，返回键退出，F 全屏 */
+    const tvTarget = e.target;
+    if (state.tv && !state.modal && !(tvTarget && tvTarget.closest && tvTarget.closest('input, textarea, select, [contenteditable="true"]'))) {
+      const k = e.key || '';
+      if (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'ArrowDown' || k === 'ArrowUp') {
+        e.preventDefault();
+        if (state.player && !state.player.finished) {
+          if (k === 'ArrowRight' || k === 'ArrowDown') advancePlayer();
+          else playerJumpStep(-1);
+        } else if (!state.player) {
+          if (k === 'ArrowUp' || k === 'ArrowDown') {
+            const eqs = ['all', 'none', 'dumbbell', 'band'];
+            const i = eqs.indexOf(TV.equip);
+            TV.equip = eqs[(i + (k === 'ArrowDown' ? 1 : eqs.length - 1)) % eqs.length];
+            TV.focus = 0;
+            renderView();
+          } else {
+            const n = tvPlans().length;
+            if (n) { TV.focus = (TV.focus + (k === 'ArrowRight' ? 1 : n - 1)) % n; renderView(); castFocus(); }
+          }
+        }
+        return;
+      }
+      if (k === 'Enter' || k === 'NumpadEnter' || k === 'OK' || k === 'Accept') {
+        e.preventDefault();
+        if (state.player && !state.player.finished) playerSetPaused(!state.player.paused);
+        else if (!state.player) { const cur = tvPlans()[TV.focus]; if (cur) startPlan(cur.id); }
+        return;
+      }
+      if (k === 'Backspace' || k === 'GoBack') {
+        e.preventDefault();
+        if (state.player) exitPlayer(); else setTvMode(false);
+        return;
+      }
+      if (k === 'f' || k === 'F') { e.preventDefault(); tvFullscreen(); return; }
+      if (k === 'c' || k === 'C') { e.preventDefault(); state.modal = { kind: 'cast' }; renderModal(); return; }
     }
     /* 跟练中的键盘快捷键（不在输入框里时生效；全屏播放器盖在详情页之上，所以不看 sheetStack） */
     const p = state.player;
@@ -5273,7 +5671,16 @@
     const seg = h.split('/');
     const v = seg[0], arg = seg[1];
     let ok = false;
-    if (v === 'home' || v === 'plans' || v === 'me') { state.view = v; state.sheetStack = []; ok = true; }
+    if (v === 'tv') {
+      state.tv = true;
+      state.view = 'tv';
+      state.sheetStack = [];
+      if (arg === 'plan' && seg[2] && planMap[seg[2]]) pendingPlay = { kind: 'plan', id: seg[2] };
+      else if (arg === 'ex' && seg[2] && exMap[seg[2]]) pendingPlay = { kind: 'ex', id: seg[2] };
+      ok = true;
+    }
+    else if (v === 'cast') { state.modal = { kind: 'cast' }; return true; }
+    else if (v === 'home' || v === 'plans' || v === 'me') { state.view = v; state.sheetStack = []; ok = true; }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
       state.view = 'body'; state.sheetStack = [];
@@ -5301,11 +5708,15 @@
   /* ================= 启动 ================= */
   loadState();
   applyTheme(readSavedTheme());   /* 首屏已由 index.html 内联脚本套用，这里补一次并同步浏览器地址栏颜色 */
+  if (state.tv) document.documentElement.setAttribute('data-tv', '1');
   cleanBustParam();
   initPWA();
   applyHash();
+  if (state.tv) document.documentElement.setAttribute('data-tv', '1');
   renderAll();
   initMediaSession();   /* 手机锁屏 / 通知栏 / 电脑媒体键控制伴奏 */
   initCloud();   /* 云服务：处理登录回调、恢复会话、已登录则自动合并同步 */
+  initCast();    /* 电视投影：投屏码配对与跨窗口遥控 */
+  initNet();     /* 网络状态感知与省流模式 */
   runPendingPlay();
 })();

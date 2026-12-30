@@ -1,14 +1,14 @@
 /* ============================================================
    自在练 FitFree · Service Worker
-   应用外壳预缓存：导航请求 network-first，静态资源 stale-while-revalidate
-   全部使用相对路径，可部署在任意子路径下（例如 https://host/app/）
+   应用外壳预缓存：导航请求 network-first（带超时快速回退），静态资源 cache-first（network 兜底）
+   install 分批并发 + 失败重试，弱网不易卡住；全部使用相对路径，可部署在任意子路径下
    ============================================================ */
 'use strict';
 
 /* 改动资源后把版本号 +1，旧缓存会在 activate 时被清掉 */
-const CACHE = 'fitfree-shell-v18';
+const CACHE = 'fitfree-shell-v19';
 /* 应用版本号：与 version.json 的 version、js/app.js 的 APP_VERSION 保持一致 */
-const VERSION = '3.1.0';
+const VERSION = '3.2.0';
 
 /* 预缓存清单（相对 sw.js 所在目录解析） */
 const ASSETS = [
@@ -23,6 +23,8 @@ const ASSETS = [
   './js/music.js',
   './js/voice.js',
   './js/cloud.js',
+  './js/qr.js',
+  './js/cast.js',
   './js/app.js',
   './manifest.webmanifest',
   './version.json',
@@ -51,7 +53,29 @@ function cachedShell(fallback) {
   });
 }
 
+/* 弱网保护：给关键请求加超时，避免低速网络下导航 / 预缓存一直挂着 */
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise(function (_, reject) {
+      setTimeout(function () { reject(new Error('network timeout')); }, ms);
+    })
+  ]);
+}
+
+/* 单个资源预缓存：强制绕过浏览器 HTTP 缓存取最新副本，失败重试一次 */
+function precacheOne(cache, url) {
+  const grab = function () {
+    return withTimeout(fetch(new Request(url, { cache: 'reload' })), 12000).then(function (res) {
+      if (!res || !res.ok) throw new Error('precache failed: ' + url + ' ' + (res && res.status));
+      return cache.put(url, res);
+    });
+  };
+  return grab().catch(function () { return grab(); });
+}
+
 /* ---------------- install：预缓存外壳（不自动接管，等待页面发「一键更新」指令） ----------------
+   分 6 个一批串行拉取，避免一次性并发 20+ 请求把弱网挤爆；
    新版本装好后进入 waiting 状态：
    · 页面检测到有新版本 → 顶部浮条 / 「我的 · 版本与热更新」→ 用户点「立即更新」（或切后台自动更新）
    · 页面发来 { type: 'SKIP_WAITING' } → 立即 skipWaiting → activate 清旧缓存 → controllerchange → 页面自动刷新
@@ -59,14 +83,15 @@ function cachedShell(fallback) {
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      /* 逐个用 cache: 'reload' 拉取：强制绕过浏览器 HTTP 缓存去源站取最新副本。
-         否则刚部署的新资源可能被 HTTP 缓存里的旧副本顶替，热更新后会出现「新外壳 + 旧代码」。 */
-      return Promise.all(ASSETS.map(function (url) {
-        return fetch(new Request(url, { cache: 'reload' })).then(function (res) {
-          if (!res || !res.ok) throw new Error('precache failed: ' + url + ' ' + (res && res.status));
-          return cache.put(url, res);
+      const step = 6;
+      let chain = Promise.resolve();
+      for (let i = 0; i < ASSETS.length; i += step) {
+        const batch = ASSETS.slice(i, i + step);
+        chain = chain.then(function () {
+          return Promise.all(batch.map(function (url) { return precacheOne(cache, url); }));
         });
-      }));
+      }
+      return chain;
     })
   );
 });
@@ -208,10 +233,10 @@ self.addEventListener('fetch', function (event) {
      登录会话、用户档案与训练记录都必须实时读写，缓存旧响应会导致登录态错乱或数据回退 */
   if (url.pathname.indexOf('/.cloud/') !== -1) return;
 
-  /* 1) 导航请求（打开页面 / 刷新）：network-first，失败回退缓存的外壳 */
+  /* 1) 导航请求（打开页面 / 刷新）：network-first + 3.5 秒超时，失败立即回退缓存外壳 */
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).then(function (response) {
+      withTimeout(fetch(request), 3500).then(function (response) {
         if (response && response.ok) {
           /* 网络可用时顺手刷新外壳缓存，下次离线也能拿到最新外壳 */
           const copy = response.clone();
@@ -230,10 +255,13 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* 2) 静态资源：stale-while-revalidate —— 命中缓存立即返回，同时后台更新 */
+  /* 2) 静态资源：cache-first —— 命中缓存直接返回，不再重复发网络请求（省流量 / 弱网秒开）。
+     新版本由 install 阶段用 cache:'reload' 全量刷新并整体替换缓存，不会出现「新外壳 + 旧代码」。
+     只有缓存未命中时才走网络并写入缓存；离线未命中返回兜底文案。 */
   event.respondWith(
     caches.match(request).then(function (hit) {
-      const network = fetch(request).then(function (response) {
+      if (hit) return hit;
+      return fetch(request).then(function (response) {
         if (response && response.ok && response.type === 'basic') {
           const copy = response.clone();
           caches.open(CACHE).then(function (cache) {
@@ -241,14 +269,7 @@ self.addEventListener('fetch', function (event) {
           }).catch(function () { /* 写缓存失败忽略 */ });
         }
         return response;
-      });
-
-      if (hit) {
-        /* 后台更新失败（离线）无需处理，缓存里的旧版本已经返回给页面 */
-        network.catch(function () {});
-        return hit;
-      }
-      return network.catch(function () {
+      }).catch(function () {
         return offlineResponse();
       });
     })

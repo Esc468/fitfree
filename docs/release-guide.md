@@ -58,9 +58,9 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 
 1. 读取 `git status`，判断改动里有没有**站点资源**（`index.html`、`manifest.webmanifest`、`css/`、`js/`、`icons/`）。
 2. **有站点资源改动**时自动升版：
-   - 版本号 +1（默认补丁版本：`3.1.0 → 3.1.1`；`--minor` → `3.1.0`；`--major` → `4.0.0`；v3.0.0 由 2.9.0 经 `--major` 升来）；
+   - 版本号 +1（默认补丁版本：`3.2.0 → 3.2.1`；`--minor` → `3.3.0`；`--major` → `4.0.0`；v3.0.0 由 2.9.0 经 `--major` 升来）；
    - 三处同步改写：`js/app.js` 的 `APP_VERSION`、`sw.js` 的 `VERSION`、`version.json` 的 `version`；
-   - `sw.js` 的 `CACHE` 顺延（当前为 `fitfree-shell-v18 → v19`），`version.json` 的 `cache` 同步；
+   - `sw.js` 的 `CACHE` 顺延（当前为 `fitfree-shell-v19 → v20`），`version.json` 的 `cache` 同步；
    - `version.json` 写入当天 `build` 日期，`notes` 前插 `-m` 的文字（最多保留 4 条，**第 1 条就是手机端更新通知与更新浮条展示的要点**）；
    - `README.md` 里的旧版本号 / 旧缓存名全局替换为新值。
 3. **没有站点资源改动**（只改了 README / docs / tests / scripts / 工作流）：只提示「无需递增版本」，照常提交推送。
@@ -71,7 +71,7 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 | 参数 | 作用 |
 | --- | --- |
 | `-m "说明"`（或 `--message "说明"`） | 更新说明：写入 `version.json` 的 `notes[0]`、commit 标题与 tag 注释；不传时为 `vX 更新` |
-| `--minor` | 次版本 +1（新增功能，如 `3.0.0 → 3.1.0`） |
+| `--minor` | 次版本 +1（新增功能，如 `3.1.0 → 3.2.0`） |
 | `--major` | 主版本 +1（大改，如 `2.9.0 → 3.0.0`） |
 | `--sync` | 强制「只同步、不升版」；若此时还有站点资源改动，脚本只提示不升版但仍会提交推送，随后会被 Actions 的版本守卫拦下——**有站点改动时不要加 `--sync`** |
 | `--dry-run` | 只预览：打印会不会升版、升到多少、改动了哪些文件；不写文件、不提交、不推送 |
@@ -171,17 +171,17 @@ APK / exe 没有可用的 Service Worker，不能热更新，但联网时会自�
 
 ```js
 // js/app.js
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.2.0';
 
 // sw.js
-const CACHE = 'fitfree-shell-v18';   // 每次改站点资源 +1
-const VERSION = '3.1.0';
+const CACHE = 'fitfree-shell-v19';   // 每次改站点资源 +1
+const VERSION = '3.2.0';
 
 // version.json
-{ "version": "3.1.0", "build": "2026-12-30", "cache": "fitfree-shell-v18", "notes": ["更新要点"] }
+{ "version": "3.2.0", "build": "2026-12-30", "cache": "fitfree-shell-v19", "notes": ["更新要点"] }
 ```
 
-然后 `git add -A && git commit -m "release: v3.1.0 — 说明" && git tag v3.1.0 && git push origin HEAD --tags`，并确认 Actions 通过。新增 / 删除静态文件时还要同步 `sw.js` 的 `ASSETS` 清单。
+然后 `git add -A && git commit -m "release: v3.2.0 — 说明" && git tag v3.2.0 && git push origin HEAD --tags`，并确认 Actions 通过。新增 / 删除静态文件时还要同步 `sw.js` 的 `ASSETS` 清单。
 
 ---
 
@@ -212,7 +212,7 @@ const VERSION = '3.1.0';
 ## 10. 发版前检查清单
 
 - [ ] 本地回归通过（脚本在 `tests/`，说明见 `tests/README.md`；`node --check js/app.js` 无语法错误）
-- [ ] 新增 / 删除静态文件时已更新 `sw.js` 的 `ASSETS`（当前 18 项）
+- [ ] 新增 / 删除静态文件时已更新 `sw.js` 的 `ASSETS`（当前 20 项）
 - [ ] `-m` 文案是用户视角的一句话（≤ 40 字）
 - [ ] `node scripts/release.mjs --minor -m "…"`（按需加 `--minor` / `--major`）输出成功（版本 / 缓存已自动递增，tag 已推）
 - [ ] GitHub Actions 的 verify 与 deploy 均通过（约 1 分钟）
