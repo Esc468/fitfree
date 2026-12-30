@@ -1,4 +1,4 @@
-/* 线上版新功能冒烟：SW v26、7 视角、发力详解、语音、音乐卡、热更新状态、无 4xx / 控制台错误 */
+/* 线上版新功能冒烟：SW v27、7 视角、发力详解、语音、音乐卡、热更新状态、无 4xx / 控制台错误 */
 const puppeteer = require('puppeteer-core');
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const URL = 'https://zizailian-fitness.app.workbuddy.host/?sharecode=NQXYNZXRKM';
@@ -28,7 +28,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d ? ' | ' + 
       overflow: document.documentElement.scrollWidth - window.innerWidth
     };
   });
-  ck('线上首页正常 + SW v26 激活接管 + 新数据/音乐/语音引擎就位', base.hero && base.keys.indexOf('fitfree-shell-v25') >= 0 && base.active && base.ctrl && base.detail === 87 && base.music && base.voice && base.overflow <= 1, base);
+  ck('线上首页正常 + SW v27 激活接管 + 新数据/音乐/语音引擎就位', base.hero && base.keys.indexOf('fitfree-shell-v27') >= 0 && base.active && base.ctrl && base.detail === 87 && base.music && base.voice && base.overflow <= 1, base);
   ck('线上版本号 4.3.0 且未误报可更新', /v4\.3\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
 
   await p.evaluate(() => { location.hash = '#me'; });

@@ -319,7 +319,7 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 
 ```js
 // sw.js
-const CACHE = 'fitfree-shell-v25';  // 每次改动资源后 +1（发版脚本自动递增）
+const CACHE = 'fitfree-shell-v27';  // 每次改动资源后 +1（发版脚本自动递增）
 const VERSION = '4.3.0';            // 与 version.json / js/app.js 保持一致
 
 // js/app.js

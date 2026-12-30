@@ -1,6 +1,6 @@
 /* GitHub Pages 镜像冒烟测试
  * 地址：https://esc468.github.io/fitfree/
- * 校验：页面与 SW 缓存（fitfree-shell-v25）就位、版本号 4.3.0 且不误报更新、
+ * 校验：页面与 SW 缓存（fitfree-shell-v27）就位、版本号 4.3.0 且不误报更新、
  *       镜像域名下云能力自动停用（不请求云数据、界面显示本地离线版）、
  *       以及「手机端更新推送」：把 version.json 模拟成 4.3.1 后点检查更新 →
  *       顶部浮条 + 系统通知（showNotification）都触发
@@ -29,7 +29,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
       try {
         const reg = await navigator.serviceWorker.getRegistration();
         if (!reg || !reg.active) return false;
-        const c = await caches.open('fitfree-shell-v25');
+        const c = await caches.open('fitfree-shell-v27');
         return (await c.keys()).length >= 23;
       } catch (e) { return false; }
     });
@@ -42,7 +42,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
     const reg = await navigator.serviceWorker.getRegistration();
     const keys = await caches.keys();
     let cached = 0;
-    try { cached = (await (await caches.open('fitfree-shell-v25')).keys()).length; } catch (e) { cached = -1; }
+    try { cached = (await (await caches.open('fitfree-shell-v27')).keys()).length; } catch (e) { cached = -1; }
     let swUrl = '', scope = '';
     try { swUrl = reg.active && reg.active.scriptURL; scope = reg.scope; } catch (e) {}
     return {
@@ -72,7 +72,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
   ck('首页「使用方式与账号」卡：镜像显示「游客模式 · 本地离线版」（无游客选择/登录选择卡，仅保留登录说明入口）',
     !!base.mode && /\bis-offline\b/.test(base.mode.cls) && /游客模式 · 本地离线版/.test(base.mode.txt) && base.mode.login === true && base.mode.guest === false && base.mode.opts === 0,
     base.mode);
-  ck('Service Worker 激活接管，预缓存 fitfree-shell-v25（23 项）', base.active && base.ctrl && base.keys.indexOf('fitfree-shell-v25') >= 0 && base.cached >= 23 && /esc468\.github\.io\/fitfree\/sw\.js$/.test(base.swUrl), { keys: base.keys, cached: base.cached, swUrl: base.swUrl, scope: base.scope });
+  ck('Service Worker 激活接管，预缓存 fitfree-shell-v27（23 项）', base.active && base.ctrl && base.keys.indexOf('fitfree-shell-v27') >= 0 && base.cached >= 23 && /esc468\.github\.io\/fitfree\/sw\.js$/.test(base.swUrl), { keys: base.keys, cached: base.cached, swUrl: base.swUrl, scope: base.scope });
   ck('镜像版本号 v4.3.0，且未误报可更新', /v4\.3\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
   ck('镜像域名下云能力自动停用（enabled=false，不指向云端）', !!base.cloud && base.cloud.enabled === false, base.cloud);
 
@@ -121,7 +121,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
     const orig = window.fetch.bind(window);
     window.fetch = function (u, o) {
       if (String(u).indexOf('version.json') >= 0) {
-        return Promise.resolve(new Response(JSON.stringify({ version: '4.3.1', build: '2026-12-30', cache: 'fitfree-shell-v26', notes: ['模拟线上发布新版本：用于验证手机端更新推送'] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        return Promise.resolve(new Response(JSON.stringify({ version: '4.3.1', build: '2026-12-30', cache: 'fitfree-shell-v28', notes: ['模拟线上发布新版本：用于验证手机端更新推送'] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
       }
       return orig(u, o);
     };

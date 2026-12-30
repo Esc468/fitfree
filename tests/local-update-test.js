@@ -14,8 +14,8 @@ let pass = 0, fail = 0;
 const ok = (c, m, extra) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m + (extra !== undefined ? ' | ' + JSON.stringify(extra) : '')); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const NEW_VER = { version: '4.3.1', build: '2026-12-30', cache: 'fitfree-shell-v26', notes: ['本地版更新实测：支持检测线上新版', '第二条更新说明'] };
-const SAME_VER = { version: '4.3.0', build: '2026-12-30', cache: 'fitfree-shell-v25', notes: ['当前版本'] };
+const NEW_VER = { version: '4.3.1', build: '2026-12-30', cache: 'fitfree-shell-v28', notes: ['本地版更新实测：支持检测线上新版', '第二条更新说明'] };
+const SAME_VER = { version: '4.3.0', build: '2026-12-30', cache: 'fitfree-shell-v27', notes: ['当前版本'] };
 
 async function makePage(b, mark) {
   const ctx = await b.createBrowserContext();

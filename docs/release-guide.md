@@ -60,7 +60,7 @@ node scripts/release.mjs -m "这次更新的一句话说明"
 2. **有站点资源改动**时自动升版：
    - 版本号 +1（默认补丁版本：`4.3.0 → 4.3.1`；`--minor` → `4.3.0`；`--major` → `5.0.0`；v3.0.0 由 2.9.0 经 `--major` 升来）；
    - 三处同步改写：`js/app.js` 的 `APP_VERSION`、`sw.js` 的 `VERSION`、`version.json` 的 `version`；
-   - `sw.js` 的 `CACHE` 顺延（当前为 `fitfree-shell-v22 → v26`），`version.json` 的 `cache` 同步；
+   - `sw.js` 的 `CACHE` 顺延（当前为 `fitfree-shell-v22 → v27`），`version.json` 的 `cache` 同步；
    - `version.json` 写入当天 `build` 日期，`notes` 前插 `-m` 的文字（最多保留 4 条，**第 1 条就是手机端更新通知与更新浮条展示的要点**）；
    - `README.md` 里的旧版本号 / 旧缓存名全局替换为新值。
 3. **没有站点资源改动**（只改了 README / docs / tests / scripts / 工作流）：只提示「无需递增版本」，照常提交推送。
@@ -174,11 +174,11 @@ APK / exe 没有可用的 Service Worker，不能热更新，但联网时会自�
 const APP_VERSION = '4.3.0';
 
 // sw.js
-const CACHE = 'fitfree-shell-v25';   // 每次改站点资源 +1
+const CACHE = 'fitfree-shell-v27';   // 每次改站点资源 +1
 const VERSION = '4.3.0';
 
 // version.json
-{ "version": "4.3.0", "build": "2026-12-30", "cache": "fitfree-shell-v25", "notes": ["更新要点"] }
+{ "version": "4.3.0", "build": "2026-12-30", "cache": "fitfree-shell-v27", "notes": ["更新要点"] }
 ```
 
 然后 `git add -A && git commit -m "release: v3.2.0 — 说明" && git tag v3.2.0 && git push origin HEAD --tags`，并确认 Actions 通过。新增 / 删除静态文件时还要同步 `sw.js` 的 `ASSETS` 清单。

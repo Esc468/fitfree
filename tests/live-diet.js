@@ -33,7 +33,7 @@ function ck(n, ok, x) { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL 
     };
   });
   ck('线上饮食页正常：减脂餐目标 1460 千卡 / 4 餐 / 38 菜品 / 无溢出', r.active === '饮食' && r.diet && r.dishes === 38 && r.kcal === '1460' && r.meals === 4 && r.dishCards === 38 && r.ov <= 1, r);
-  ck('线上 SW v26 接管，缓存目录含 v26', r.sw && r.keys.indexOf('fitfree-shell-v25') >= 0, r.keys);
+  ck('线上 SW v27 接管，缓存目录含 v26', r.sw && r.keys.indexOf('fitfree-shell-v27') >= 0, r.keys);
   ck('线上未误报可更新', r.bar === false, { bar: r.bar });
   await p.evaluate(() => { location.hash = '#me'; });
   await sleep(1200);
