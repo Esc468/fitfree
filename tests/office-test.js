@@ -1,9 +1,9 @@
-/* v4.6.1 办公室轻健身（1–2 分钟独立小锻炼）+「牛马一分钟 · 工位跟练」节奏游戏 端到端验证：
+/* v4.6.2 办公室轻健身（1–2 分钟独立小锻炼）+「牛马一分钟 · 工位跟练」节奏游戏 端到端验证：
    A 数据：11 个 1–2 分钟小锻炼（60 / 90 / 120 秒），动作全部来自动作库（办公室 8 个坐姿动作）；100 拍谱面（24 / 36 / 40 三段）
    B 页面：#office 视图（牛马一分钟 hero + 分类筛选 + 11 张卡片 + 看示范 + 开始跟练走播放器 + 完成写记录）
-   C 游戏：DOM 结构、完美 / 漏拍判定、键盘 A / L、暂停继续、慢练 0.8×、音效开关、结算评级 + 最佳成绩 + 记录、再来一遍、关闭、深链 #office/game
-   D 移动端 390：0 横向溢出、游戏布局贴底不溢出、触屏 pointerdown 判定
-   E 版本号 / SW 缓存名 / 预缓存 27 项（含 office.js / office-game.js / 两张插画）
+   C 游戏：DOM 结构、自动跟练（不用点屏幕，音块踩线自动完美）、暂停继续、慢练 0.8×、音效开关、结算评级 + 最佳成绩 + 记录、再来一遍、关闭、深链 #office/game
+   D 移动端 390：0 横向溢出、游戏布局贴底不溢出、自动跟练照常自动计分
+   E 版本号 / SW 缓存名 / 预缓存 35 项（含 office.js / office-game.js / 5 个小游戏插画）
    运行前提：仓库根目录起静态服务，FIT_BASE 指向 index.html */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -196,17 +196,20 @@ function check(name, ok, extra) {
       artOk: !!(art && art.complete && art.naturalWidth > 0),
       calfOk: !!(cal && cal.complete && cal.naturalWidth > 0),
       bodyLock: document.body.classList.contains('og-open') && document.documentElement.classList.contains('og-open'),
-      ctrl: document.querySelectorAll('.og-ctrl .og-ic').length
+      ctrl: document.querySelectorAll('.og-ctrl .og-ic').length,
+      autoTxt: (document.querySelector('.og-auto') || {}).textContent || '',
+      hitBtns: document.querySelectorAll('[data-og="hit"]').length
     };
   });
-  check('点「开始牛马一分钟」→ 全屏游戏：138 个「勾」块 / 100 个进度点 / 3 段步骤 / 2 条轨道 / 2 个按键',
+  check('点「开始牛马一分钟」→ 全屏游戏：138 个「勾」块 / 100 个进度点 / 3 段步骤 / 2 条轨道 / 2 个跟练提示块',
     g0.root && g0.st && g0.st.state === 'play' && g0.notes === 138 && g0.dots === 100 && g0.steps.length === 3 && g0.lanes === 2 && g0.pads === 2,
     { notes: g0.notes, dots: g0.dots, steps: g0.steps, lanes: g0.lanes });
   check('游戏初始画面：0 / 100、大字「准备」、当前段位「双脚开工」、提示「双脚一起勾…」、目标「工位勾脚 100 次」',
     g0.score === '0' && /100/.test(g0.totalTxt) && g0.cmd === '准备' && g0.rank === '双脚开工' && /双脚一起勾/.test(g0.cue) && /工位勾脚 100 次/.test(g0.goal) && g0.segCur === 1,
     { cmd: g0.cmd, rank: g0.rank, cue: g0.cue });
-  check('插画（工位勾脚）与小腿肌肉小图均已加载，页面滚动已锁定，控制条 5 个按钮',
-    g0.artOk && g0.calfOk && g0.bodyLock && g0.ctrl === 5, { art: g0.artOk, calf: g0.calfOk, lock: g0.bodyLock, ctrl: g0.ctrl });
+  check('插画（工位勾脚）与小腿肌肉小图均已加载，页面滚动已锁定，控制条 5 个按钮；写着「自动跟练 · 不用点屏幕」且没有手动判定按钮',
+    g0.artOk && g0.calfOk && g0.bodyLock && g0.ctrl === 5 && /自动跟练/.test(g0.autoTxt) && /不用点屏幕/.test(g0.autoTxt) && g0.hitBtns === 0,
+    { art: g0.artOk, calf: g0.calfOk, lock: g0.bodyLock, ctrl: g0.ctrl, auto: g0.autoTxt, hitBtns: g0.hitBtns });
   await page.screenshot({ path: path.join(SHOTS, 'v460-game.png') });
 
   /* 指令大字：到拍前显示「勾」，拍间显示「放下」 */
@@ -219,41 +222,37 @@ function check(name, ok, extra) {
   check('大字指令跟着拍点走：拍点附近显示「勾」（黄），拍与拍之间显示「放下」（青）',
     cmd1.txt === '勾' && cmd1.act === 'hit' && cmd2.txt === '放下' && cmd2.act === 'rest', { cmd1: cmd1, cmd2: cmd2 });
 
-  /* 判定：双押拍 完美 */
+  /* 自动跟练：不用点任何东西，音块踩到判定线自动「完美」计分 */
+  await page.evaluate(() => { window.FitOfficeGame._seek(3300); });
+  await sleep(130);
   const h1 = await page.evaluate(() => {
     const G = window.FitOfficeGame;
-    G._seek(3300);
-    const a = G._hit('l');
-    const mid = G.state();
-    const b = G._hit('r');
-    return { a: a, mid: mid, b: b, st: G.state(), judge: (document.getElementById('og-judge') || {}).textContent, judgeCls: (document.getElementById('og-judge') || {}).className, ws: (document.getElementById('og-score') || {}).textContent, wc: (document.getElementById('og-combo') || {}).textContent, dot1: document.querySelectorAll('.og-dots i')[1].className };
+    return {
+      st: G.state(), ws: (document.getElementById('og-score') || {}).textContent, wc: (document.getElementById('og-combo') || {}).textContent,
+      dot1: document.querySelectorAll('.og-dots i')[1].className, hit: G._hit('l')
+    };
   });
-  check('双押拍（第 2 拍 t=3300）：先按左脚只算单侧（不计分），再按右脚 → 完美 +1 分、连击 1、大数字与进度点同步',
-    h1.a.ok && h1.a.grade === 'perfect' && h1.mid.score === 0 && h1.b.ok && h1.st.score === 1 && h1.st.combo === 1 && h1.st.perfect === 1 && h1.ws === '1' && h1.wc === '1' && /perfect/.test(h1.judgeCls) && /hit/.test(h1.dot1),
-    { mid: h1.mid.score, st: h1.st, judge: h1.judge });
+  check('自动跟练（第 2 拍 t=3300 自动到线）：不用点屏幕 → 分数 2、完美 2、连击 2，进度点自动点亮；手动 _hit 返回 auto 不再加分',
+    h1.st.score === 2 && h1.st.perfect === 2 && h1.st.combo === 2 && h1.st.miss === 0 && h1.ws === '2' && h1.wc === '2' && /hit/.test(h1.dot1) && h1.hit && h1.hit.ok === false && h1.hit.why === 'auto',
+    { score: h1.st.score, perfect: h1.st.perfect, combo: h1.st.combo, dot1: h1.dot1, hit: h1.hit });
   await page.screenshot({ path: path.join(SHOTS, 'v460-game-hit.png') });
 
-  /* 漏拍：越过第 3 拍（t=4200）判定窗口不按 → 漏拍、连击归零、进度点标红 */
-  await page.evaluate(() => { window.FitOfficeGame._seek(4200 + 320); });
-  await sleep(180);
-  const m1 = await page.evaluate(() => {
-    const G = window.FitOfficeGame; const st = G.state();
-    return { st: st, judge: (document.getElementById('og-judge') || {}).textContent, judgeCls: (document.getElementById('og-judge') || {}).className, dot2: document.querySelectorAll('.og-dots i')[2].className, wc: (document.getElementById('og-combo') || {}).textContent };
-  });
-  check('漏拍：越过判定窗口未按 → 记 1 次漏拍、连击归零、提示「漏拍」、该拍进度点标红',
-    m1.st.score === 1 && m1.st.miss === 2 && m1.st.combo === 0 && m1.wc === '0' && m1.judge === '漏拍' && /miss/.test(m1.judgeCls) && /miss/.test(m1.dot2),
-    { st: { score: m1.st.score, miss: m1.st.miss, combo: m1.st.combo }, judge: m1.judge, dot2: m1.dot2 });
-
-  /* 键盘 A / L 判定（第 4 拍 t=5100，双押） */
-  const hk = await page.evaluate(() => {
+  /* 漏拍不存在 + 点按 / 键盘不再参与判定 */
+  await page.evaluate(() => { window.FitOfficeGame._seek(4200); });
+  await sleep(130);
+  const h2 = await page.evaluate(() => {
     const G = window.FitOfficeGame;
-    G._seek(5100);
+    const pad = document.querySelector('.og-pad.r');
+    if (pad) pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }));
+    const tr = document.querySelector('.og-track[data-side="l"]');
+    if (tr) tr.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true }));
-    return G.state();
+    return { st: G.state(), dot2: document.querySelectorAll('.og-dots i')[2].className, wc: (document.getElementById('og-combo') || {}).textContent };
   });
-  check('电脑键盘：A 打左脚、L 打右脚（第 4 拍双押）→ 再得 1 分、完美 +1、连击回到 1',
-    hk.score === 2 && hk.perfect === 2 && hk.combo === 1 && hk.miss === 2, { score: hk.score, perfect: hk.perfect, combo: hk.combo });
+  check('第 3 拍（t=4200）继续自动完美 +1 分：连击 3、漏拍 0；点轨道 / 按 A·L 都不会改变分数（跟练不靠点按反馈）',
+    h2.st.score === 3 && h2.st.perfect === 3 && h2.st.combo === 3 && h2.st.miss === 0 && h2.wc === '3' && /hit/.test(h2.dot2),
+    { st: { score: h2.st.score, perfect: h2.st.perfect, combo: h2.st.combo, miss: h2.st.miss }, dot2: h2.dot2 });
 
   /* 暂停 / 继续（按钮 + 遮罩） */
   await page.evaluate(() => document.querySelector('.og-pause').click());
@@ -298,11 +297,11 @@ function check(name, ok, extra) {
       retry: !!document.querySelector('#og-res [data-og="retry"]'), back: !!document.querySelector('#og-res [data-og="close"]')
     };
   });
-  check('100 拍走完 → 结算面板：等级 / 命中拍数 / 完美拍 / 最高连击 / 用时，按钮「再来一遍 / 返回」',
-    fin.st.state === 'result' && fin.hidden === false && fin.grade === 'D' && /工位跟练完成/.test(fin.text) && /命中拍数/.test(fin.text) && /完美拍/.test(fin.text) && /最高连击/.test(fin.text) && /用时/.test(fin.text) && fin.retry && fin.back,
+  check('100 拍走完 → 结算面板：S 级 / 命中拍数 / 完美拍 / 最高连击 / 用时，按钮「再来一遍 / 返回」',
+    fin.st.state === 'result' && fin.hidden === false && fin.grade === 'S' && /工位跟练完成/.test(fin.text) && /命中拍数/.test(fin.text) && /完美拍/.test(fin.text) && /最高连击/.test(fin.text) && /用时/.test(fin.text) && fin.retry && fin.back,
     { state: fin.st.state, grade: fin.grade, text: fin.text.slice(0, 60) });
-  check('结算成绩 = 命中 2 / 100、完美 2、用时 01:33；最佳成绩写入本机，训练记录 +1（工位跟练游戏）',
-    fin.st.score === 2 && fin.st.perfect === 2 && fin.st.miss === 98 && /01:33/.test(fin.text) && fin.best && fin.best.score === 2 && fin.bestApi && fin.bestApi.score === 2 && fin.recs === recBefore + 1 && fin.lastRec && /工位跟练游戏 · 勾脚 2\/100/.test(fin.lastRec.name),
+  check('自动跟练完整一局 = 命中 100 / 100、完美 100、漏拍 0、用时 01:33；最佳成绩写入本机，训练记录 +1（工位跟练游戏 · 勾脚 100/100）',
+    fin.st.score === 100 && fin.st.perfect === 100 && fin.st.miss === 0 && /01:33/.test(fin.text) && fin.best && fin.best.score === 100 && fin.best.grade === 'S' && fin.bestApi && fin.bestApi.score === 100 && fin.recs === recBefore + 1 && fin.lastRec && /工位跟练游戏 · 勾脚 100\/100/.test(fin.lastRec.name),
     { st: { score: fin.st.score, perfect: fin.st.perfect, miss: fin.st.miss }, best: fin.best, recs: fin.recs, last: fin.lastRec });
   await page.screenshot({ path: path.join(SHOTS, 'v460-game-result.png') });
 
@@ -323,8 +322,8 @@ function check(name, ok, extra) {
     bestTxt: (document.querySelector('.om-best') || {}).textContent || '',
     scrollOk: document.documentElement.scrollHeight > window.innerHeight
   }));
-  check('点 ✕ 关闭游戏 → 全屏层移除、滚动解锁、回到办公室页，hero 显示「最佳 2 / 100 · D 级」',
-    !closed.root && !closed.open && !closed.lock && closed.cards === 11 && /最佳\s*2\s*\/\s*100/.test(closed.bestTxt) && closed.scrollOk, closed);
+  check('点 ✕ 关闭游戏 → 全屏层移除、滚动解锁、回到办公室页，hero 显示「最佳 100 / 100 · S 级」',
+    !closed.root && !closed.open && !closed.lock && closed.cards === 11 && /最佳\s*100\s*\/\s*100/.test(closed.bestTxt) && closed.scrollOk, closed);
 
   /* 关闭后键盘不再被游戏截走：点开一个动作详情弹层，按 Escape 能关闭 */
   await page.evaluate(() => document.querySelector('.om-card [data-action="open-ex"]').click());
@@ -381,28 +380,17 @@ function check(name, ok, extra) {
     { wrap: mg.wrap, trackH: mg.track.h, stageH: mg.stage.h, ctrl: mg.ctrl, ih: mg.ih, sw: mg.sw });
   await pm.screenshot({ path: path.join(SHOTS, 'v460-game-mobile.png') });
 
-  /* 触屏：pointerdown 点在左右大按钮上 → 双押拍命中 */
-  const touch = await pm.evaluate(() => {
+  /* 自动跟练：不需要触屏点按，时间走到拍点自动计分 */
+  const touch0 = await pm.evaluate(() => {
     const G = window.FitOfficeGame;
     G._seek(6000);
-    const fire = (sel) => { const e = document.querySelector(sel); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' })); };
-    fire('.og-pad.l');
-    fire('.og-pad.r');
-    return G.state();
+    return { auto: (document.querySelector('.og-auto') || {}).textContent || '', hitBtns: document.querySelectorAll('[data-og="hit"]').length, padTag: (document.querySelector('.og-pad.l') || {}).tagName || '' };
   });
-  await sleep(120);
-  check('移动端触屏：pointerdown 点「左脚 / 右脚」大按钮 → 双押拍完美命中 +1 分', touch.score === 1 && touch.perfect === 1 && touch.combo === 1, { score: touch.score, perfect: touch.perfect });
-
-  /* 点轨道本身也能判定（中途漏掉的拍不计入得分，seek 到后面一个双押拍再打） */
-  const touch2 = await pm.evaluate(() => {
-    const G = window.FitOfficeGame;
-    G._seek(7800);
-    const fire = (sel) => { const e = document.querySelector(sel); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' })); };
-    fire('.og-track[data-side="l"]');
-    fire('.og-track[data-side="r"]');
-    return G.state();
-  });
-  check('移动端触屏：直接点左右轨道同样判定（后面一个双押拍再 +1 分）', touch2.score === 2 && touch2.perfect === 2, { score: touch2.score, perfect: touch2.perfect });
+  await sleep(160);
+  const touch = await pm.evaluate(() => window.FitOfficeGame.state());
+  check('移动端触屏：跟练提示「自动跟练」、没有手动判定按钮，seek 到第 5 拍后无需点按自动计 5 分全完美',
+    /自动跟练/.test(touch0.auto) && touch0.hitBtns === 0 && touch0.padTag === 'DIV' && touch.score >= 5 && touch.perfect === touch.score && touch.miss === 0 && touch.combo >= 5,
+    { touch: touch0, score: touch.score, perfect: touch.perfect, miss: touch.miss });
   await pm.evaluate(() => document.querySelector('.og-top [data-og="close"]').click());
   await sleep(250);
   check('移动端 0 控制台错误 / 0 页面异常', errM.length === 0, errM.slice(0, 3));
@@ -416,20 +404,20 @@ function check(name, ok, extra) {
   const swSrc = fs.readFileSync(path.join(repo, 'sw.js'), 'utf8');
   const appSrc = fs.readFileSync(path.join(repo, 'js', 'app.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(repo, 'index.html'), 'utf8');
-  check('版本 4.6.1 / 缓存 fitfree-shell-v31（app.js / sw.js / version.json 一致）',
-    meta.version === '4.6.1' && meta.cache === 'fitfree-shell-v31' && /const CACHE = 'fitfree-shell-v31'/.test(swSrc) && /const VERSION = '4\.6\.1'/.test(swSrc) && /const APP_VERSION = '4\.6\.1'/.test(appSrc),
+  check('版本 4.6.2 / 缓存 fitfree-shell-v32（app.js / sw.js / version.json 一致）',
+    meta.version === '4.6.2' && meta.cache === 'fitfree-shell-v32' && /const CACHE = 'fitfree-shell-v32'/.test(swSrc) && /const VERSION = '4\.6\.2'/.test(swSrc) && /const APP_VERSION = '4\.6\.2'/.test(appSrc),
     { v: meta.version, c: meta.cache });
   const assets = (swSrc.match(/const ASSETS = \[([\s\S]*?)\];/) || [])[1] || '';
   const list = (assets.match(/'([^']+)'/g) || []).map((s) => s.slice(1, -1));
   const need = ['./js/office.js', './js/office-game.js', './media/office/og-worker.webp', './media/office/og-calf.webp'];
-  check('SW 预缓存 27 项，含 office.js / office-game.js / 工位插画 / 小腿肌肉小图',
-    list.length === 27 && need.every((x) => list.indexOf(x) > -1) && need.every((x) => fs.existsSync(path.join(repo, x.replace(/^\.\//, '')))),
+  check('SW 预缓存 35 项，含 office.js / office-game.js / 5 个小游戏的插画与肌肉小图',
+    list.length === 35 && need.every((x) => list.indexOf(x) > -1) && need.every((x) => fs.existsSync(path.join(repo, x.replace(/^\.\//, '')))),
     { n: list.length, miss: need.filter((x) => list.indexOf(x) < 0) });
   check('index.html 先加载 office.js → office-game.js，再加载 app.js',
     /js\/office\.js[\s\S]*js\/office-game\.js[\s\S]*js\/app\.js/.test(htmlSrc) && !/js\/app\.js[\s\S]*js\/office\.js/.test(htmlSrc.replace(/<script src="js\/office[\s\S]*?<\/script>/g, '')));
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.6.1 办公室轻健身 + 牛马一分钟游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.6.2 办公室轻健身 + 牛马一分钟游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

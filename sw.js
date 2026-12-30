@@ -6,9 +6,9 @@
 'use strict';
 
 /* 改动资源后把版本号 +1，旧缓存会在 activate 时被清掉 */
-const CACHE = 'fitfree-shell-v31';
+const CACHE = 'fitfree-shell-v32';
 /* 应用版本号：与 version.json 的 version、js/app.js 的 APP_VERSION 保持一致 */
-const VERSION = '4.6.1';
+const VERSION = '4.6.2';
 
 /* 预缓存清单（相对 sw.js 所在目录解析） */
 const ASSETS = [
@@ -38,7 +38,15 @@ const ASSETS = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon-180.png',
   './media/office/og-worker.webp',
-  './media/office/og-calf.webp'
+  './media/office/og-calf.webp',
+  './media/office/og-heel.webp',
+  './media/office/og-tuck.webp',
+  './media/office/og-scap.webp',
+  './media/office/og-stretch.webp',
+  './media/office/og-m-heel.webp',
+  './media/office/og-m-tuck.webp',
+  './media/office/og-m-scap.webp',
+  './media/office/og-m-stretch.webp'
 ];
 
 /* 离线且没有缓存时的兜底响应，避免页面显示浏览器默认的错误页 */

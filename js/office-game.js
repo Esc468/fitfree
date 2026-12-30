@@ -1,7 +1,7 @@
 /* ============================================================
    自在练 FitFree ·「牛马一分钟 · 工位跟练」办公室轻健身节奏游戏
-   玩法：看左右两条轨道落下的「勾」块，到判定线时点对应一侧
-        （手机点轨道 / 底部大按钮；电脑按 A / L 或 ← / →）。
+   玩法：自动跟练——看左右轨道落下的音块自动踩到判定线、大字口令提示
+        该做动作还是放松，跟着自然做就行，不用点屏幕。
    100 拍 ≈ 1 分半：01 双脚同步（24 拍）→ 02 左右交替（36 拍）→ 03 变奏挑战（40 拍）。
    依赖 js/office.js（谱面 / 判定 / 最佳成绩）；不需要摄像头，离线可用。
    ============================================================ */
@@ -74,7 +74,7 @@
       '<div class="og-track" data-side="' + side + '"><div class="og-notes"></div><span class="og-hitbar" aria-hidden="true"></span></div>' +
       '</div>';
   }
-  function shellHTML(C) {
+  function shellHTML(C, gm) {
     const steps = C.segments.map(function (sg, i) {
       let dots = '';
       for (let k = sg.from; k < sg.to; k++) dots += '<i data-b="' + k + '"></i>';
@@ -82,12 +82,12 @@
         '<div class="og-step-head"><em>' + sg.no + '</em><b>' + sg.name + '</b><span class="og-tick" aria-hidden="true">' + ICON.check + '</span></div>' +
         '<div class="og-dots">' + dots + '</div></div>';
     }).join('');
-    return '<div class="og" data-state="play" data-seg="0" role="application" aria-label="牛马一分钟 工位跟练游戏">' +
+    return '<div class="og" data-state="play" data-seg="0" data-game="' + gm.id + '" role="application" aria-label="牛马一分钟 ' + gm.name + ' 节奏游戏">' +
       '<div class="og-glow" aria-hidden="true"></div>' +
       '<div class="og-wrap">' +
         '<header class="og-top">' +
           '<button type="button" class="og-ic" data-og="close" aria-label="退出游戏">' + ICON.close + '</button>' +
-          '<div class="og-title"><b>牛马一分钟</b><i>·</i><span>工位跟练</span></div>' +
+          '<div class="og-title"><b>牛马一分钟</b><i>·</i><span>' + gm.name + '</span></div>' +
           '<span class="og-clock" id="og-clock">--:--</span>' +
         '</header>' +
         '<div class="og-steps" id="og-steps">' + steps + '</div>' +
@@ -96,19 +96,20 @@
           '<div class="og-combo"><em>连击</em><b id="og-combo">0</b></div>' +
         '</div>' +
         '<div class="og-cmd" id="og-cmd" data-act="ready">准备</div>' +
+        '<p class="og-auto">自动跟练 · 不用点屏幕，跟着口令和亮起的轨道做动作</p>' +
         '<div class="og-lanes">' +
-          laneHTML('l', '左脚') + laneHTML('r', '右脚') +
+          laneHTML('l', gm.left) + laneHTML('r', gm.right) +
           '<div class="og-judge" id="og-judge" aria-live="polite"></div>' +
         '</div>' +
         '<p class="og-cue" id="og-cue">' + C.segments[0].cue + '</p>' +
         '<div class="og-pads">' +
-          '<button type="button" class="og-pad l" data-og="hit" data-side="l" aria-label="左脚勾（键盘 A 或左方向键）"><b>左脚</b><span>A · ←</span></button>' +
-          '<button type="button" class="og-pad r" data-og="hit" data-side="r" aria-label="右脚勾（键盘 L 或右方向键）"><b>右脚</b><span>L · →</span></button>' +
+          '<div class="og-pad l" data-side="l" aria-hidden="true"><b>' + gm.left + '</b><span>跟着做</span></div>' +
+          '<div class="og-pad r" data-side="r" aria-hidden="true"><b>' + gm.right + '</b><span>跟着做</span></div>' +
         '</div>' +
         '<div class="og-stage">' +
-          '<img class="og-art" src="media/office/og-worker.webp" alt="坐在工位勾脚的上班族插画" draggable="false">' +
-          '<div class="og-muscle"><img src="media/office/og-calf.webp" alt="" draggable="false"><span><b>小腿前侧</b><em>侧面 · 胫骨前肌</em></span></div>' +
-          '<div class="og-foot"><span class="og-rank">当前段位 <b id="og-rank">' + C.segments[0].rank + '</b></span><span class="og-goal">工位勾脚 ' + C.total + ' 次</span></div>' +
+          '<img class="og-art" src="' + gm.art + '" alt="' + gm.artAlt + '" draggable="false">' +
+          '<div class="og-muscle"><img src="' + gm.muscle.img + '" alt="" draggable="false"><span><b>' + gm.muscle.title + '</b><em>' + gm.muscle.sub + '</em></span></div>' +
+          '<div class="og-foot"><span class="og-rank">当前段位 <b id="og-rank">' + C.segments[0].rank + '</b></span><span class="og-goal">' + gm.goal + '</span></div>' +
         '</div>' +
         '<footer class="og-ctrl">' +
           '<button type="button" class="og-ic" data-og="close" aria-label="退出">' + ICON.close + '</button>' +
@@ -130,17 +131,18 @@
     close();
     const O = window.FitOffice;
     if (!O) return null;
-    const C = O.chart();
+    const gm = O.game(opts.gameId || opts.game || 'pump');
+    const C = O.chart(gm.id);
     const root = document.createElement('div');
     root.id = 'office-game-root';
-    root.innerHTML = shellHTML(C);
+    root.innerHTML = shellHTML(C, gm);
     document.body.appendChild(root);
     document.body.classList.add('og-open');
     document.documentElement.classList.add('og-open');
 
     const sound = O.soundOn();
     G = {
-      root: root, opts: opts, C: C, rate: 1, sound: sound, paused: false, over: false,
+      root: root, opts: opts, gameId: gm.id, game: gm, C: C, rate: 1, sound: sound, paused: false, over: false,
       t0: performance.now(), song: 0, raf: 0,
       notes: [], dots: [], judged: C.beats.map(function () { return { l: null, r: null, settled: false }; }),
       score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0,
@@ -159,7 +161,7 @@
         if (!(side === 'l' ? b.l : b.r)) return;
         const n = document.createElement('i');
         n.className = 'og-note ' + side;
-        n.textContent = '勾';
+        n.textContent = gm.note;
         n.style.display = 'none';
         root.querySelector('.og-track[data-side="' + side + '"] .og-notes').appendChild(n);
         G.notes.push({ el: n, i: i, side: side, shown: false });
@@ -188,8 +190,6 @@
     G.onClick = function (e) {
       const t = e.target instanceof Element ? e.target : null;
       if (!t || !G) return;
-      const pad = t.closest('[data-og="hit"]');
-      if (pad) { if (e.detail === 0) hit(pad.dataset.side); return; }   /* 键盘回车 / 空格触发按钮 click */
       const btn = t.closest('[data-og]');
       if (!btn) return;
       const act = btn.getAttribute('data-og');
@@ -200,14 +200,6 @@
       else if (act === 'speed') toggleSpeed();
       else if (act === 'sound') toggleSound();
     };
-    G.onDown = function (e) {
-      const t = e.target instanceof Element ? e.target : null;
-      if (!t || !G) return;
-      const pad = t.closest('[data-og="hit"]');
-      if (pad) { e.preventDefault(); hit(pad.dataset.side); return; }   /* 点按即判，不等 click */
-      const tr = t.closest('.og-track');
-      if (tr) { e.preventDefault(); hit(tr.dataset.side); }
-    };
     G.onKey = function (e) {
       if (!G) return;
       const k = e.key || '';
@@ -215,22 +207,13 @@
       if (k === ' ' || k === 'Spacebar' || e.code === 'Space') {
         e.preventDefault(); e.stopPropagation();
         if (!G.over) togglePause();
-        return;
       }
-      let side = '';
-      if (k === 'a' || k === 'A' || k === 'ArrowLeft' || k === 'f' || k === 'F') side = 'l';
-      else if (k === 'l' || k === 'L' || k === 'ArrowRight' || k === 'j' || k === 'J' || k === 'd' || k === 'D') side = 'r';
-      if (!side) return;
-      e.preventDefault(); e.stopPropagation();
-      if (e.repeat) return;
-      hit(side);
     };
     G.onVis = function () {
       if (G && document.visibilityState === 'hidden' && !G.paused && !G.over) pause();
     };
     G.onResize = function () { measure(); };
     root.addEventListener('click', G.onClick);
-    root.addEventListener('pointerdown', G.onDown);
     document.addEventListener('keydown', G.onKey, true);
     document.addEventListener('visibilitychange', G.onVis);
     window.addEventListener('resize', G.onResize);
@@ -243,7 +226,6 @@
       const root = G.root;
       if (root) {
         root.removeEventListener('click', G.onClick);
-        root.removeEventListener('pointerdown', G.onDown);
         if (root.parentNode) root.parentNode.removeChild(root);
       }
       document.removeEventListener('keydown', G.onKey, true);
@@ -273,6 +255,7 @@
     const song = (performance.now() - G.t0) * G.rate;
     G.song = song;
     tickAudio(song);
+    autoStep(song);
     expire(song);
     updateNotes(song);
     updateHud(song);
@@ -295,7 +278,24 @@
     else tone(1040, 0.03, 'triangle', 0.03);
   }
 
-  /** 超过判定窗口还没按的拍：未判定的侧记漏拍（一次漏很多拍时不逐拍弹提示/播音，避免刷屏） */
+  /** 自动跟练：到拍点自动判「完美」（不需要点屏幕），一次跨过多拍（跳转 / 切后台回来）时静默结算 */
+  function autoStep(song) {
+    const beats = G.C.beats;
+    const due = [];
+    for (let i = 0; i < beats.length; i++) {
+      const st = G.judged[i];
+      if (st.settled) continue;
+      const b = beats[i];
+      if (song < b.t) break;
+      if (b.l && !st.l) st.l = 'perfect';
+      if (b.r && !st.r) st.r = 'perfect';
+      due.push(i);
+    }
+    const silent = due.length > 2;
+    for (let k = 0; k < due.length; k++) settle(due[k], silent);
+  }
+
+  /** 兜底：理论上自动跟练不会漏拍；若极端卡顿越过窗口仍未结算，标漏拍 */
   function expire(song) {
     const beats = G.C.beats;
     const due = [];
@@ -325,7 +325,12 @@
       if (G.combo > G.maxCombo) G.maxCombo = G.combo;
       if (perf) G.perfect++; else G.good++;
       setDot(i, 'hit');
-      if (!silent) { showJudge(perf ? 'perfect' : 'good'); soundHit(perf); }
+      if (!silent) {
+        showJudge(perf ? 'perfect' : 'good');
+        soundHit(perf);
+        if (b.l) flashSide('l');
+        if (b.r) flashSide('r');
+      }
     } else {
       G.miss++;
       G.combo = 0;
@@ -428,34 +433,15 @@
       const cm = el('og-cmd');
       if (cm) {
         cm.setAttribute('data-act', cmd);
-        cm.textContent = cmd === 'hit' ? '勾' : cmd === 'ready' ? '准备' : '放下';
+        cm.textContent = cmd === 'hit' ? G.game.hit : cmd === 'ready' ? '准备' : G.game.rest;
       }
     }
   }
 
   /* ---------- 判定 ---------- */
+  /* 自动跟练：不再需要手动点按；保留这个入口只给排障 / 旧测试做兼容，统一返回 auto */
   function hit(side) {
-    if (!G || G.over || G.paused) return { ok: false, why: 'idle' };
-    if (side !== 'l' && side !== 'r') return { ok: false, why: 'side' };
-    const song = (performance.now() - G.t0) * G.rate;
-    const beats = G.C.beats;
-    let bi = -1, bestDt = 1e9;
-    for (let i = 0; i < beats.length; i++) {
-      const b = beats[i];
-      if (side === 'l' ? !b.l : !b.r) continue;
-      if (G.judged[i][side]) continue;
-      const dt = song - b.t;
-      if (dt < -G.C.windowMs - 500) break;   /* 后面只会更早 */
-      if (Math.abs(dt) <= G.C.windowMs && Math.abs(dt) < Math.abs(bestDt)) { bi = i; bestDt = dt; }
-    }
-    if (bi < 0) return { ok: false, why: 'none' };
-    const grade = window.FitOffice.judge(bestDt);
-    if (!grade) return { ok: false, why: 'none' };
-    G.judged[bi][side] = grade;
-    const b = beats[bi];
-    if ((!b.l || G.judged[bi].l) && (!b.r || G.judged[bi].r)) settle(bi);
-    else flashSide(side);   /* 双押先按中一侧：先给这一侧一点反馈 */
-    return { ok: true, grade: grade, i: bi, side: side };
+    return { ok: false, why: 'auto', side: side || '' };
   }
   function flashSide(side) {
     const pad = G.root.querySelector('.og-pad.' + side);
@@ -529,12 +515,13 @@
     G.paused = false;
     cancelAnimationFrame(G.raf);
     const res = {
+      game: G.gameId, gameName: G.game.name, short: G.game.short,
       score: G.score, perfect: G.perfect, good: G.good, miss: G.miss, maxCombo: G.maxCombo,
       total: G.C.total, elapsedSec: Math.round(G.C.endAt / 1000),
       grade: O.rating({ score: G.score, perfect: G.perfect })
     };
-    const prev = O.best();
-    res.newBest = O.saveBest(res);
+    const prev = O.best(G.gameId);
+    res.newBest = O.saveBest(res, G.gameId);
     res.firstBest = !prev;
     G.result = res;
     G.og.setAttribute('data-state', 'result');
@@ -552,7 +539,7 @@
     if (!panel) return;
     panel.innerHTML = '<div class="og-res-card" data-grade="' + res.grade + '">' +
       '<div class="og-res-grade"><em>评级</em><b>' + res.grade + '</b></div>' +
-      '<h3>工位跟练完成！' + (res.newBest && !res.firstBest ? '<span class="og-newbest">新纪录</span>' : '') + '</h3>' +
+      '<h3>' + (O.game(res.game || 'pump').id === 'pump' ? '工位跟练完成！' : O.game(res.game || 'pump').name + '完成！') + (res.newBest && !res.firstBest ? '<span class="og-newbest">新纪录</span>' : '') + '</h3>' +
       '<p class="og-res-sub">' + O.RATING_TEXT[res.grade] + '</p>' +
       '<div class="og-res-stats">' +
         '<div><b>' + res.score + '<i>/' + res.total + '</i></b><span>命中拍数</span></div>' +
@@ -569,7 +556,7 @@
   /* ---------- 对外接口 ---------- */
   function api() {
     if (!G) return null;
-    return { root: G.root, chart: G.C };
+    return { root: G.root, chart: G.C, game: G.game };
   }
   function state() {
     if (!G) return { open: false, state: 'closed' };
@@ -579,7 +566,8 @@
       song: Math.round(G.song || 0), score: G.score, combo: G.combo, maxCombo: G.maxCombo,
       perfect: G.perfect, good: G.good, miss: G.miss, rate: G.rate, sound: G.sound,
       seg: G.seg, total: G.C.total, cmd: G.cmd, result: G.result || null,
-      best: window.FitOffice ? window.FitOffice.best() : null
+      game: G.gameId, gameName: G.game.name, beatMs: G.C.beatMs,
+      best: window.FitOffice ? window.FitOffice.best(G.gameId) : null
     };
   }
   /** 调试 / 测试用：把歌曲时间跳到 ms 毫秒处（下一帧生效；跳过未按的拍会按漏拍计） */

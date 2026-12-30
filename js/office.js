@@ -126,13 +126,20 @@
     return out;
   }
 
-  /* ================= 「牛马一分钟 · 工位跟练」谱面 ================= */
+  /* ================= 「牛马一分钟 · 工位跟练」多个小游戏 =================
+     pump   勾脚泵血   —— 坐在工位把小腿前侧泵醒
+     heel   提踵泵血   —— 前脚掌压地、脚跟抬起，泵小腿后侧
+     tuck   坐姿收膝   —— 双膝收向胸口，唤醒下腹
+     scap   夹肩胛     —— 双臂后拉夹紧肩胛，救圆肩驼背
+     stretch 腿后侧拉伸 —— 左右腿轮流前伸回勾，慢慢拉
+     每个游戏都是 100 拍、三段段位（24 全双押 + 36 左右交替 + 40 变奏），
+     只是节奏速度 / 变奏谱 / 口令 / 段位 / 插画 / 目标不同。 */
   const SEGMENTS = [
     { no: '01', key: 'sync', name: '双脚同步', rank: '双脚开工', cue: '双脚一起勾：两侧同时到线，一起点下去', from: 0, to: 24 },
     { no: '02', key: 'alt', name: '左右交替', rank: '左右开弓', cue: '看左右轨道，轮流勾脚', from: 24, to: 60 },
     { no: '03', key: 'mix', name: '变奏挑战', rank: '变奏冲刺', cue: '双押、连勾都来了，盯住落点别抢拍', from: 60, to: 100 }
   ];
-  /* 第 3 段变奏谱：B=双脚同步 / L=左脚 / R=右脚（共 40 拍，14 个双押 + 26 个单侧） */
+  /* 变奏谱：B=双脚同步 / L=左脚 / R=右脚（40 拍） */
   const MIX = [
     'B', 'L', 'R', 'L', 'B', 'R', 'R', 'L',
     'B', 'R', 'L', 'R', 'B', 'L', 'L', 'B',
@@ -140,32 +147,134 @@
     'R', 'B', 'L', 'R', 'B', 'L', 'R', 'L',
     'B', 'R', 'L', 'B', 'L', 'R', 'B', 'B'
   ];
+  /* 提踵：偏交替 + 少量双押（14 个双押） */
+  const MIX_HEEL = [
+    'B', 'L', 'R', 'L', 'R', 'B', 'L', 'R',
+    'L', 'R', 'B', 'L', 'B', 'R', 'L', 'R',
+    'B', 'L', 'R', 'L', 'B', 'R', 'R', 'L',
+    'B', 'L', 'R', 'L', 'R', 'B', 'L', 'R',
+    'L', 'B', 'R', 'L', 'B', 'R', 'L', 'R'
+  ];
+  /* 收膝：双押更多、更黏（18 个双押） */
+  const MIX_TUCK = [
+    'B', 'L', 'R', 'B', 'L', 'R', 'B', 'B',
+    'L', 'R', 'B', 'L', 'B', 'R', 'B', 'L',
+    'R', 'L', 'B', 'B', 'R', 'L', 'B', 'R',
+    'B', 'L', 'R', 'B', 'L', 'L', 'B', 'R',
+    'B', 'L', 'R', 'B', 'B', 'L', 'R', 'B'
+  ];
+  /* 夹肩胛：双押 + 连左右（15 个双押） */
+  const MIX_SCAP = [
+    'B', 'R', 'L', 'R', 'B', 'L', 'B', 'R',
+    'L', 'B', 'R', 'R', 'L', 'B', 'L', 'R',
+    'B', 'L', 'B', 'R', 'L', 'B', 'L', 'R',
+    'B', 'R', 'L', 'B', 'L', 'B', 'R', 'L',
+    'B', 'R', 'L', 'R', 'B', 'L', 'B', 'R'
+  ];
+  /* 拉伸：慢速、以交替为主（9 个双押） */
+  const MIX_STRETCH = [
+    'B', 'L', 'R', 'L', 'R', 'L', 'B', 'R',
+    'L', 'R', 'L', 'R', 'B', 'L', 'R', 'B',
+    'L', 'R', 'L', 'R', 'B', 'L', 'R', 'L',
+    'B', 'R', 'L', 'R', 'L', 'R', 'B', 'L',
+    'R', 'L', 'B', 'R', 'L', 'R', 'B', 'L'
+  ];
 
-  let CHART = null;
-  function chart() {
-    if (CHART) return CHART;
+  const GAMES = [
+    {
+      id: 'pump', name: '勾脚泵血', short: '勾脚', tag: '泵血循环', beatMs: 900, mix: MIX,
+      hit: '勾', rest: '放下', note: '勾', left: '左脚', right: '右脚', keyHint: '工位勾脚',
+      goal: '工位勾脚 100 次',
+      desc: '自动跟练：轨道落下的「勾」块到线就跟着勾，大字口令提醒「勾 / 放下」，不用点屏幕。双脚同步 → 左右交替 → 变奏挑战，共 100 拍，坐着就把小腿泵醒。',
+      art: 'media/office/og-worker.webp', artAlt: '坐在工位勾脚的上班族插画',
+      muscle: { title: '小腿前侧', sub: '侧面 · 胫骨前肌', img: 'media/office/og-calf.webp' },
+      segs: SEGMENTS
+    },
+    {
+      id: 'heel', name: '提踵泵血', short: '提踵', tag: '泵血循环', beatMs: 860, mix: MIX_HEEL,
+      hit: '踮', rest: '落下', note: '踮', left: '左脚', right: '右脚', keyHint: '工位提踵',
+      goal: '工位提踵 100 次',
+      desc: '自动跟练：轨道落下的「踮」块到线就跟着踮，口令提醒「踮 / 落下」，不用点屏幕。前脚掌压地、脚跟抬起，节奏比勾脚稍快，一局把小腿后侧泵醒。',
+      art: 'media/office/og-heel.webp', artAlt: '坐在工位提踵的上班族插画',
+      muscle: { title: '小腿后侧', sub: '背面 · 小腿三头肌', img: 'media/office/og-m-heel.webp' },
+      segs: [
+        { no: '01', key: 'sync', name: '双脚同步', rank: '脚跟开工', cue: '双脚一起踮：两侧同时到线，一起点下去', from: 0, to: 24 },
+        { no: '02', key: 'alt', name: '左右交替', rank: '左右开弓', cue: '看左右轨道，轮流踮脚', from: 24, to: 60 },
+        { no: '03', key: 'mix', name: '变奏挑战', rank: '变奏冲刺', cue: '双押、连踮都来了，盯住落点别抢拍', from: 60, to: 100 }
+      ]
+    },
+    {
+      id: 'tuck', name: '坐姿收膝', short: '收膝', tag: '核心臀腿', beatMs: 920, mix: MIX_TUCK,
+      hit: '收', rest: '放', note: '收', left: '左膝', right: '右膝', keyHint: '坐姿收膝',
+      goal: '坐姿收膝 100 次',
+      desc: '自动跟练：轨道落下的「收」块到线就跟着收，口令提醒「收 / 放」，不用点屏幕。含胸卷腹、双膝收向胸口，脚不落地，一局把下腹叫醒。',
+      art: 'media/office/og-tuck.webp', artAlt: '坐在工位收膝的上班族插画',
+      muscle: { title: '下腹 · 髂腰肌', sub: '侧面 · 腹直肌', img: 'media/office/og-m-tuck.webp' },
+      segs: [
+        { no: '01', key: 'sync', name: '双脚同步', rank: '收膝开工', cue: '双膝一起收：两侧同时到线，一起点下去', from: 0, to: 24 },
+        { no: '02', key: 'alt', name: '左右交替', rank: '左右开弓', cue: '看左右轨道，轮流收膝', from: 24, to: 60 },
+        { no: '03', key: 'mix', name: '变奏挑战', rank: '变奏冲刺', cue: '双押、连收都来了，盯住落点别抢拍', from: 60, to: 100 }
+      ]
+    },
+    {
+      id: 'scap', name: '夹肩胛', short: '夹肩胛', tag: '肩背体态', beatMs: 880, mix: MIX_SCAP,
+      hit: '夹', rest: '打开', note: '夹', left: '左肩', right: '右肩', keyHint: '夹肩胛',
+      goal: '夹肩胛 100 次',
+      desc: '自动跟练：轨道落下的「夹」块到线就跟着夹，口令提醒「夹 / 打开」，不用点屏幕。双臂前平举后屈肘向后拉、夹紧肩胛，一局救回久坐的圆肩驼背。',
+      art: 'media/office/og-scap.webp', artAlt: '坐在工位夹肩胛的上班族插画',
+      muscle: { title: '肩胛之间', sub: '背面 · 中下斜方 · 菱形肌', img: 'media/office/og-m-scap.webp' },
+      segs: [
+        { no: '01', key: 'sync', name: '双侧同步', rank: '挺胸开工', cue: '双肩一起夹：两侧同时到线，一起点下去', from: 0, to: 24 },
+        { no: '02', key: 'alt', name: '左右交替', rank: '左右开弓', cue: '看左右轨道，轮流向后夹', from: 24, to: 60 },
+        { no: '03', key: 'mix', name: '变奏挑战', rank: '变奏冲刺', cue: '双押、连夹都来了，盯住落点别抢拍', from: 60, to: 100 }
+      ]
+    },
+    {
+      id: 'stretch', name: '腿后侧拉伸', short: '拉伸', tag: '拉伸放松', beatMs: 1000, mix: MIX_STRETCH,
+      hit: '伸', rest: '放松', note: '伸', left: '左腿', right: '右腿', keyHint: '交替前伸',
+      goal: '交替前伸 100 次',
+      desc: '自动跟练：轨道落下的「伸」块到线就跟着伸，口令提醒「伸 / 放松」，不用点屏幕。左右腿轮流前伸、脚尖回勾，1 秒一拍，跟着呼吸慢慢拉。',
+      art: 'media/office/og-stretch.webp', artAlt: '坐在工位做腿后侧拉伸的上班族插画',
+      muscle: { title: '大腿后侧', sub: '侧面 · 腘绳肌', img: 'media/office/og-m-stretch.webp' },
+      segs: [
+        { no: '01', key: 'sync', name: '双侧同步', rank: '拉伸开始', cue: '双腿一起伸：两侧同时到线，一起点下去', from: 0, to: 24 },
+        { no: '02', key: 'alt', name: '左右交替', rank: '左右开弓', cue: '看左右轨道，轮流前伸', from: 24, to: 60 },
+        { no: '03', key: 'mix', name: '变奏挑战', rank: '呼吸冲刺', cue: '保持呼吸别憋气，慢慢伸到线再放松', from: 60, to: 100 }
+      ]
+    }
+  ];
+
+  function game(id) {
+    for (let i = 0; i < GAMES.length; i++) if (GAMES[i].id === id) return GAMES[i];
+    return GAMES[0];
+  }
+
+  const CHARTS = {};
+  function chart(id) {
+    const gm = game(id || 'pump');
+    if (CHARTS[gm.id]) return CHARTS[gm.id];
     const seq = [];
     for (let i = 0; i < 24; i++) seq.push('B');                 /* 01 双脚同步：24 拍全部双押 */
     for (let i = 0; i < 36; i++) seq.push(i % 2 === 0 ? 'L' : 'R'); /* 02 左右交替：36 拍 */
-    MIX.forEach(function (c) { seq.push(c); });                 /* 03 变奏挑战：40 拍 */
+    gm.mix.forEach(function (c) { seq.push(c); });              /* 03 变奏挑战：40 拍 */
     const beats = seq.map(function (k, i) {
       return {
         i: i, kind: k,
         l: k === 'B' || k === 'L',
         r: k === 'B' || k === 'R',
-        t: LEAD_MS + i * BEAT_MS,
+        t: LEAD_MS + i * gm.beatMs,
         seg: i < 24 ? 0 : i < 60 ? 1 : 2
       };
     });
-    CHART = {
-      beats: beats, total: beats.length, beatMs: BEAT_MS, leadMs: LEAD_MS,
+    CHARTS[gm.id] = {
+      game: gm.id, beats: beats, total: beats.length, beatMs: gm.beatMs, leadMs: LEAD_MS,
       windowMs: WINDOW_MS, perfectMs: PERFECT_MS,
-      endAt: LEAD_MS + beats.length * BEAT_MS + 500,
-      segments: SEGMENTS.map(function (s) {
+      endAt: LEAD_MS + beats.length * gm.beatMs + 500,
+      segments: gm.segs.map(function (s) {
         return { no: s.no, key: s.key, name: s.name, rank: s.rank, cue: s.cue, from: s.from, to: s.to, len: s.to - s.from };
       })
     };
-    return CHART;
+    return CHARTS[gm.id];
   }
 
   /** 按下时刻与拍点的差值 → 判定档位（null 表示没踩在窗口内） */
@@ -197,26 +306,36 @@
     return (GRADE_ORDER[a] || 0) > (GRADE_ORDER[b] || 0);
   }
 
-  /* ================= 最佳成绩 / 音效开关（本机） ================= */
-  function best() {
+  /* ================= 最佳成绩 / 音效开关（本机） =================
+     默认「勾脚泵血」仍存 BEST_KEY（老版本记录自动沿用），其余小游戏存 BEST_KEY + ':' + id */
+  function bestKey(id) {
+    const gm = game(id || 'pump');
+    return gm.id === 'pump' ? BEST_KEY : BEST_KEY + ':' + gm.id;
+  }
+  function best(id) {
     try {
-      const raw = localStorage.getItem(BEST_KEY);
+      const raw = localStorage.getItem(bestKey(id));
       if (!raw) return null;
       const b = JSON.parse(raw);
       if (!b || typeof b.score !== 'number') return null;
       return b;
     } catch (e) { return null; }
   }
-  function saveBest(r) {
+  function bestAll() {
+    const out = {};
+    GAMES.forEach(function (g) { const b = best(g.id); if (b) out[g.id] = b; });
+    return out;
+  }
+  function saveBest(r, id) {
     if (!r) return false;
-    const prev = best();
+    const prev = best(id || r.game);
     const better = !prev || r.score > prev.score || (r.score === prev.score && (r.perfect || 0) > (prev.perfect || 0));
     if (!better) return false;
     const rec = {
       score: r.score || 0, perfect: r.perfect || 0, maxCombo: r.maxCombo || 0,
       grade: r.grade || rating(r), at: Date.now()
     };
-    try { localStorage.setItem(BEST_KEY, JSON.stringify(rec)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(bestKey(id || r.game), JSON.stringify(rec)); } catch (e) { /* ignore */ }
     return true;
   }
   function soundOn() {
@@ -227,10 +346,10 @@
   }
 
   window.FitOffice = {
-    CATS: CATS, SESSIONS: SESSIONS, TOTAL_BEATS: TOTAL_BEATS,
+    CATS: CATS, SESSIONS: SESSIONS, TOTAL_BEATS: TOTAL_BEATS, GAMES: GAMES,
     BEAT_MS: BEAT_MS, LEAD_MS: LEAD_MS, WINDOW_MS: WINDOW_MS, PERFECT_MS: PERFECT_MS,
     byId: byId, list: list, totalSec: totalSec, durLabel: durLabel, exList: exList,
-    chart: chart, judge: judge, rating: rating, gradeBetter: gradeBetter, RATING_TEXT: RATING_TEXT,
-    best: best, saveBest: saveBest, soundOn: soundOn, setSound: setSound
+    game: game, chart: chart, judge: judge, rating: rating, gradeBetter: gradeBetter, RATING_TEXT: RATING_TEXT,
+    best: best, bestAll: bestAll, saveBest: saveBest, soundOn: soundOn, setSound: setSound
   };
 })();

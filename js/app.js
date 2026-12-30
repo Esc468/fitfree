@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.6.1';
+  const APP_VERSION = '4.6.2';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -127,8 +127,9 @@
     warmMins: 5,
     warmSeed: 0,
     warmAi: null,
-    /* 办公室轻健身：当前分类（all / pump / core / back / stretch） */
+    /* 办公室轻健身：当前分类（all / pump / core / back / stretch）/ 当前选中的牛马一分钟小游戏 */
     officeCat: 'all',
+    officeGame: 'pump',
     bodySide: 'front',
     bodyPart: 'chest',
     bodyDemo: '',
@@ -306,6 +307,7 @@
       if (Array.isArray(data.warmAreas)) state.warmAreas = data.warmAreas.filter(function (k, i, a) { return ['neck', 'back', 'hip', 'leg', 'core', 'cardio'].indexOf(k) > -1 && a.indexOf(k) === i; }).slice(0, 6);
       if (data.warmMins === 3 || data.warmMins === 5 || data.warmMins === 8) state.warmMins = data.warmMins;
       if (typeof data.warmSeed === 'number' && data.warmSeed >= 0) state.warmSeed = Math.round(data.warmSeed);
+      if (typeof data.officeGame === 'string' && window.FitOffice && window.FitOffice.GAMES.some(function (g) { return g.id === data.officeGame; })) state.officeGame = data.officeGame;
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -320,7 +322,8 @@
         tv: state.tv, combo: state.combo, clarity: !!state.clarity,
         motionMode: state.motionMode, motionBest: state.motionBest,
         guideMode: state.guideMode, motionForm: state.motionForm, nickname: state.nickname,
-        warmAreas: state.warmAreas, warmMins: state.warmMins, warmSeed: state.warmSeed
+        warmAreas: state.warmAreas, warmMins: state.warmMins, warmSeed: state.warmSeed,
+        officeGame: state.officeGame
       }));
     } catch (err) { /* ignore */ }
   }
@@ -2948,33 +2951,46 @@
   /* ================= 办公室轻健身（久坐族）：1–2 分钟独立小锻炼 + 工位跟练游戏 ================= */
   function officeGameHeroHTML() {
     const O = window.FitOffice;
-    const best = O.best();
+    const gm = O.game(state.officeGame);
+    const C = O.chart(gm.id);
+    const best = O.best(gm.id);
+    const secs = Math.round(C.endAt / 1000);
+    const dur = Math.floor(secs / 60) + ' 分 ' + (secs % 60) + ' 秒';
     const note = function (side, top) {
-      return '<i class="om-demo-note ' + side + '" style="top:' + top + '%">勾</i>';
+      return '<i class="om-demo-note ' + side + '" style="top:' + top + '%">' + gm.note + '</i>';
     };
+    const games = O.GAMES.map(function (g) {
+      const b = O.best(g.id);
+      return '<button type="button" class="om-game' + (g.id === gm.id ? ' active' : '') + '" data-action="office-game-pick" data-id="' + g.id + '" aria-pressed="' + (g.id === gm.id ? 'true' : 'false') + '">' +
+        '<b>' + g.name + '</b>' +
+        '<span>' + g.tag + ' · ' + g.hit + ' ' + g.left + ' / ' + g.right + '</span>' +
+        '<em>' + (b ? '最佳 ' + b.score + ' · ' + b.grade + ' 级' : '还没玩过') + '</em>' +
+      '</button>';
+    }).join('');
     return '<section class="card om-hero" aria-label="牛马一分钟 工位跟练游戏">' +
       '<div class="om-hero-copy">' +
-        '<span class="om-hero-tag">' + icon('bolt') + '工位跟练游戏 · 一局约 1 分半</span>' +
-        '<h2>牛马一分钟</h2>' +
-        '<p>看左右轨道落下的「勾」块，到判定线时点对应一侧（电脑按 A / L 或 ← / →）。双脚同步 → 左右交替 → 变奏挑战，共 ' + O.TOTAL_BEATS + ' 拍，坐在工位上就能把小腿泵醒。</p>' +
-        '<div class="om-hero-meta"><span>' + icon('timer') + '约 1 分 32 秒</span><span>' + icon('target') + '三档段位</span><span>' + icon('motion') + '手机点按 · 电脑键盘</span></div>' +
+        '<span class="om-hero-tag">' + icon('bolt') + '牛马一分钟 · ' + gm.tag + ' · ' + O.GAMES.length + ' 个小游戏</span>' +
+        '<h2>牛马一分钟 · ' + gm.name + '</h2>' +
+        '<p>' + gm.desc + '</p>' +
+        '<div class="om-hero-meta"><span>' + icon('timer') + '约 ' + dur + '</span><span>' + icon('target') + '三档段位</span><span>' + icon('motion') + '自动跟练 · 不用点屏幕</span></div>' +
         (best
-          ? '<span class="om-best">' + icon('flame') + '最佳 <b>' + best.score + '</b> / ' + O.TOTAL_BEATS + ' · ' + best.grade + ' 级' + (best.maxCombo ? ' · 最高连击 ' + best.maxCombo : '') + '</span>'
+          ? '<span class="om-best">' + icon('flame') + '最佳 <b>' + best.score + '</b> / ' + C.total + ' · ' + best.grade + ' 级' + (best.maxCombo ? ' · 最高连击 ' + best.maxCombo : '') + '</span>'
           : '<span class="om-best">还没玩过 · 先来一局试试手速</span>') +
       '</div>' +
       '<div class="om-hero-play">' +
         '<div class="om-demo" aria-hidden="true">' +
-          '<div class="om-demo-steps"><span class="on">01 双脚同步</span><i></i><span>02 左右交替</span><i></i><span>03 变奏挑战</span></div>' +
-          '<div class="om-demo-num"><b>42</b><em>/ ' + O.TOTAL_BEATS + '</em></div>' +
-          '<div class="om-demo-cmd">放下</div>' +
+          '<div class="om-demo-steps"><span class="on">' + C.segments[0].no + ' ' + C.segments[0].name + '</span><i></i><span>' + C.segments[1].no + ' ' + C.segments[1].name + '</span><i></i><span>' + C.segments[2].no + ' ' + C.segments[2].name + '</span></div>' +
+          '<div class="om-demo-num"><b>42</b><em>/ ' + C.total + '</em></div>' +
+          '<div class="om-demo-cmd">' + gm.rest + '</div>' +
           '<div class="om-demo-lanes">' +
-            '<div class="om-demo-lane l"><b>L · 左脚</b><div class="om-demo-track">' + note('l', 8) + note('l', 62) + '<i class="om-demo-bar"></i></div></div>' +
-            '<div class="om-demo-lane r"><b>R · 右脚</b><div class="om-demo-track">' + note('r', 32) + note('r', 80) + '<i class="om-demo-bar"></i></div></div>' +
+            '<div class="om-demo-lane l"><b>L · ' + gm.left + '</b><div class="om-demo-track">' + note('l', 8) + note('l', 62) + '<i class="om-demo-bar"></i></div></div>' +
+            '<div class="om-demo-lane r"><b>R · ' + gm.right + '</b><div class="om-demo-track">' + note('r', 32) + note('r', 80) + '<i class="om-demo-bar"></i></div></div>' +
           '</div>' +
         '</div>' +
-        '<button type="button" class="btn btn-primary om-hero-btn" data-action="office-game-open">' + icon('play') + '开始「牛马一分钟」</button>' +
-        '<span class="om-hero-note">跟着轨道节奏勾脚 ' + O.TOTAL_BEATS + ' 次 · 离线可玩</span>' +
+        '<button type="button" class="btn btn-primary om-hero-btn" data-action="office-game-open">' + icon('play') + '开始「' + gm.name + '」</button>' +
+        '<span class="om-hero-note">自动跟练 · 不用点屏幕，跟着口令做「' + gm.hit + ' / ' + gm.rest + '」 · 一局约 ' + dur + '</span>' +
       '</div>' +
+      '<div class="om-games" role="group" aria-label="选择牛马一分钟小游戏">' + games + '</div>' +
     '</section>';
   }
   function officeCardHTML(s) {
@@ -3020,7 +3036,7 @@
       '<div class="card om-tip-card"><b>' + icon('bulb') + '久坐小提示</b><ul>' +
         '<li>每坐 1 小时起来做 1 个 1 分钟小锻炼，比攒到晚上猛练 30 分钟更管用。</li>' +
         '<li>坐着做的时候腰背挺直、不憋气；膝盖或腰有不适就减小幅度或跳过。</li>' +
-        '<li>想跟节奏练，直接开上面的「牛马一分钟 · 工位跟练」：跟着轨道勾脚 ' + O.TOTAL_BEATS + ' 次。</li>' +
+        '<li>想跟节奏练，直接开上面「牛马一分钟」的 5 个小游戏：勾脚、提踵、收膝、夹肩胛、拉伸，跟着轨道动 100 次。</li>' +
       '</ul></div>' +
       footNote();
   }
@@ -3048,7 +3064,7 @@
     const minutes = Math.max(1, Math.round(sec / 60));
     const kcal = Math.max(1, Math.round((sec / 60) * 3.5));
     const rec = {
-      id: 'r' + Date.now(), name: '工位跟练游戏 · 勾脚 ' + (r.score || 0) + '/' + (r.total || 100),
+      id: 'r' + Date.now(), name: '工位跟练游戏 · ' + (r.short || '勾脚') + ' ' + (r.score || 0) + '/' + (r.total || 100),
       date: Date.now(), minutes: minutes, kcal: kcal, workSec: sec, elapsedSec: sec
     };
     state.records.push(rec);
@@ -3057,15 +3073,19 @@
     renderSidebar();
     if (state.view === 'office') renderView();
   }
-  function openOfficeGame() {
+  function openOfficeGame(gameId) {
     const H = window.FitOfficeGame;
+    const O = window.FitOffice;
     if (!H || H.isOpen()) return;
+    const gm = O ? O.game(gameId || state.officeGame) : null;
+    if (gm) { state.officeGame = gm.id; saveState(); }
     beep(880, 0.06);
     const res = H.open({
+      gameId: gm ? gm.id : 'pump',
       onFinish: function (r) { recordOfficeGame(r); },
       onClose: function () {
         if (state.view === 'office') renderView();
-        if (location.hash === '#office/game') {
+        if (/^#office\/game(\/|$)/.test(location.hash)) {
           try { history.replaceState(null, '', location.pathname + location.search + '#office'); } catch (err) { /* ignore */ }
         }
       }
@@ -6353,8 +6373,16 @@
       case 'office-start':
         if (window.FitOffice && window.FitOffice.byId(el.dataset.id)) { beep(880, 0.06); startOfficeMini(el.dataset.id); }
         break;
+      case 'office-game-pick':
+        if (window.FitOffice && el.dataset.id) {
+          state.officeGame = window.FitOffice.game(el.dataset.id).id;
+          saveState();
+          beep(880, 0.05);
+          renderView();
+        }
+        break;
       case 'office-game-open':
-        openOfficeGame();
+        openOfficeGame(state.officeGame);
         break;
       case 'warm-area': {
         const k = el.dataset.val;
@@ -7240,7 +7268,11 @@
     else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo' || v === 'motion') { state.view = v; state.homeSub = ''; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
     else if (v === 'office') {
       state.view = 'office'; state.homeSub = ''; state.sheetStack = [];
-      if (arg === 'game') pendingPlay = { kind: 'office-game' };
+      if (arg === 'game') {
+        const gid = seg[2] && window.FitOffice ? window.FitOffice.game(seg[2]) : null;
+        if (seg[2] && window.FitOffice && window.FitOffice.GAMES.some(function (g) { return g.id === seg[2]; })) state.officeGame = seg[2];
+        pendingPlay = { kind: 'office-game', id: state.officeGame };
+      }
       ok = true;
     }
     else if (v === 'warm') { state.view = 'warm'; state.sheetStack = []; if (arg && window.FitWarm && window.FitWarm.byId(arg)) state.sheetStack = [{ type: 'warm', id: arg }]; ok = true; }
@@ -7264,7 +7296,7 @@
     pendingPlay = null;
     if (m.kind === 'plan') startPlan(m.id);
     else if (m.kind === 'ex') startExercise(m.id);
-    else if (m.kind === 'office-game') openOfficeGame();
+    else if (m.kind === 'office-game') openOfficeGame(m.id);
   }
   window.addEventListener('hashchange', function () {
     if (applyHash()) { renderAll(); runPendingPlay(); window.scrollTo(0, 0); }

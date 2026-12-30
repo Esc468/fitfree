@@ -3891,3 +3891,65 @@ html.og-open, body.og-open { overflow: hidden !important; }
   .og-title span { font-size: 12.5px; }
   .og-res-stats b { font-size: 15px; }
 }
+
+/* ---------- v4.6.2：牛马一分钟 · 5 个小游戏选择 ---------- */
+.om-games {
+  position: relative; z-index: 1; grid-column: 1 / -1;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
+  margin-top: 2px; padding-top: 12px; border-top: 1px dashed var(--line);
+}
+.om-game {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0;
+  padding: 9px 11px 8px; border-radius: 12px; text-align: left; cursor: pointer;
+  background: rgba(var(--ink-rgb), .04); border: 1px solid var(--line); color: var(--text);
+  transition: border-color .15s, background .15s, transform .12s;
+}
+.om-game b { font-size: 13px; font-weight: 850; letter-spacing: .1px; }
+.om-game span { font-size: 10.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.om-game em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--dim); white-space: nowrap; }
+.om-game.active {
+  border-color: rgba(var(--accent-rgb), .62); background: var(--accent-soft);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .28) inset;
+}
+.om-game.active em { color: var(--accent-text, var(--accent)); }
+.om-game:active { transform: scale(.98); }
+@media (hover: hover) { .om-game:hover { border-color: rgba(var(--accent-rgb), .45); } }
+@media (max-width: 860px) {
+  .om-games {
+    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .om-games::-webkit-scrollbar { display: none; }
+  .om-game { flex: 0 0 128px; }
+}
+
+/* v4.6.2：牛马一分钟改为自动跟练（不用点屏幕） */
+.og-auto { margin: -2px 0 0; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .2px; color: #9fd9e8; opacity: .86; }
+.og-pad { cursor: default; user-select: none; -webkit-user-select: none; }
+.og-pad:active { transform: none; filter: none; }
+
+/* v4.6.2：动态示范人物换成「牛马一分钟」同款卡通小哥（短发 + 蓝头带 + 白衬衫蓝马甲 + 深色长裤 + 白球鞋） */
+.demo-figure { filter: drop-shadow(0 0 5px rgba(90, 170, 255, .28)); }
+.demo-svg .demo-far { stroke: #3f4d63; stroke-width: 9.5; opacity: .95; }
+.demo-svg .fig-neck { stroke: #dba57c; stroke-width: 7; }
+.demo-svg .fig-wear { stroke: #3b7ed6; stroke-width: 19; }
+.demo-svg .demo-torso { stroke: rgba(10, 20, 34, .45); stroke-width: 2.2; }
+.demo-svg .demo-near { stroke: #2f3948; stroke-width: 11.5; }
+.demo-svg .demo-near.thin { stroke: #f1f5fa; stroke-width: 8; }
+.demo-svg .demo-head { fill: #f2c39b; stroke: rgba(13, 21, 32, .75); stroke-width: 1.4; }
+.demo-svg .fig-hair { fill: #1b2330; }
+.demo-svg .fig-band { fill: #3f86d8; }
+.demo-svg .fig-band-shine { fill: none; stroke: #8ec2f6; stroke-width: 1.4; stroke-linecap: round; }
+.demo-svg .fig-ear { fill: #eab188; stroke: rgba(13, 21, 32, .55); stroke-width: .8; }
+.demo-svg .fig-brow { fill: none; stroke: #1b2330; stroke-width: 1.3; stroke-linecap: round; }
+.demo-svg .fig-eye { fill: #1b2330; }
+.demo-svg .fig-smile { fill: none; stroke: #9a4a3a; stroke-width: 1.2; stroke-linecap: round; }
+.demo-svg .fig-nose { fill: #d99a72; }
+.demo-svg .fig-collar { fill: #f3f6fa; stroke: rgba(13, 21, 32, .45); stroke-width: 1; stroke-linejoin: round; }
+.demo-svg .fig-joint.near { fill: #f6f9ff; opacity: .55; }
+.demo-svg .fig-joint.far { fill: #c9d4e2; opacity: .35; }
+.demo-svg .fig-shoe.near path:first-child { fill: #f7f9fc; }
+.demo-svg .fig-shoe.far path:first-child { fill: #cfd8e4; }
+.demo-svg .fig-shoe .fig-sole { stroke: #3b7ed6; stroke-width: 1.9; }
+.demo-svg .fig-shorts { fill: #2a3342; stroke: rgba(255, 255, 255, .18); }
+.demo-svg .fig-shorts-line { stroke: rgba(255, 255, 255, .18); }

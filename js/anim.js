@@ -11,7 +11,7 @@
 
   const RAD = Math.PI / 180;
   const B = {
-    torso: 50, neck: 14, headR: 10.5,
+    torso: 50, neck: 14, headR: 12,
     upper: 26, fore: 24, hand: 6,
     thigh: 42, shin: 42, foot: 13
   };
@@ -328,13 +328,13 @@
     /* 渐变一律用 userSpaceOnUse：垂直 / 水平骨骼的 objectBoundingBox 会退化成零宽高而失效 */
     const defs = '<defs>' +
       '<linearGradient id="' + gBody + '" gradientUnits="userSpaceOnUse" x1="96" y1="26" x2="226" y2="196">' +
-        '<stop offset="0" stop-color="#f3ffe2"/><stop offset=".4" stop-color="#b9f47c"/><stop offset="1" stop-color="#3fc9ac"/></linearGradient>' +
+        '<stop offset="0" stop-color="#5b9ae8"/><stop offset=".45" stop-color="#3b7ed6"/><stop offset="1" stop-color="#2c5fae"/></linearGradient>' +
       '<linearGradient id="' + gLimb + '" gradientUnits="userSpaceOnUse" x1="70" y1="24" x2="268" y2="200">' +
-        '<stop offset="0" stop-color="#f8fff3"/><stop offset="1" stop-color="#84dcb9"/></linearGradient>' +
+        '<stop offset="0" stop-color="#4a5a70"/><stop offset="1" stop-color="#2f3d52"/></linearGradient>' +
       '<linearGradient id="' + gFar + '" gradientUnits="userSpaceOnUse" x1="70" y1="24" x2="268" y2="200">' +
-        '<stop offset="0" stop-color="#5f948b"/><stop offset="1" stop-color="#2e5254"/></linearGradient>' +
+        '<stop offset="0" stop-color="#43526a"/><stop offset="1" stop-color="#2a3547"/></linearGradient>' +
       '<radialGradient id="' + gHead + '" cx=".34" cy=".28" r=".82">' +
-        '<stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#dcffea"/><stop offset="1" stop-color="#6ccda6"/></radialGradient>' +
+        '<stop offset="0" stop-color="#ffe2c8"/><stop offset=".55" stop-color="#f3c49d"/><stop offset="1" stop-color="#d59a70"/></radialGradient>' +
       '<radialGradient id="' + gShade + '"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="' + gHalo + '"><stop offset="0" stop-color="currentColor" stop-opacity=".3"/><stop offset=".55" stop-color="currentColor" stop-opacity=".1"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>' +
       '<linearGradient id="' + uid + 'bd" gradientUnits="userSpaceOnUse" x1="20" y1="40" x2="290" y2="190">' +
@@ -387,11 +387,12 @@
       (bandMarkup && !bandFront ? bandMarkup : '') +
       '<path class="demo-far" data-ref="farArm" d="" style="stroke:url(#' + gFar + ')"/>' +
       '<path class="demo-far" data-ref="farLeg" d="" style="stroke:url(#' + gFar + ')"/>' +
-      '<path class="fig-neck" data-ref="neck" d="" style="stroke:url(#' + gLimb + ')"/>' +
+      '<path class="fig-neck" data-ref="neck" d="" style="stroke:#dba57c"/>' +
       '<path class="fig-wear" data-ref="torsoWear" d="" style="stroke:url(#' + gBody + ')"/>' +
       '<path class="demo-torso" data-ref="torso" d=""/>' +
-      '<path class="demo-near" data-ref="nearLeg" d="" style="stroke:url(#' + gLimb + ')"/>' +
-      '<path class="demo-near thin" data-ref="nearArm" d="" style="stroke:url(#' + gLimb + ')"/>' +
+      '<path class="fig-collar" data-ref="collar" d=""/>' +
+      '<path class="demo-near" data-ref="nearLeg" d="" style="stroke:#2f3948"/>' +
+      '<path class="demo-near thin" data-ref="nearArm" d="" style="stroke:#f1f5fa"/>' +
       '<g class="fig-joints">' + joints + '</g>' +
       '<g class="fig-gear" aria-hidden="true">' +
         '<g class="fig-shoe far" data-ref="shoeF"><path d="M-10 -4H3A6 6 0 0 1 9 1V4H-9A2 2 0 0 1 -11 2Z"/><path class="fig-sole" d="M-11 4H9"/></g>' +
@@ -407,11 +408,14 @@
       '<circle class="fig-head-halo" data-ref="headHalo" cx="0" cy="0" r="19" fill="url(#' + gHalo + ')"/>' +
       '<circle class="demo-head" data-ref="head" cx="0" cy="0" r="' + B.headR + '" fill="url(#' + gHead + ')"/>' +
       '<g class="fig-face" data-ref="face">' +
-        '<path class="fig-hair" d="M-10.3 -0.7A10.3 10.3 0 0 1 10.3 -0.7L6.4 -2.4 1.8 0.6Z"/>' +
-        '<circle class="fig-pony" cx="-10" cy="-2.6" r="3"/>' +
-        '<path class="fig-hair-shine" d="M-6.4 -6.4A8.6 8.6 0 0 1 2.6 -8.4"/>' +
-        '<circle class="fig-eye" cx="4.6" cy="0.6" r="1.25"/>' +
-        '<circle class="fig-nose" cx="9.6" cy="2.4" r="1.8"/>' +
+        '<path class="fig-hair" d="M-10.3 -0.6A10.3 10.3 0 0 1 10.3 -0.6L7.6 -2.2 5.2 0.4 2.4 -1.8 -0.6 0.8 -3.6 -1.6 -6.8 0.4Z"/>' +
+        '<path class="fig-band" d="M-10.2 -3.4Q0 -5.6 10.1 -3.4L9.7 -1.1Q0 -3.2 -9.8 -1.1Z"/>' +
+        '<path class="fig-band-shine" d="M-6.2 -3.6Q-1 -4.7 4 -4"/>' +
+        '<circle class="fig-ear" cx="-8.8" cy="1.4" r="2.1"/>' +
+        '<path class="fig-brow" d="M2.4 -0.9Q4.6 -1.7 6.6 -0.9"/>' +
+        '<circle class="fig-eye" cx="4.8" cy="0.9" r="1.3"/>' +
+        '<path class="fig-smile" d="M6.6 4.1Q8.2 4.9 9.4 3.6"/>' +
+        '<circle class="fig-nose" cx="9.8" cy="2.2" r="1.7"/>' +
       '</g></g>' +
       '</g>' +
       '</svg>' +
@@ -597,6 +601,14 @@
     setD(r.neck, seg([q.S, q.H]));
     setD(r.torsoWear, seg([q.P, q.S]));
     setD(r.torso, seg([q.P, q.S]));
+    if (r.collar) {
+      const cdx = q.S[0] - q.P[0], cdy = q.S[1] - q.P[1], cl = Math.hypot(cdx, cdy) || 1;
+      const ux = cdx / cl, uy = cdy / cl, nx = -uy, ny = ux;
+      const ax = q.S[0] + nx * 4.2, ay = q.S[1] + ny * 4.2;
+      const bx = q.S[0] - nx * 4.2, by = q.S[1] - ny * 4.2;
+      const tx = q.S[0] + ux * 10, ty = q.S[1] + uy * 10;
+      setD(r.collar, 'M' + fx(ax) + ' ' + fx(ay) + 'L' + fx(tx) + ' ' + fx(ty) + 'L' + fx(bx) + ' ' + fx(by) + 'Z');
+    }
     setD(r.nearArm, seg(q.armN));
     setD(r.farArm, seg(q.armF));
     setD(r.nearLeg, seg(q.legN));
@@ -606,7 +618,7 @@
 
     /* 人物美化：运动服上衣、发型朝向、关节圆点、落地投影 */
     if (r.face) {
-      r.face.setAttribute('transform', 'translate(' + fx(q.H[0]) + ' ' + fx(q.H[1]) + ') rotate(' + fx(90 - v[3]) + ')');
+      r.face.setAttribute('transform', 'translate(' + fx(q.H[0]) + ' ' + fx(q.H[1]) + ') rotate(' + fx(90 - v[3]) + ') scale(1.12)');
     }
     if (inst.joints && inst.joints.length) {
       const jp = [q.armF[1], q.armF[2], q.legF[1], q.legF[2],
