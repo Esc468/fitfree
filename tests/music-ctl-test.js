@@ -41,7 +41,7 @@ function check(name, ok, extra) {
       setBurn: F.hasStyle('burn'), setPower: F.hasStyle('power')
     };
   });
-  check('伴奏新增「燃脂」「力量」两套风格（共 6 套，均有说明）', st.keys.join(',') === 'pulse,drive,burn,power,cool,chill' && st.names.join(',') === '律动,电子,燃脂,力量,清冷,舒缓' && st.desc.every((n) => n >= 10) && st.setBurn && st.setPower, st);
+  check('伴奏风格齐备（8 套：律动 / 电子 / 燃脂 / 力量 / 清冷 / 舒缓 / 放克 / 电音，均有说明）', st.keys.join(',') === 'pulse,drive,burn,power,cool,chill,funk,electro' && st.names.join(',') === '律动,电子,燃脂,力量,清冷,舒缓,放克,电音' && st.desc.every((n) => n >= 10) && st.setBurn && st.setPower, st);
   check('燃脂 148 BPM、力量 120 BPM，课程主题自动匹配（HIIT→燃脂，胸肩/臀腿→力量）', st.burnBpm === 148 && st.powerBpm === 120 && st.flame === 'burn' && st.amber === 'power' && st.pink === 'power', st);
 
   /* 2. 高动感风格真的能出拍（含拍手 / 过门 / 滚奏分支） */
