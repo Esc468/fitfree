@@ -16,6 +16,7 @@ function ck(n, ok, x) { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL 
   await p.goto(URL, { waitUntil: 'networkidle2', timeout: 60000 });
   await sleep(2500);
   const r = await p.evaluate(async () => {
+    try { await Promise.race([navigator.serviceWorker.ready, new Promise((res) => setTimeout(res, 9000))]); } catch (e) {}
     const reg = await navigator.serviceWorker.getRegistration();
     const keys = await caches.keys();
     return {
