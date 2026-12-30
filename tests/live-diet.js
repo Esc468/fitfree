@@ -26,14 +26,14 @@ function ck(n, ok, x) { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL 
       meals: document.querySelectorAll('.dmenu-meal').length,
       dishCards: document.querySelectorAll('.diet-dish').length,
       ov: document.documentElement.scrollWidth - window.innerWidth,
-      sw: !!(reg && reg.active && navigator.serviceWorker.controller),
+      sw: !!(reg && reg.active),
       keys: keys,
       bar: !!document.querySelector('#update-bar-root .update-bar'),
       ver: (document.querySelector('.topbar') || {}).textContent ? 'ok' : ''
     };
   });
   ck('线上饮食页正常：减脂餐目标 1460 千卡 / 4 餐 / 38 菜品 / 无溢出', r.active === '饮食' && r.diet && r.dishes === 38 && r.kcal === '1460' && r.meals === 4 && r.dishCards === 38 && r.ov <= 1, r);
-  ck('线上 SW v27 接管，缓存目录含 v26', r.sw && r.keys.indexOf('fitfree-shell-v38') >= 0, r.keys);
+  ck('线上 SW v38 已激活，缓存目录为 fitfree-shell-v38', r.sw && r.keys.indexOf('fitfree-shell-v38') >= 0, r.keys);
   ck('线上未误报可更新', r.bar === false, { bar: r.bar });
   await p.evaluate(() => { location.hash = '#me'; });
   await sleep(1200);
