@@ -8,6 +8,13 @@
 >
 > 仓库根目录就是可部署的站点源码；每次发版推送后 GitHub Actions 自动校验版本并部署镜像，手机端 PWA 联网即可收到新版本提示与系统通知。**完整操作手册见 [`docs/release-guide.md`](docs/release-guide.md)（GitHub Pages 与一键发版使用说明）**，下文「GitHub 仓库与自动同步」为速览版。
 
+## v4.11 更新要点
+
+- **投屏 2.0 · 手机连电视（v4.11.0）**：电视端没有浏览器、没有摄像头时也能投屏——`我的 → 电视投影` 与新增的「投屏中心」弹层给出三套方案：① **无线同屏**（手机系统自带的无线投屏 / 屏幕镜像 Miracast / AirPlay / 多屏互动，电视无需装任何东西，分步引导 + 常见电视品牌入口 + 连不上排查）；② **HDMI 有线**（Type-C / Lightning 转 HDMI，零延迟、不用网络）；③ **网页送屏**（仅电视带浏览器时，保留二维码与投屏码）。
+- **投屏后横屏大屏**：`setTvMode(true)` 时调用 `tvLockLandscape(true)`——APK 壳新增 `FitScreen.landscape(boolean)` 原生桥（`setRequestedOrientation(SENSOR_LANDSCAPE / PORTRAIT)`），浏览器在全屏后请求 `screen.orientation.lock('landscape')`，锁不住时靠横屏布局 + 提示把手机横过来兜底；`html[data-tv="1"]` 在横屏下改用 `clamp()` 随屏高自适应（顶栏 / 两栏大屏 / 播放器双栏 / 控件尺寸），手机横屏 844×390 不出现纵向滚动。
+- **修复送屏链接**：`FitCast.tvUrl()` 检测 `file:`（APK 内置 `file:///android_asset/index.html`）与 `localhost / 127.0.0.1` 等仅本机可达地址时，自动改用线上主站 `https://zizailian-fitness.app.workbuddy.host/?sharecode=NQXYNZXRKM#tv`；投屏码只支持同浏览器双窗口的说明写清楚，不再误导「跨设备配对」。
+- **状态诊断**：电视投影卡显示「横屏状态」（竖屏 / 横屏 / 全屏 / 系统已锁横屏 / 已请求横屏锁）；大屏页竖屏时固定提示条 `.tv-rotate`。SW 缓存 `fitfree-shell-v37`（预缓存仍 37 项，无新增文件）。
+
 ## v4.10 更新要点
 
 - **睡前轻健身 · 爬楼（v4.10.0）**：新增 `js/lightfit.js`（`window.FitLight` 数据 + `window.FitLightGame` 全屏引擎），体感页新增「轻健身小游戏 · 爬楼」区块：睡前臀桥 50 次 / 睡前抬腿 40 次 / 睡前卷腹 40 次 3 款自动跟练小游戏，和牛马一分钟一样不用点屏幕，跟着卡通角色与大字口令做就行，离线可用。

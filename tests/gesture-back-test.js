@@ -1,4 +1,4 @@
-/* v4.10.0 全屏沉浸 + 边缘内滑返回（无返回按钮）端到端验证：
+/* v4.11.0 全屏沉浸 + 边缘内滑返回（无返回按钮）端到端验证：
    A 全屏沉浸 UI：页面里没有任何返回按钮 / 浮层胶囊（#edge-back 不存在）；更新提示条改为占位下压（body.has-update）；
       底部导航贴底整条 dock（左右贴边、与屏幕底边齐平）；内容全宽（桌面 max-width 1360、手机左右 10px 呼吸边）；横屏轻提示浮层取消
    B 安全区桥接：window.FitSafe(top,bottom,left,right) 写入 --sat/--sab/--sal/--sar（APK 壳的刘海 / 手势条安全区），CSS 全部用 var(--sa*)
@@ -7,7 +7,7 @@
    E 覆盖层与特殊页面：课程弹层一滑关闭；播放器首次滑暂停、再滑退出；牛马一分钟一滑关闭；首页器械训练子页 → 回总览
    F 多级历史：home → plans → body 逐级回退到首页，首页再滑无动作
    G 移动端 390：触摸滑动（阈值 59px）返回、无任何浮层、贴底整条 dock 几何、截图
-   H 版本 4.10.0 / fitfree-shell-v36、源码检查
+   H 版本 4.11.0 / fitfree-shell-v37、源码检查
    运行前提：仓库根目录起静态服务（run-with-server.js 8089），FIT_BASE 可覆盖地址 */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -296,16 +296,16 @@ const snap = (page) => page.evaluate(() => {
   const appSrc = fs.readFileSync(path.join(repo, 'js', 'app.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(repo, 'css', 'style.css'), 'utf8');
   const idxSrc = fs.readFileSync(path.join(repo, 'index.html'), 'utf8');
-  check('版本 4.10.0 / 缓存 fitfree-shell-v36（app.js / sw.js / version.json 一致）',
-    meta.version === '4.10.0' && meta.cache === 'fitfree-shell-v36' && /const CACHE = 'fitfree-shell-v36'/.test(swSrc) && /const VERSION = '4\.10\.0'/.test(swSrc) && /const APP_VERSION = '4\.10\.0'/.test(appSrc),
+  check('版本 4.11.0 / 缓存 fitfree-shell-v37（app.js / sw.js / version.json 一致）',
+    meta.version === '4.11.0' && meta.cache === 'fitfree-shell-v37' && /const CACHE = 'fitfree-shell-v37'/.test(swSrc) && /const VERSION = '4\.11\.0'/.test(swSrc) && /const APP_VERSION = '4\.11\.0'/.test(appSrc),
     { v: meta.version, c: meta.cache });
   check('源码就位：无 edge-back 元素 / 样式；FitSafe 桥接；安全区变量；贴底 dock；更新条占位；提示说明写明本版更新',
-    !/edge-back/.test(appSrc) && !/edge-back/.test(cssSrc) && !/#edge-back/.test(idxSrc) && /window\.FitSafe\s*=/.test(idxSrc) && /--sat:\s*env\(safe-area-inset-top/.test(cssSrc) && /var\(--sat\)/.test(cssSrc) && /body\.has-update \.main-inner/.test(cssSrc) && /\.tabbar \{[\s\S]{0,160}left: 0; right: 0; bottom: 0; border-radius: 20px 20px 0 0;/.test(cssSrc) && /睡前轻健身/.test(meta.notes[0] || ''));
-  check('notes 4 条：首条写明本版新增「睡前轻健身 · 爬楼」，末条写明全屏沉浸保持不变', Array.isArray(meta.notes) && meta.notes.length === 4 && /睡前轻健身 · 爬楼/.test(meta.notes[0]) && /全屏沉浸/.test(meta.notes[3]));
+    !/edge-back/.test(appSrc) && !/edge-back/.test(cssSrc) && !/#edge-back/.test(idxSrc) && /window\.FitSafe\s*=/.test(idxSrc) && /--sat:\s*env\(safe-area-inset-top/.test(cssSrc) && /var\(--sat\)/.test(cssSrc) && /body\.has-update \.main-inner/.test(cssSrc) && /\.tabbar \{[\s\S]{0,160}left: 0; right: 0; bottom: 0; border-radius: 20px 20px 0 0;/.test(cssSrc) && /投屏 2\.0/.test(meta.notes[0] || ''));
+  check('notes 4 条：首条写明本版投屏 2.0，末条注明轻健身爬楼与颈部舒缓保持不变', Array.isArray(meta.notes) && meta.notes.length === 4 && /投屏 2\.0/.test(meta.notes[0]) && /轻健身/.test(meta.notes[3]));
   check('桌面端 0 控制台错误 / 0 页面异常', errs.length === 0, errs.slice(0, 3));
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.10.0 全屏沉浸 + 边缘内滑返回（无返回按钮）：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.11.0 全屏沉浸 + 边缘内滑返回（无返回按钮）：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

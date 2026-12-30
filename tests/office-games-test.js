@@ -1,4 +1,4 @@
-/* v4.10.0 牛马一分钟 · 5 个小游戏端到端验证：
+/* v4.11.0 牛马一分钟 · 5 个小游戏端到端验证：
    A 数据：5 个游戏（勾脚泵血 / 提踵泵血 / 坐姿收膝 / 夹肩胛 / 腿后侧拉伸），各自 100 拍谱面（24 / 36 / 40）、节奏速度、口令、目标、插画；最佳成绩按游戏分开存
    B 页面：#office hero 里 5 个游戏选择芯片（切换后标题 / 示意 / 按钮 / 最佳成绩跟着变，选择会记住）
    C 游戏：以「提踵泵血」为例，标题 / 口令 / 音块字 / 目标 / 插画 / 肌肉图切换，自动跟练计分（不用点屏幕），结算记录「工位跟练游戏 · 提踵 100/100」，最佳成绩写入独立键；关闭后 hero 显示该游戏最佳；切到「夹肩胛」不带过来
@@ -339,8 +339,8 @@ function check(name, ok, extra) {
   const meta = JSON.parse(fs.readFileSync(path.join(repo, 'version.json'), 'utf8'));
   const swSrc = fs.readFileSync(path.join(repo, 'sw.js'), 'utf8');
   const appSrc = fs.readFileSync(path.join(repo, 'js', 'app.js'), 'utf8');
-  check('版本 4.10.0 / 缓存 fitfree-shell-v36（app.js / sw.js / version.json 一致）',
-    meta.version === '4.10.0' && meta.cache === 'fitfree-shell-v36' && /const CACHE = 'fitfree-shell-v36'/.test(swSrc) && /const VERSION = '4\.10\.0'/.test(swSrc) && /const APP_VERSION = '4\.10\.0'/.test(appSrc),
+  check('版本 4.11.0 / 缓存 fitfree-shell-v37（app.js / sw.js / version.json 一致）',
+    meta.version === '4.11.0' && meta.cache === 'fitfree-shell-v37' && /const CACHE = 'fitfree-shell-v37'/.test(swSrc) && /const VERSION = '4\.11\.0'/.test(swSrc) && /const APP_VERSION = '4\.11\.0'/.test(appSrc),
     { v: meta.version, c: meta.cache });
   const assets = (swSrc.match(/const ASSETS = \[([\s\S]*?)\];/) || [])[1] || '';
   const list = (assets.match(/'([^']+)'/g) || []).map((s) => s.slice(1, -1));
@@ -350,7 +350,7 @@ function check(name, ok, extra) {
     { n: list.length, miss: need.filter((x) => list.indexOf(x) < 0) });
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.10.0 牛马一分钟 · 5 个小游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.11.0 牛马一分钟 · 5 个小游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

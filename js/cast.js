@@ -249,17 +249,33 @@
   }
   function onState(fn) { stateCb = typeof fn === 'function' ? fn : null; if (stateCb) notifyState(); }
 
+  /* 线上主站固定地址（带 sharecode）。安卓 APK 壳用的是 file:///android_asset/index.html，
+     本机调试是 localhost / 127.0.0.1——这些地址电视或另一台手机根本打不开，这正是旧版
+     「送屏链接连不上电视」的原因：遇到本地/离线地址时统一改用线上主站地址。 */
+  const ONLINE_SITE = 'https://zizailian-fitness.app.workbuddy.host/?sharecode=NQXYNZXRKM';
+  function localOnlyAddress() {
+    try {
+      const p = location.protocol;
+      const h = location.hostname || '';
+      if (p !== 'http:' && p !== 'https:') return true;
+      return !h || h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
+    } catch (err) { return true; }
+  }
   /** 生成送屏链接：保留来源参数（如 sharecode），去掉临时参数 _u，锚点指向电视大屏 */
   function tvUrl(anchor) {
+    const hash = anchor || '#tv';
     try {
+      if (localOnlyAddress()) return ONLINE_SITE + hash;
       const u = new URL(location.href);
-      u.hash = anchor || '#tv';
+      u.hash = hash;
       u.searchParams.delete('_u');
       return u.href;
     } catch (err) {
-      return String(location.href).split('#')[0] + (anchor || '#tv');
+      return ONLINE_SITE + hash;
     }
   }
+  function onlineSite() { return ONLINE_SITE; }
+  function linkLocal() { return localOnlyAddress(); }
   function remoteAvailable() {
     return typeof HTMLMediaElement !== 'undefined' && !!HTMLMediaElement.prototype.remote;
   }
@@ -285,6 +301,8 @@
     onPeers: onPeers,
     onState: onState,
     tvUrl: tvUrl,
+    onlineSite: onlineSite,
+    linkLocal: linkLocal,
     remoteAvailable: remoteAvailable,
     promptRemote: promptRemote
   };

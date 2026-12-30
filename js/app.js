@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.10.0';
+  const APP_VERSION = '4.11.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -228,7 +228,7 @@
      所有大屏画面与送屏二维码均在本地生成，不依赖服务器，离线也能投屏。 */
   const TV_KEY = STORE_KEY + ':tv';
   const NET_LITE_KEY = STORE_KEY + ':lite';
-  const TV = { focus: 0, equip: 'all', full: false };
+  const TV = { focus: 0, equip: 'all', full: false, land: false };
   const NET = { online: true, type: '', downlink: 0, saveData: false, lite: false };
 
   function netRead() {
@@ -680,21 +680,66 @@
     if (!st.ok) return '浏览器限制了本地投屏通道，请用扫码送屏或系统投屏';
     return '通道：' + st.transport + (st.lastAckAgo >= 0 && st.lastAckAgo < 9000 ? ' · 指令确认正常' : '');
   }
+  /* 横屏大屏能力探测：原生壳（FitScreen）/ 浏览器全屏 / 横屏锁 API / 当前方向 */
+  function tvScreenInfo() {
+    let lockApi = false, fullApi = false;
+    try { lockApi = !!(screen.orientation && typeof screen.orientation.lock === 'function'); } catch (err) { /* ignore */ }
+    try { fullApi = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen); } catch (err) { /* ignore */ }
+    return {
+      lockApi: lockApi,
+      fullApi: fullApi,
+      native: !!(window.FitScreen && typeof window.FitScreen.landscape === 'function'),
+      portrait: window.innerHeight > window.innerWidth,
+      full: !!(document.fullscreenElement || document.webkitFullscreenElement),
+      w: window.innerWidth, h: window.innerHeight
+    };
+  }
+  function tvStateText() {
+    const info = tvScreenInfo();
+    if (!state.tv) return (info.portrait ? '竖屏' : '横屏') + ' · 未进入大屏';
+    const parts = ['大屏已开启', info.portrait ? '竖屏（把手机横过来）' : '横屏', info.full ? '全屏' : '窗口'];
+    parts.push(info.native ? '系统已锁横屏' : (info.lockApi ? '已请求横屏锁' : '跟随手机方向'));
+    return parts.join(' · ');
+  }
+  /* 进入 / 退出电视大屏时锁横屏：APK 壳走 FitScreen 原生锁，浏览器在全屏后请求 orientation.lock；
+     锁定失败（如 iOS 浏览器）也不影响——横屏布局始终按横屏排，并提示把手机横过来。 */
+  function tvLockLandscape(on) {
+    TV.land = !!on;
+    if (window.FitScreen && typeof window.FitScreen.landscape === 'function') {
+      try { window.FitScreen.landscape(!!on); } catch (err) { /* ignore */ }
+    }
+    try {
+      const so = screen.orientation;
+      if (on) {
+        if (so && typeof so.lock === 'function') {
+          const pr = so.lock('landscape');
+          if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 浏览器不允许时静默降级 */ });
+        }
+      } else if (so && typeof so.unlock === 'function') {
+        so.unlock();
+      }
+    } catch (err) { /* ignore */ }
+  }
   function castCardHTML() {
     const code = window.FitCast ? window.FitCast.code() : '------';
     const peers = castPeers();
     return '<div class="card install-card cast-card">' +
       '<span class="ic-badge">' + icon('cast') + '</span>' +
-      '<div class="ic-main"><b>电视投影 · 大屏跟练</b>' +
-      '<p>一键切到 16:9 电视大屏：动作示范、倒计时与要点自动放大，电视遥控器方向键选课程、确认键开始、返回键退出。手机号开「扫码送屏」，电视扫码即可打开同一套大屏画面；同一浏览器打开两个窗口时，还能用投屏码实时同步遥控（心跳确认 + 指令补发，断线自动重连）。</p>' +
-      '<div class="cast-actions">' +
-      '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '进入电视大屏</button>' +
-      '<button class="btn btn-ghost btn-sm" data-action="cast-open">' + icon('qr') + '扫码送屏 / 投屏码</button>' +
+      '<div class="ic-main"><b>电视投影 · 手机连电视（横屏大屏）</b>' +
+      '<p>电视没有浏览器、摄像头扫不了码也能投：用手机自带的「无线投屏 / 屏幕镜像」（Miracast / AirPlay）或一根 HDMI 线，电视不用装任何东西。进入大屏后自动全屏、锁定横屏并铺满电视。</p>' +
+      '<div class="cast-ways">' +
+      '<span class="cast-way"><b>①</b><em>无线同屏</em><i>同 WiFi · 电视无需浏览器</i></span>' +
+      '<span class="cast-way"><b>②</b><em>HDMI 有线</em><i>即插即用 · 零延迟</i></span>' +
+      '<span class="cast-way"><b>③</b><em>网页送屏</em><i>仅电视带浏览器时</i></span>' +
       '</div>' +
-      '<p class="mv-hint">投屏码 <b class="cast-code-inline">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</b>' +
-      ' · <span class="cast-conn-state' + (peers.length ? ' on' : '') + '">' + (peers.length ? '已连接 ' + peers.length + ' 台大屏' : '暂未连接大屏') + '</span>' +
-      ' · ' + esc(castLinkText()) + '</p>' +
-      '<p class="mv-hint">也支持手机 / 电脑自带的无线投屏（Miracast / AirPlay / DLNA / HDMI）镜像本页</p>' +
+      '<div class="cast-actions">' +
+      '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '进入横屏大屏</button>' +
+      '<button class="btn btn-ghost btn-sm" data-action="cast-open">' + icon('cast') + '投屏到电视 · 3 种方式</button>' +
+      '</div>' +
+      '<p class="mv-hint">横屏状态：<b class="cast-state-text">' + esc(tvStateText()) + '</b>' +
+      ' · 投屏码 <b class="cast-code-inline">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</b>' +
+      ' <span class="cast-conn-state' + (peers.length ? ' on' : '') + '">' + (peers.length ? '已连接 ' + peers.length + ' 台大屏' : '仅同浏览器双窗可用') + '</span></p>' +
+      '<p class="mv-hint">' + esc(castLinkText()) + '</p>' +
       '</div></div>';
   }
   function clarityCardHTML() {
@@ -731,27 +776,68 @@
     const url = window.FitCast ? window.FitCast.tvUrl() : (String(location.href).split('#')[0] + '#tv');
     const qr = window.FitQR ? window.FitQR.svg(url, { fg: '#090b0e', bg: '#ffffff', quiet: 3 }) : '';
     const peers = castPeers();
+    const tab = CAST_TAB === 'hdmi' || CAST_TAB === 'web' ? CAST_TAB : 'mirror';
+    const tabs = [
+      { k: 'mirror', n: '无线同屏', s: '推荐 · 免浏览器' },
+      { k: 'hdmi', n: 'HDMI 有线', s: '最稳 · 零延迟' },
+      { k: 'web', n: '网页送屏', s: '仅电视带浏览器' }
+    ].map(function (t) {
+      return '<button type="button" class="cast-tab' + (tab === t.k ? ' active' : '') + '" data-action="cast-tab" data-val="' + t.k + '" aria-pressed="' + (tab === t.k ? 'true' : 'false') + '">' +
+        '<b>' + t.n + '</b><em>' + t.s + '</em></button>';
+    }).join('');
+    const paneMirror =
+      '<div class="cast-pane cast-pane-mirror' + (tab === 'mirror' ? ' on' : '') + '" data-pane="mirror">' +
+        '<div class="cast-hero"><span class="cast-hero-ico">' + icon('phone') + '</span>' +
+        '<div><b>电视不用装浏览器，也不用扫码</b><p>手机和电视连同一个 WiFi，用手机系统自带的「无线投屏 / 屏幕镜像」把整个手机画面投到电视——电视自带的投屏接收页就能接（Miracast / AirPlay / 多屏互动）。进大屏后 App 自动全屏并锁横屏。</p></div></div>' +
+        '<div class="cast-steps">' +
+          '<div class="cast-step"><span class="cs-no">1</span><div><b>先把电视调到「无线投屏」接收页</b><p>遥控器在电视里打开「无线投屏 / 屏幕镜像 / 多屏互动 / 投屏助手」。常见入口：小米「我的应用 → 无线投屏」；海信 / TCL / 创维「多屏互动」；索尼「屏幕镜像」；三星「Smart View」；华为智慧屏「多屏互动」。</p></div></div>' +
+          '<div class="cast-step"><span class="cs-no">2</span><div><b>手机下拉控制中心，打开无线投屏</b><p><b>安卓</b>：下拉两次控制中心 →「无线投屏 / 屏幕镜像 / 智能视图 / 多屏互动 / Smart View」→ 选你的电视。<br><b>iPhone</b>：控制中心 →「屏幕镜像」（AirPlay）→ 选电视。找不到入口时，在手机「设置」里搜「投屏 / 屏幕镜像 / 无线显示」。</p></div></div>' +
+          '<div class="cast-step"><span class="cs-no">3</span><div><b>回到自在练，点下面进入横屏大屏</b><p>App 会全屏 + 锁横屏，电视上直接是 16:9 横屏大屏：手机横过来点选课程，电视看大屏跟练，开始任何课程电视同步显示。</p></div></div>' +
+        '</div>' +
+        '<div class="cast-brand"><span>连不上电视？</span><p>① 确认手机和电视在<b>同一个 WiFi</b>（别一个连 2.4G、一个连访客网络）；② 电视的投屏接收页要保持打开；③ 公司 / 酒店 WiFi 常开了「AP 隔离」，换手机热点让电视连上即可；④ 有线 HDMI 最稳，见第二个标签。</p></div>' +
+        '<div class="cast-cta"><button class="btn btn-primary" data-action="tv-enter">' + icon('tv') + '进入横屏大屏（全屏 + 锁横屏）</button></div>' +
+        '<p class="cast-diag-line">当前：<b>' + esc(tvStateText()) + '</b></p>' +
+      '</div>';
+    const paneHdmi =
+      '<div class="cast-pane cast-pane-hdmi' + (tab === 'hdmi' ? ' on' : '') + '" data-pane="hdmi">' +
+        '<div class="cast-hero"><span class="cast-hero-ico">' + icon('tv') + '</span>' +
+        '<div><b>一根线直连：最稳、零延迟、不用网络</b><p>适合 WiFi 不稳、电视找不到投屏功能、老电视 / 显示器。手机插上线，电视立刻出现横屏大屏画面。</p></div></div>' +
+        '<div class="cast-steps">' +
+          '<div class="cast-step"><span class="cs-no">1</span><div><b>准备一根转接线</b><p>安卓：Type-C 转 HDMI（支持视频输出的机型，如华为 / 三星 / 小米旗舰）；iPhone：Lightning 或 USB-C 转 HDMI；电脑：HDMI 线直连。</p></div></div>' +
+          '<div class="cast-step"><span class="cs-no">2</span><div><b>插到电视 HDMI 口，遥控器切信号源</b><p>按遥控器的「信号源 / 输入」，选刚插上的 HDMI 口（HDMI 1 / HDMI 2）。</p></div></div>' +
+          '<div class="cast-step"><span class="cs-no">3</span><div><b>回到自在练，点下面进入横屏大屏</b><p>App 会全屏 + 锁横屏；手机若弹「桌面模式 / 投屏模式」选项，选「镜像」让电视与手机画面一致。</p></div></div>' +
+        '</div>' +
+        '<div class="cast-cta"><button class="btn btn-primary" data-action="tv-enter">' + icon('tv') + '进入横屏大屏（全屏 + 锁横屏）</button></div>' +
+        '<p class="cast-diag-line">当前：<b>' + esc(tvStateText()) + '</b></p>' +
+      '</div>';
+    const paneWeb =
+      '<div class="cast-pane cast-pane-web' + (tab === 'web' ? ' on' : '') + '" data-pane="web">' +
+        '<div class="cast-note warn">' + icon('info') + '<span>仅适用于<b>电视自带浏览器 / 投屏棒能打开网址</b>的情况；电视没有浏览器请用「无线同屏」或「HDMI 有线」。二维码链接已自动换成线上主站地址（APK 内置页 / 本机地址无法被电视打开），手机或电脑扫码也能打开大屏。</span></div>' +
+        '<div class="cast-qr-wrap">' + qr + '</div>' +
+        '<div class="cast-code-big">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</div>' +
+        '<p class="cm-desc">用电视浏览器打开链接直接进入大屏；或同一个浏览器再开一个窗口打开大屏并输入相同投屏码，实现同机双窗同步遥控。</p>' +
+        '<div class="cast-link" title="' + esc(url) + '">' + esc(url) + '</div>' +
+        '<div class="cm-status' + (peers.length ? ' on' : '') + '">' + (peers.length ? '● 已连接 ' + peers.length + ' 台大屏，可以实时同步画面' : '○ 等待大屏连接（同浏览器多窗口自动配对）') + '</div>' +
+        '<div class="cm-diag">' + esc(castLinkText()) + '</div>' +
+        '<div class="cm-pair"><label for="cast-code-input">输入大屏上的 6 位投屏码配对（同浏览器双窗口）</label>' +
+        '<div class="cm-pair-row"><input id="cast-code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="例如 123456" aria-label="6 位投屏码">' +
+        '<button class="btn btn-ghost btn-sm" data-action="cast-code-apply">' + icon('check') + '配对</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="cast-reconnect">' + icon('update') + '重新连接</button></div></div>' +
+        '<div class="cm-actions">' +
+        '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '本机进入横屏大屏</button>' +
+        (peers.length ? '<button class="btn btn-ghost btn-sm" data-action="cast-sync">' + icon('update') + '同步当前画面</button>' : '') +
+        '<button class="btn btn-ghost btn-sm" data-action="cast-copy">' + icon('share') + '复制送屏链接</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="cast-refresh">' + icon('rotate') + '换投屏码</button>' +
+        '</div>' +
+      '</div>';
     return '<div class="modal"><div class="modal-backdrop" data-action="cast-close"></div>' +
       '<div class="modal-card cast-modal">' +
-      '<div class="cm-head"><h3>' + icon('cast') + '把画面送到电视</h3>' +
+      '<div class="cm-head"><h3>' + icon('cast') + '投屏到电视 · 手机连电视</h3>' +
       '<button class="icon-btn" data-action="cast-close" aria-label="关闭">' + icon('x') + '</button></div>' +
-      '<div class="cast-qr-wrap">' + qr + '</div>' +
-      '<div class="cast-code-big">' + esc(code.slice(0, 3)) + ' ' + esc(code.slice(3)) + '</div>' +
-      '<p class="cm-desc">用电视 / 投影仪上的浏览器扫描二维码，直接进入「自在练」电视大屏；或在本机打开第二个窗口进入大屏，输入相同投屏码即可实时同步遥控。</p>' +
-      '<div class="cast-link" title="' + esc(url) + '">' + esc(url) + '</div>' +
-      '<div class="cm-status' + (peers.length ? ' on' : '') + '">' + (peers.length ? '● 已连接 ' + peers.length + ' 台大屏，可以实时同步画面' : '○ 等待大屏连接（同浏览器多窗口自动配对）') + '</div>' +
-      '<div class="cm-diag">' + esc(castLinkText()) + '</div>' +
-      '<div class="cm-pair"><label for="cast-code-input">输入大屏上的 6 位投屏码配对</label>' +
-      '<div class="cm-pair-row"><input id="cast-code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="例如 123456" aria-label="6 位投屏码">' +
-      '<button class="btn btn-ghost btn-sm" data-action="cast-code-apply">' + icon('check') + '配对</button>' +
-      '<button class="btn btn-ghost btn-sm" data-action="cast-reconnect">' + icon('update') + '重新连接</button></div></div>' +
-      '<div class="cm-actions">' +
-      '<button class="btn btn-primary btn-sm" data-action="tv-enter">' + icon('tv') + '本机进入大屏</button>' +
-      (peers.length ? '<button class="btn btn-ghost btn-sm" data-action="cast-sync">' + icon('update') + '同步当前画面</button>' : '') +
-      '<button class="btn btn-ghost btn-sm" data-action="cast-copy">' + icon('share') + '复制送屏链接</button>' +
-      '<button class="btn btn-ghost btn-sm" data-action="cast-refresh">' + icon('rotate') + '换投屏码</button>' +
-      '</div>' +
-      '<p class="cm-hint">没有智能电视？用手机 / 电脑自带的无线投屏（Miracast / AirPlay / 乐播 / DLNA）或 HDMI 线把屏幕镜像到电视，再点「进入电视大屏」即可全屏铺满。</p>' +
+      '<p class="cm-lead">电视没有浏览器、不能扫码也没关系：用手机自带的无线投屏（Miracast / AirPlay）或 HDMI 线，电视不用装任何东西，App 负责切横屏大屏。</p>' +
+      '<div class="cast-tabs" role="tablist">' + tabs + '</div>' +
+      paneMirror + paneHdmi + paneWeb +
+      '<p class="cm-hint">注：6 位投屏码只在同一个浏览器开两个窗口时能同步（网页不能跨设备直连电视）；手机连电视请用「无线同屏」或「HDMI 有线」。</p>' +
       '</div></div>';
   }
   function tvPlans() {
@@ -797,7 +883,7 @@
         '<h2>' + esc(cur.name) + '</h2><p>' + esc(PLAN_EN[cur.id] || '') + ' · 约 ' + s.minutes + ' 分钟 · ' + s.sets + ' 组动作 · 约 ' + s.kcal + ' 千卡</p></div>' +
         (ex ? '<div class="tv-demo" id="tv-demo">' + demoCardHTML(ex.id, 'tv') + '</div>' : '') +
         '<div class="tv-preview-cta"><button class="tv-start-btn" data-action="tv-start">' + icon('play') + '开始跟练</button>' +
-        '<button class="tv-secondary-btn" data-action="cast-open">' + icon('qr') + '扫码送屏</button></div>' +
+        '<button class="tv-secondary-btn" data-action="cast-open">' + icon('cast') + '投屏方式</button></div>' +
         '</div>';
     }
     return '<div class="tv-screen" id="tv-screen">' +
@@ -809,8 +895,9 @@
       '<div class="tv-body"><div class="tv-left"><div class="tv-eq-row">' + eqBtns + '</div>' +
       '<div class="tv-list" id="tv-list">' + cards + '</div></div>' +
       '<div class="tv-right">' + preview + '</div></div>' +
-      '<div class="tv-foot"><span>遥控器：<b>◀ ▶</b> 选课程 · <b>▲ ▼</b> 换分类 · <b>确认 / OK</b> 开始 · <b>返回</b> 退出 · <b>F</b> 全屏</span>' +
-      '<span class="tv-foot-net">' + esc(netLabel()) + '</span></div></div>';
+      '<div class="tv-foot"><span>遥控器 / 触屏：<b>◀ ▶</b> 选课程 · <b>▲ ▼</b> 换分类 · <b>确认 / OK</b> 开始 · <b>返回</b> 退出 · <b>F</b> 全屏</span>' +
+      '<span class="tv-foot-net">' + esc(netLabel()) + '</span></div>' +
+      '<div class="tv-rotate">' + icon('rotate') + '<span>把手机横过来，画面自动横屏铺满电视</span></div></div>';
   }
 
   function tvFullscreen(on) {
@@ -828,7 +915,9 @@
     if (fn) {
       try {
         const p = fn.call(el);
-        if (p && typeof p.catch === 'function') p.catch(function () { /* 电视浏览器 / 权限限制时静默降级 */ });
+        if (p && typeof p.then === 'function') {
+          p.then(function () { if (state.tv) tvLockLandscape(true); }, function () { /* 电视浏览器 / 权限限制时静默降级 */ });
+        } else if (state.tv) tvLockLandscape(true);
         TV.full = true;
         return true;
       } catch (err) { /* ignore */ }
@@ -848,13 +937,15 @@
       state.sheetStack = [];
       if (state.modal) { state.modal = null; renderModal(); }
       if (o.full) tvFullscreen(true);
+      tvLockLandscape(true);   /* 投屏后统一横屏：原生壳直接锁，浏览器在全屏后请求锁定 */
     } else {
+      tvLockLandscape(false);
       tvFullscreen(false);
       if (state.view === 'tv') state.view = 'home';
     }
     saveState();
     renderAll();
-    if (!o.quiet) toast(state.tv ? '已进入电视大屏模式 · 方向键选课程，确认键开始' : '已退出电视大屏模式');
+    if (!o.quiet) toast(state.tv ? '已进入横屏电视大屏 · 现在用手机下拉控制中心开启「无线投屏 / 屏幕镜像」选电视' : '已退出电视大屏模式');
   }
   function castFocus() {
     const node = document.getElementById('tv-focus-card');
@@ -862,6 +953,7 @@
   }
   let castSuppress = false;
   let CAST_READY = false;
+  let CAST_TAB = 'mirror';   /* 投屏中心当前标签：mirror 无线同屏 / hdmi 有线 / web 网页送屏 */
   function castSend(cmd, payload) {
     if (!CAST_READY || castSuppress || !window.FitCast) return;
     try { window.FitCast.send(cmd, payload); } catch (err) { /* 投屏通道不可用时静默降级 */ }
@@ -7011,6 +7103,11 @@
       }
       case 'cast-open':
         state.modal = { kind: 'cast' };
+        CAST_TAB = 'mirror';
+        renderModal();
+        break;
+      case 'cast-tab':
+        CAST_TAB = el.dataset.val === 'web' ? 'web' : el.dataset.val === 'hdmi' ? 'hdmi' : 'mirror';
         renderModal();
         break;
       case 'cast-close':
@@ -7678,6 +7775,7 @@
   applyHash();
   if (state.tv) document.documentElement.setAttribute('data-tv', '1');
   renderAll();
+  if (state.tv) tvLockLandscape(true);
   edgeBackInit();   /* 全屏手势：边缘内滑返回上一页（无按钮、静默，全部页面通用） */
   initMediaSession();   /* 手机锁屏 / 通知栏 / 电脑媒体键控制伴奏 */
   initCloud();   /* 云服务：处理登录回调、恢复会话、已登录则自动合并同步 */

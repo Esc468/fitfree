@@ -14,8 +14,8 @@ let pass = 0, fail = 0;
 const ok = (c, m, extra) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m + (extra !== undefined ? ' | ' + JSON.stringify(extra) : '')); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const NEW_VER = { version: '4.10.1', build: '2026-12-30', cache: 'fitfree-shell-v37', notes: ['本地版更新实测：支持检测线上新版', '第二条更新说明'] };
-const SAME_VER = { version: '4.10.0', build: '2026-12-30', cache: 'fitfree-shell-v36', notes: ['当前版本'] };
+const NEW_VER = { version: '4.11.1', build: '2026-12-30', cache: 'fitfree-shell-v38', notes: ['本地版更新实测：支持检测线上新版', '第二条更新说明'] };
+const SAME_VER = { version: '4.11.0', build: '2026-12-30', cache: 'fitfree-shell-v37', notes: ['当前版本'] };
 
 async function makePage(b, mark) {
   const ctx = await b.createBrowserContext();
@@ -65,12 +65,12 @@ const readCard = (p) => p.evaluate(() => {
   await sleep(2400);
   let bar = await readBar(A.p);
   ok(A.state.remoteHits >= 1, 'exe 形态：启动 1.2 秒后自动检查线上 version.json', { hits: A.state.remoteHits });
-  ok(bar.show && /发现线上新版本 v4\.10\.1/.test(bar.text) && bar.actions.indexOf('local-download') >= 0 && bar.actions.indexOf('dismiss-local-update') >= 0, '首页顶部出现「发现线上新版本 · 下载新版」浮条', bar);
+  ok(bar.show && /发现线上新版本 v4\.11\.1/.test(bar.text) && bar.actions.indexOf('local-download') >= 0 && bar.actions.indexOf('dismiss-local-update') >= 0, '首页顶部出现「发现线上新版本 · 下载新版」浮条', bar);
   await A.p.evaluate(() => { location.hash = '#me'; });
   await sleep(600);
   let card = await readCard(A.p);
-  ok(/版本与更新 · v4\.10\.0（本地离线版）/.test(card.title), '「我的」版本卡标题标明本地离线版与当前版本', card.title);
-  ok(/发现线上新版本 v4\.10\.1/.test(card.text) && card.notes === 2 && /本地版更新实测/.test(card.text), '版本卡显示线上新版本号与更新说明', { notes: card.notes, text: card.text.slice(0, 80) });
+  ok(/版本与更新 · v4\.11\.0（本地离线版）/.test(card.title), '「我的」版本卡标题标明本地离线版与当前版本', card.title);
+  ok(/发现线上新版本 v4\.11\.1/.test(card.text) && card.notes === 2 && /本地版更新实测/.test(card.text), '版本卡显示线上新版本号与更新说明', { notes: card.notes, text: card.text.slice(0, 80) });
   ok(card.actions.indexOf('local-download') >= 0 && card.actions.indexOf('check-update') >= 0 && card.actions.indexOf('local-open-online') >= 0, '版本卡提供「下载新版 / 检查更新 / 打开在线版」', card.actions);
   ok(card.actions.indexOf('apply-update') < 0 && !/新版本推送/.test(card.text), '本地版不显示在线热更新专属的「一键更新」与推送开关', card.actions);
 
@@ -97,14 +97,14 @@ const readCard = (p) => p.evaluate(() => {
   bar = await readBar(A.p);
   card = await readCard(A.p);
   ok(!bar.show, '重载后同一版本不再弹浮条（稍后提醒已持久化）', bar);
-  ok(/发现线上新版本 v4\.10\.1/.test(card.text), '稍后提醒不影响版本卡里的更新入口', card.text.slice(0, 60));
+  ok(/发现线上新版本 v4\.11\.1/.test(card.text), '稍后提醒不影响版本卡里的更新入口', card.text.slice(0, 60));
 
   /* 手动检查：已是最新 / 无网络 / 返回异常 */
   A.state.mode = 'same';
   await A.p.evaluate(() => document.querySelector('#view .update-card [data-action="check-update"]').click());
   await sleep(600);
   card = await readCard(A.p);
-  ok(/已是最新版本 · v4\.10\.0/.test(card.toast) && /（本地离线版）已是最新版本 · 上次检查/.test(card.text) && !/发现线上新版本/.test(card.text) && card.actions.indexOf('local-download') < 0, '手动检查（线上同为 4.10.0）→ 提示已是最新版本，下载按钮收起', { toast: card.toast, head: card.text.slice(0, 40) });
+  ok(/已是最新版本 · v4\.11\.0/.test(card.toast) && /（本地离线版）已是最新版本 · 上次检查/.test(card.text) && !/发现线上新版本/.test(card.text) && card.actions.indexOf('local-download') < 0, '手动检查（线上同为 4.11.0）→ 提示已是最新版本，下载按钮收起', { toast: card.toast, head: card.text.slice(0, 40) });
 
   A.state.mode = 'bad';
   await A.p.evaluate(() => document.querySelector('#view .update-card [data-action="check-update"]').click());
@@ -125,7 +125,7 @@ const readCard = (p) => p.evaluate(() => {
   await sleep(600);
   card = await readCard(A.p);
   bar = await readBar(A.p);
-  ok(/发现线上新版本 v4\.10\.1/.test(card.toast) && /发现线上新版本 v4\.10\.1/.test(card.text) && card.actions.indexOf('local-download') >= 0, '恢复联网后手动检查 → 再次发现 v4.10.0 并给出下载按钮', card.toast);
+  ok(/发现线上新版本 v4\.11\.1/.test(card.toast) && /发现线上新版本 v4\.11\.1/.test(card.text) && card.actions.indexOf('local-download') >= 0, '恢复联网后手动检查 → 再次发现 v4.11.0 并给出下载按钮', card.toast);
   ok(A.errs.length === 0, 'exe 流程 0 控制台错误 / 0 页面异常', A.errs.slice(0, 3));
   await A.ctx.close();
 
@@ -134,7 +134,7 @@ const readCard = (p) => p.evaluate(() => {
   await B.p.goto(BASE + '#me', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await sleep(2300);
   let bcard = await readCard(B.p);
-  ok(/发现线上新版本 v4\.10\.1/.test(bcard.text) && bcard.actions.indexOf('local-download') >= 0, 'APK 形态：同样在版本卡提示线上新版本', bcard.text.slice(0, 60));
+  ok(/发现线上新版本 v4\.11\.1/.test(bcard.text) && bcard.actions.indexOf('local-download') >= 0, 'APK 形态：同样在版本卡提示线上新版本', bcard.text.slice(0, 60));
   await B.p.evaluate(() => document.querySelector('#view .update-card [data-action="local-download"]').click());
   await sleep(250);
   bcard = await readCard(B.p);
@@ -148,7 +148,7 @@ const readCard = (p) => p.evaluate(() => {
   await sleep(2300);
   const ccard = await readCard(C.p);
   ok(C.state.remoteHits === 0, '线上形态不请求本地检查用的镜像 version.json', { hits: C.state.remoteHits });
-  ok(/版本与热更新 · v4\.10\.0/.test(ccard.title) && !/本地离线版/.test(ccard.title), '线上形态仍显示「版本与热更新」在线卡片（未被本地版逻辑误伤）', ccard.title);
+  ok(/版本与热更新 · v4\.11\.0/.test(ccard.title) && !/本地离线版/.test(ccard.title), '线上形态仍显示「版本与热更新」在线卡片（未被本地版逻辑误伤）', ccard.title);
   await C.ctx.close();
 
   console.log('\n===== 本地离线版检查线上新版：' + pass + ' passed, ' + fail + ' failed =====');
