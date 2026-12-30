@@ -22,7 +22,21 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
   p.on('response', (r) => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url().slice(0, 110)); });
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await p.goto(URL, { waitUntil: 'networkidle2', timeout: 60000 });
-  await sleep(4500);
+  await sleep(1500);
+  /* 等待新 Service Worker 安装完成并预缓存满 22 项（GitHub Pages 偶发较慢，最多等 40 秒） */
+  for (let i = 0; i < 40; i++) {
+    const ready = await p.evaluate(async () => {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg || !reg.active) return false;
+        const c = await caches.open('fitfree-shell-v23');
+        return (await c.keys()).length >= 22;
+      } catch (e) { return false; }
+    });
+    if (ready) break;
+    await sleep(1000);
+  }
+  await sleep(1500);
 
   const base = await p.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
