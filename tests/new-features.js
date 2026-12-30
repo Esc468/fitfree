@@ -183,7 +183,7 @@ function waitPort(url, tries) {
       checkBtn: !!v.querySelector('[data-action="check-update"]')
     };
   });
-  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v4\.3\.0/.test(me.updateText) && me.checkBtn, me);
+  check('「我的」有训练音乐设置卡与版本热更新卡', me.music && me.musicRows === 3 && me.musicBtn.length > 0 && me.update && /版本与热更新 · v4\.4\.0/.test(me.updateText) && me.checkBtn, me);
 
   /* 音量切换 */
   await page.evaluate(() => document.querySelector('#view .music-card [data-action="music-vol"][data-val="0"]').click());
@@ -385,9 +385,9 @@ function waitPort(url, tries) {
       const reg = await navigator.serviceWorker.getRegistration();
       return { bar: (document.querySelector('#update-bar-root .update-bar') || {}).textContent || '', waiting: !!(reg && reg.waiting), card: (document.querySelector('#view .update-card') || {}).textContent || '' };
     }).catch(() => e1);
-    if (/4\.3\.1/.test(e1.bar) && e1.waiting) break;
+    if (/4\.4\.1/.test(e1.bar) && e1.waiting) break;
   }
-  check('检查更新 → 发现 v4.4.1：浮条 + 版本卡 + SW 进入 waiting', /发现新版本 v4\.3\.1/.test(e1.bar) && /热更新实测/.test(e1.bar) && e1.waiting && /一键更新/.test(e1.card), { bar: e1.bar, waiting: e1.waiting });
+  check('检查更新 → 发现 v4.4.1：浮条 + 版本卡 + SW 进入 waiting', /发现新版本 v4\.4\.1/.test(e1.bar) && /热更新实测/.test(e1.bar) && e1.waiting && /一键更新/.test(e1.card), { bar: e1.bar, waiting: e1.waiting });
 
   /* 一键更新：SKIP_WAITING → controllerchange → 自动刷新 */
   let navE = 0;
@@ -398,7 +398,7 @@ function waitPort(url, tries) {
     await sleep(200);
     updated = await pe.evaluate(() => {
       const c = document.querySelector('#view .update-card');
-      return !!(c && /v4\.3\.1/.test(c.textContent) && window.FitAnim && window.FitMusic && window.FIT_DETAIL && document.querySelectorAll('.dd-angle').length >= 0);
+      return !!(c && /v4\.4\.1/.test(c.textContent) && window.FitAnim && window.FitMusic && window.FIT_DETAIL && document.querySelectorAll('.dd-angle').length >= 0);
     }).catch(() => false);
   }
   await sleep(600);
@@ -411,7 +411,7 @@ function waitPort(url, tries) {
     detail: Object.keys(window.FIT_DETAIL || {}).length,
     music: !!window.FitMusic
   })).catch((e) => ({ err: e.message }));
-  check('一键更新 → 自动刷新为新版 v4.4.1（旧缓存清掉，只剩 fitfree-shell-v29）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v29' && e2.ctrl && /v4\.3\.1/.test(e2.card || '') && /v4\.3\.1/.test(e2.foot || '') && e2.detail === 87 && e2.music, { updated, navE, e2 });
+  check('一键更新 → 自动刷新为新版 v4.4.1（旧缓存清掉，只剩 fitfree-shell-v29）', updated && e2.keys && e2.keys.join() === 'fitfree-shell-v29' && e2.ctrl && /v4\.4\.1/.test(e2.card || '') && /v4\.4\.1/.test(e2.foot || '') && e2.detail === 87 && e2.music, { updated, navE, e2 });
   check('更新完成后不再提示新版本（浮条收起）', e2.bar === false, { bar: e2.bar });
   /* 更新后新资源完整可用：重新打开动作详情有多角度 */
   await pe.evaluate(() => { location.hash = '#ex/pushup-standard'; });

@@ -73,7 +73,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
     !!base.mode && /\bis-offline\b/.test(base.mode.cls) && /游客模式 · 本地离线版/.test(base.mode.txt) && base.mode.login === true && base.mode.guest === false && base.mode.opts === 0,
     base.mode);
   ck('Service Worker 激活接管，预缓存 fitfree-shell-v28（23 项）', base.active && base.ctrl && base.keys.indexOf('fitfree-shell-v28') >= 0 && base.cached >= 23 && /esc468\.github\.io\/fitfree\/sw\.js$/.test(base.swUrl), { keys: base.keys, cached: base.cached, swUrl: base.swUrl, scope: base.scope });
-  ck('镜像版本号 v4.4.0，且未误报可更新', /v4\.3\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
+  ck('镜像版本号 v4.4.0，且未误报可更新', /v4\.4\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
   ck('镜像域名下云能力自动停用（enabled=false，不指向云端）', !!base.cloud && base.cloud.enabled === false, base.cloud);
 
   /* 我的页：云卡显示本地离线版、打卡卡只给登录说明 */
@@ -146,10 +146,10 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
       notified: window.__notified || [],
     };
   });
-  ck('模拟新版本 4.4.1：点检查更新后顶部弹出更新浮条', clicked && upd.bar && /发现新版本/.test(upd.barTxt) && /4\.3\.1/.test(upd.barTxt), { barTxt: upd.barTxt });
-  ck('版本卡同步显示可一键更新', /4\.3\.1/.test(upd.cardTxt), { cardTxt: upd.cardTxt });
+  ck('模拟新版本 4.4.1：点检查更新后顶部弹出更新浮条', clicked && upd.bar && /发现新版本/.test(upd.barTxt) && /4\.4\.1/.test(upd.barTxt), { barTxt: upd.barTxt });
+  ck('版本卡同步显示可一键更新', /4\.4\.1/.test(upd.cardTxt), { cardTxt: upd.cardTxt });
   ck('已开启推送且已授权：发出系统通知「自在练有新版本 v4.4.1」（带立即更新/稍后提醒按钮）',
-    upd.notified.length === 1 && /自在练有新版本/.test(upd.notified[0].title) && /4\.3\.1/.test(upd.notified[0].title) && /模拟线上发布/.test(upd.notified[0].body),
+    upd.notified.length === 1 && /自在练有新版本/.test(upd.notified[0].title) && /4\.4\.1/.test(upd.notified[0].title) && /模拟线上发布/.test(upd.notified[0].body),
     upd.notified[0] || null);
 
   ck('全程无控制台错误 / 无 4xx 失败请求', errs.length === 0 && bad.length === 0, { errs: errs.slice(0, 4), bad: bad.slice(0, 4) });

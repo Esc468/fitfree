@@ -43,7 +43,7 @@ function ck(n, ok, x) { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL 
     ver: (document.querySelector('.update-card .ic-main b') || {}).textContent || '',
     ov: document.documentElement.scrollWidth - window.innerWidth
   }));
-  ck('线上「我的」出现新版本推送开关且版本 v4.4.0', /新版本推送/.test(me.push) && me.chip === '开启推送' && /v4\.3\.0/.test(me.ver) && me.ov <= 1, me);
+  ck('线上「我的」出现新版本推送开关且版本 v4.4.0', /新版本推送/.test(me.push) && me.chip === '开启推送' && /v4\.4\.0/.test(me.ver) && me.ov <= 1, me);
   ck('线上 0 个 4xx/5xx', bad.length === 0, bad.slice(0, 3));
   ck('线上 0 控制台错误', errs.length === 0, errs.slice(0, 3));
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
