@@ -24,6 +24,7 @@
   const ICON_PATHS = {
     home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/>',
     body: '<circle cx="12" cy="4.6" r="2.3"/><path d="M12 7.2v5.8"/><path d="M7.5 9.8h9"/><path d="M12 13l-2.8 7"/><path d="M12 13l2.8 7"/>',
+    motion: '<rect x="3" y="4.2" width="18" height="15.6" rx="3"/><circle cx="12" cy="10" r="2.2"/><path d="M7.6 17c.7-2.1 2.4-3.2 4.4-3.2s3.7 1.1 4.4 3.2"/>',
     dumbbell: '<path d="M6.5 7v10"/><path d="M17.5 7v10"/><path d="M3.5 9.5v5"/><path d="M20.5 9.5v5"/><path d="M6.5 12h11"/>',
     book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"/>',
     user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/>',
@@ -92,6 +93,7 @@
     { key: 'home', label: '首页', icon: 'home' },
     { key: 'body', label: '练哪里', icon: 'body' },
     { key: 'plans', label: '跟练', icon: 'dumbbell' },
+    { key: 'motion', label: '体感', icon: 'motion' },
     { key: 'knowledge', label: '知识', icon: 'book' },
     { key: 'me', label: '我的', icon: 'user' }
   ];
@@ -113,7 +115,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '3.3.1';
+  const APP_VERSION = '4.0.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -162,7 +164,10 @@
     comboTab: 'pack',
     aiSeed: 1,
     /* 高清大字模式：提高字号与对比度、减少模糊滤镜，电视与手机远距离更清晰 */
-    clarity: false
+    clarity: false,
+    /* 体感健身（v4.0）：体感方式 camera 摄像头骨骼 / sensor 手机体感 / tap 节奏点按 / demo 角色示范；各项目最佳次数 */
+    motionMode: 'camera',
+    motionBest: {}
   };
 
   /* ================= 配色模板（六套主题） =================
@@ -273,6 +278,12 @@
         if (Array.isArray(c.picks)) state.combo.picks = c.picks.filter(function (id) { return !!planMap[id] || /^ai-/.test(String(id)); }).slice(0, 24);
       }
       if (data.clarity === true) state.clarity = true;
+      if (['camera', 'sensor', 'tap', 'demo'].indexOf(data.motionMode) > -1) state.motionMode = data.motionMode;
+      if (data.motionBest && typeof data.motionBest === 'object') {
+        const mb = {};
+        Object.keys(data.motionBest).forEach(function (k) { if (typeof data.motionBest[k] === 'number' && data.motionBest[k] >= 0) mb[k] = Math.round(data.motionBest[k]); });
+        state.motionBest = mb;
+      }
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -284,7 +295,8 @@
         installTipDismissed: state.installTipDismissed, guestMode: state.guestMode,
         dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat,
         lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip,
-        tv: state.tv, combo: state.combo, clarity: !!state.clarity
+        tv: state.tv, combo: state.combo, clarity: !!state.clarity,
+        motionMode: state.motionMode, motionBest: state.motionBest
       }));
     } catch (err) { /* ignore */ }
   }
@@ -1422,6 +1434,7 @@
       '<div class="ec-head"><span class="ec-eyebrow">主页选择</span><b>今天用什么练？</b><span class="ec-sub">无器材保留现在这一版；选哑铃或拉力绳，首页会换成对应的器械页面</span></div>' +
       '<div class="equip-cards">' + cards + '</div>' +
       '<div class="ec-extra"><button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="combo">' + icon('sparkle') + '自选套餐 · AI 陪练（初 / 中 / 高档）</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="motion">' + icon('motion') + '体感跟练 · 动作镜像</button>' +
       '<span class="ec-extra-tip">' + EXERCISES.length + ' 个动作 · ' + PLANS.length + ' 套课程 · 可自选几样并调整一天几练</span></div></section>';
   }
   function greetWord() {
@@ -2008,6 +2021,226 @@
       sub: '支持初 / 中 / 高档自选，哑铃课程与动作已扩充；所有编排本机完成，离线也能用',
       right: '<span class="pill hide-sm accent">' + icon('sparkle') + EXERCISES.length + ' 个动作 · ' + PLANS.length + ' 套课程</span>'
     }) + tabs + (state.comboTab === 'ai' ? comboAiHTML() : comboPackHTML()) + footNote();
+  }
+
+  /* ================= 体感跟练（v4.0）：人物做动作，屏幕里的角色跟着做 =================
+     js/motion.js（window.FitMotion）负责姿态判定、角色镜像渲染与摄像头/传感器采集；
+     这里负责入口、方式切换、HUD（得分/剩余/次数/连击）、结算与最佳成绩存档。 */
+  const MOTION = { session: null, game: '', result: null };
+  const MOTION_MODES = [
+    { key: 'camera', name: '摄像头骨骼', desc: 'AI 识别 17 个骨骼点，角色实时镜像你的动作' },
+    { key: 'sensor', name: '手机体感', desc: '摇动手机计数，不需要摄像头' },
+    { key: 'tap', name: '节奏点按', desc: '跟着节奏点按舞台，每点一下计一次' },
+    { key: 'demo', name: '角色示范', desc: '角色自动示范标准动作，适合先看一遍' }
+  ];
+  function motionGames() { return (window.FitMotion && window.FitMotion.GAMES) ? window.FitMotion.GAMES : []; }
+  function motionGame(id) { return motionGames().filter(function (g) { return g.id === id; })[0] || null; }
+  function motionModeMeta(k) { return MOTION_MODES.filter(function (m) { return m.key === k; })[0] || MOTION_MODES[0]; }
+  function motionCaps() {
+    try {
+      if (window.FitMotion) return window.FitMotion.capabilities();
+    } catch (err) { /* 忽略 */ }
+    return { secure: false, camera: false, motion: false, modelReady: false };
+  }
+  function motionRuleLabel(rule) {
+    return rule === 'squat' ? '下蹲站起算 1 次' : rule === 'jack' ? '打开再并拢算 1 次' :
+      rule === 'jab' ? '左右各出拳 1 次' : rule === 'highknee' ? '左右各抬膝 1 次' :
+      rule === 'lateral' ? '平举再放下算 1 次' : '完成一次算 1 次';
+  }
+  function motionIdleCue() {
+    const m = state.motionMode || 'camera';
+    return m === 'camera' ? '点击「开始体感训练」，允许摄像头后让全身进入画面' :
+      m === 'sensor' ? '点击开始后摇动手机，每摇一下计一次' :
+      m === 'tap' ? '点击开始后跟着节拍点按舞台，每点一下计一次' :
+      '角色会自动示范标准动作，可先看一遍再切到摄像头模式跟练';
+  }
+  function motionStatusText(mode) {
+    const m = mode || state.motionMode || 'camera';
+    if (m === 'camera') {
+      const caps = motionCaps();
+      if (!caps.camera || !caps.secure) return '当前环境不支持摄像头（需要 HTTPS 或在浏览器中打开），可改用「手机体感 / 节奏点按 / 角色示范」';
+      return '使用前置摄像头识别 17 个骨骼点，动作实时映射到角色；画面只在手机本地处理，不上传';
+    }
+    return m === 'sensor' ? '使用手机加速度传感器识别摇动，不需要摄像头' :
+      m === 'tap' ? '每点一下舞台计一次，任何设备都能用' :
+      '离线可用，角色自动演示标准动作；可切到摄像头模式跟着练';
+  }
+  function fmtLeft(sec) {
+    const n = Math.max(0, Math.ceil(sec || 0));
+    return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2);
+  }
+
+  function motionResultHTML() {
+    const r = MOTION.result;
+    if (!r) return '';
+    const how = r.mode === 'camera' ? '摄像头骨骼识别：动作实时映射到角色，按标准幅度计数。' :
+      r.mode === 'sensor' ? '手机体感：摇动计数，适合没有摄像头时的轻量跟练。' :
+      r.mode === 'tap' ? '节奏点按：每点一下计一次，跟着节奏动起来。' :
+      '角色示范：角色自动演示标准动作，可切到摄像头模式跟练。';
+    return '<div class="mr-card">' +
+      '<div class="mr-head"><span class="mr-tag">' + (r.demo ? '角色示范 · 模拟' : '训练完成') + '</span><b>' + esc(r.name) + '</b>' +
+      (r.isBest ? '<em class="mr-best">新纪录！</em>' : '<span class="mr-prev">最佳 ' + r.best + ' 次</span>') + '</div>' +
+      '<div class="mr-stats">' +
+      '<div><span>完成次数</span><b>' + r.count + '</b></div>' +
+      '<div><span>得分</span><b>' + r.score + '</b></div>' +
+      '<div><span>最高连击</span><b>' + r.bestCombo + ' · ×' + r.mult + '</b></div>' +
+      '<div><span>消耗</span><b>' + r.kcal + ' 千卡</b></div>' +
+      '</div>' +
+      '<p class="mr-hint">' + esc(how) + '</p>' +
+      '<div class="mr-actions">' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="motion-start" data-id="' + r.game + '">' + icon('rotate') + '再来一次</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="motion-close">' + icon('x') + '收起</button>' +
+      '</div></div>';
+  }
+
+  function viewMotion() {
+    const games = motionGames();
+    const mode = state.motionMode || 'camera';
+    const best = state.motionBest || {};
+    const caps = motionCaps();
+    const modeBtns = MOTION_MODES.map(function (m) {
+      return '<button type="button" class="motion-mode' + (mode === m.key ? ' on' : '') + '" data-action="motion-mode" data-val="' + m.key + '" title="' + esc(m.desc) + '">' + esc(m.name) + '</button>';
+    }).join('');
+    const cards = games.map(function (g) {
+      const b = best[g.id] || 0;
+      const active = (MOTION.game === g.id);
+      return '<article class="motion-card' + (active ? ' on' : '') + '" data-motion="' + g.id + '">' +
+        '<div class="mc-head"><span class="mc-glyph">' + icon(g.icon || 'motion') + '</span>' +
+        '<div class="mc-title"><b>' + esc(g.name) + '</b><span>' + g.sec + ' 秒 · ' + esc(g.target) + '</span></div>' +
+        (b ? '<span class="mc-best">最佳 ' + b + ' 次</span>' : '<span class="mc-best dim">未挑战</span>') + '</div>' +
+        '<p class="mc-desc">' + esc(g.desc) + '</p>' +
+        '<ul class="mc-tips">' + g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+        '<div class="mc-foot"><span class="mc-rule">' + esc(motionRuleLabel(g.rule)) + '</span>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="motion-start" data-id="' + g.id + '">' + icon('play') + '开始</button></div>' +
+        '</article>';
+    }).join('');
+    const camWarn = mode === 'camera' && (!caps.camera || !caps.secure)
+      ? '<div class="motion-warn">' + icon('alert') + '<span>当前环境不支持摄像头（需要 HTTPS 或在浏览器中打开）。可先用「手机体感 / 节奏点按 / 角色示范」体验。</span></div>'
+      : '';
+    return topbar({
+      eyebrow: '体感健身 · 动作镜像',
+      title: '你做动作，屏幕里的角色跟着做',
+      sub: '摄像头实时识别骨骼点，把动作映射到屏幕角色：自动计数、判定幅度、连击加分；也支持手机体感、节奏点按与角色示范，画面只在本地处理',
+      right: '<span class="pill hide-sm accent">' + icon('motion') + games.length + ' 个大体感项目</span>'
+    }) + '<div class="motion-root" id="motion-root" data-mode="' + mode + '">' +
+      '<div class="motion-stage-card">' +
+      '<div class="motion-toolbar"><div class="motion-modes"><span class="mt-label">体感方式</span>' + modeBtns + '</div>' +
+      '<div class="motion-priv">' + icon('shield') + '<span>画面只在本地处理，不上传</span></div></div>' +
+      camWarn +
+      '<div class="motion-stage">' +
+      '<canvas id="motion-stage" aria-label="体感角色舞台"></canvas>' +
+      '<video id="motion-video" class="motion-video" playsinline muted autoplay aria-hidden="true"></video>' +
+      '<div class="motion-badge" id="mo-badge">' + esc(motionModeMeta(mode).name) + '</div>' +
+      '<div class="motion-hud">' +
+      '<div class="mh-item"><span>得分</span><b id="mo-score">0</b></div>' +
+      '<div class="mh-item"><span>剩余</span><b id="mo-time">--</b></div>' +
+      '<div class="mh-item"><span>次数</span><b id="mo-reps">0</b></div>' +
+      '<div class="mh-item"><span>连击</span><b id="mo-combo">×1</b></div>' +
+      '</div>' +
+      '<div class="motion-cue" id="mo-cue">' + esc(motionIdleCue()) + '</div>' +
+      '</div>' +
+      '<div class="motion-actions">' +
+      '<button type="button" class="btn btn-primary" data-action="motion-start" data-id="' + (MOTION.game || (games[0] && games[0].id) || 'squat') + '">' + icon('play') + '开始体感训练</button>' +
+      '<button type="button" class="btn btn-ghost" data-action="motion-stop">' + icon('stop') + '结束</button>' +
+      '<span class="motion-status" id="mo-status">' + esc(motionStatusText(mode)) + '</span>' +
+      '</div>' +
+      '<div class="motion-result" id="mo-result">' + motionResultHTML() + '</div>' +
+      '</div>' +
+      '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；每个动作都有标准幅度虚影提示</div></div></div>' +
+      '<div class="motion-grid">' + cards + '</div>' +
+      '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b><p>手机放在 2–3 米外，让全身进入画面，光线越亮越准。深蹲蹲到大腿接近水平、开合跳手臂举过头顶、出拳打直都会拿到「完美」加成；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。摄像头模式首次需要联网加载约 3–5 MB 的识别模型（之后走缓存）；没有网络或没有摄像头时，手机体感、节奏点按与角色示范三种模式完全离线可用。</p></div></div>' +
+      footNote();
+  }
+
+  function mountMotion() {
+    const canvas = document.getElementById('motion-stage');
+    if (!canvas || !window.FitMotion) return;
+    if (MOTION.session) return;
+    const gid = MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat';
+    window.FitMotion.preview(canvas, gid);
+    setMotionText('mo-cue', motionIdleCue());
+  }
+  function setMotionText(id, txt) {
+    const el = document.getElementById(id);
+    if (el && el.textContent !== String(txt)) el.textContent = String(txt);
+  }
+  function startMotion(gameId) {
+    const g = motionGame(gameId);
+    if (!g || !window.FitMotion) { toast('体感引擎尚未就绪，请刷新后再试'); return; }
+    stopMotion(true);
+    const mode = state.motionMode || 'camera';
+    MOTION.game = gameId; MOTION.result = null;
+    const mainStart = document.querySelector('.motion-actions [data-action="motion-start"]');
+    if (mainStart) mainStart.dataset.id = gameId;   /* 主按钮记住最近选择的项目 */
+    const resEl = document.getElementById('mo-result'); if (resEl) resEl.innerHTML = '';
+    const canvas = document.getElementById('motion-stage');
+    const video = document.getElementById('motion-video');
+    const root = document.getElementById('motion-root');
+    if (root) root.classList.add('is-running');
+    setMotionText('mo-score', '0'); setMotionText('mo-reps', '0'); setMotionText('mo-combo', '×1'); setMotionText('mo-time', '--');
+    setMotionText('mo-badge', motionModeMeta(mode).name + ' · ' + g.name);
+    setMotionText('mo-cue', mode === 'camera' ? '正在准备摄像头…' : '准备开始…');
+    MOTION.session = window.FitMotion.createGame({
+      game: gameId, mode: mode, canvas: canvas, video: video, weight: (state.user && state.user.weight) || 60,
+      onUpdate: motionHud, onFinish: motionFinished, onError: motionFailed,
+      onStatus: function (msg) { setMotionText('mo-status', msg); }
+    });
+    MOTION.session.start();
+    const card = document.querySelector('.motion-stage-card');
+    if (card && card.scrollIntoView) { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { /* 旧浏览器忽略 */ } }
+  }
+  function motionHud(d) {
+    setMotionText('mo-score', d.score);
+    setMotionText('mo-reps', d.count);
+    setMotionText('mo-combo', '×' + (d.mult > 1 ? d.mult : 1));
+    setMotionText('mo-time', d.phase === 'countdown' ? Math.max(1, Math.ceil(d.cd)) : d.phase === 'play' ? fmtLeft(d.left) : '--');
+    const g = motionGame(d.game);
+    const idle = d.phase === 'countdown' ? '准备开始，让全身进入画面' : d.phase === 'play' ? (g && g.tips && g.tips[0]) || '' : '';
+    setMotionText('mo-cue', d.lost ? '没看到你：请站到镜头前，让全身入镜' : (d.cue || idle));
+    const badge = document.getElementById('mo-badge');
+    if (badge) { const t = motionModeMeta(d.mode).name + ' · ' + d.gameName; if (badge.textContent !== t) badge.textContent = t; }
+    const root = document.getElementById('motion-root');
+    if (root) root.classList.toggle('is-live', d.live || d.mode !== 'camera');
+    if (d.mode === 'camera') {
+      if (d.phase === 'play') setMotionText('mo-status', d.live ? '已识别到你的动作：角色正在实时镜像' : '正在识别你的动作…');
+      else if (d.phase === 'countdown') setMotionText('mo-status', '摄像头已开启，请站到画面中间');
+    }
+  }
+  function motionFinished(r) {
+    MOTION.session = null;
+    const best = state.motionBest || (state.motionBest = {});
+    const prev = best[r.game] || 0;
+    const isBest = !r.demo && r.count > prev;
+    if (isBest) { best[r.game] = r.count; saveState(); }
+    MOTION.result = Object.assign({}, r, { best: Math.max(prev, r.count), isBest: isBest });
+    const root = document.getElementById('motion-root'); if (root) root.classList.remove('is-running');
+    const el = document.getElementById('mo-result'); if (el) el.innerHTML = motionResultHTML();
+    setMotionText('mo-cue', r.demo ? '角色示范完成：可以切到摄像头骨骼模式跟着练' : '训练完成！看看这次的成绩');
+    const canvas = document.getElementById('motion-stage');
+    if (canvas && window.FitMotion) window.FitMotion.preview(canvas, r.game);
+    /* 刷新卡片上的最佳成绩（不整体重绘，避免闪动） */
+    const card = document.querySelector('.motion-card[data-motion="' + r.game + '"] .mc-best');
+    if (card && MOTION.result.best > 0) { card.textContent = '最佳 ' + MOTION.result.best + ' 次'; card.classList.remove('dim'); }
+    toast(r.demo ? '角色示范完成 · 模拟 ' + r.count + ' 次' : '完成 ' + r.name + '：' + r.count + ' 次 · ' + r.score + ' 分' + (isBest ? ' · 新纪录！' : ''));
+  }
+  function motionFailed(msg) {
+    MOTION.session = null;
+    const root = document.getElementById('motion-root'); if (root) root.classList.remove('is-running');
+    setMotionText('mo-status', msg); setMotionText('mo-cue', msg);
+    toast(msg);
+    const canvas = document.getElementById('motion-stage');
+    if (canvas && window.FitMotion) window.FitMotion.preview(canvas, MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat');
+  }
+  function stopMotion(quiet) {
+    if (MOTION.session) { try { MOTION.session.stop(); } catch (err) { /* 忽略 */ } MOTION.session = null; }
+    const root = document.getElementById('motion-root'); if (root) root.classList.remove('is-running');
+    if (!quiet) {
+      const canvas = document.getElementById('motion-stage');
+      if (canvas && window.FitMotion) window.FitMotion.preview(canvas, MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat');
+      setMotionText('mo-cue', motionIdleCue());
+      setMotionText('mo-status', motionStatusText(state.motionMode || 'camera'));
+      toast('已结束体感训练');
+    }
   }
 
   /* ================= 跟练课程 ================= */
@@ -3870,10 +4103,12 @@
     else if (state.view === 'body') v.innerHTML = viewBody();
     else if (state.view === 'plans') v.innerHTML = viewPlans();
     else if (state.view === 'combo') v.innerHTML = viewCombo();
+    else if (state.view === 'motion') v.innerHTML = viewMotion();
     else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
     else v.innerHTML = viewMe();
     if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
     mountDemos(v);
+    if (state.view === 'motion') mountMotion();
     renderUpdateBar();
   }
   function renderAll() {
@@ -3886,6 +4121,7 @@
   function nav(view) {
     if (!NAV.filter((n) => n.key === view).length && view !== 'combo') view = 'home';
     if (SPEAK_GUIDE) stopVoiceAll();
+    if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
     if (state.tv && view !== 'tv') setTvMode(false, { quiet: true });
     state.view = view;
     state.sheetStack = [];
@@ -5333,6 +5569,29 @@
       case 'start-plan':
         if (planMap[el.dataset.id]) { beep(880, 0.06); startPlan(el.dataset.id); }
         break;
+      case 'motion-mode': {
+        const mv = el.dataset.val;
+        if (!MOTION_MODES.some(function (m) { return m.key === mv; })) break;
+        if (MOTION.session) stopMotion(true);
+        state.motionMode = mv; saveState();
+        if (state.view === 'motion') { renderView(); window.scrollTo({ top: 0, behavior: 'auto' }); }
+        toast('体感方式：' + motionModeMeta(mv).name + ' · ' + motionModeMeta(mv).desc);
+        break;
+      }
+      case 'motion-start':
+        startMotion(el.dataset.id || MOTION.game);
+        break;
+      case 'motion-stop':
+        if (MOTION.session) stopMotion();
+        else toast('当前没有进行中的体感训练');
+        break;
+      case 'motion-close': {
+        MOTION.result = null;
+        const mr = document.getElementById('mo-result'); if (mr) mr.innerHTML = '';
+        const c2 = document.getElementById('motion-stage');
+        if (c2 && window.FitMotion) window.FitMotion.preview(c2, MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat');
+        break;
+      }
       case 'start-ex':
         if (exMap[el.dataset.id]) { beep(880, 0.06); startExercise(el.dataset.id); }
         break;
@@ -5971,6 +6230,7 @@
       if (state.modal) { state.modal = null; renderModal(); return; }
       if (state.tv) { if (state.player) exitPlayer(); else setTvMode(false); return; }
       if (state.sheetStack.length) { popSheet(); return; }
+      if (state.view === 'motion' && MOTION.session) { stopMotion(); return; }
       if (state.player && state.player.finished) { exitPlayer(); }
       return;
     }
@@ -6040,7 +6300,7 @@
       ok = true;
     }
     else if (v === 'cast') { state.modal = { kind: 'cast' }; return true; }
-    else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo') { state.view = v; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
+    else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo' || v === 'motion') { state.view = v; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
     else if (v === 'knowledge') { state.view = 'knowledge'; state.sheetStack = []; if (['diet', 'cards', 'calc', 'quiz'].indexOf(arg) > -1) state.kTab = arg; ok = true; }
     else if (v === 'body') {
       state.view = 'body'; state.sheetStack = [];
@@ -6063,6 +6323,10 @@
   }
   window.addEventListener('hashchange', function () {
     if (applyHash()) { renderAll(); runPendingPlay(); window.scrollTo(0, 0); }
+  });
+  /* 体感舞台尺寸变化（旋转屏幕 / 窗口缩放）时重画待机预览 */
+  window.addEventListener('resize', function () {
+    if (state.view === 'motion' && !MOTION.session) mountMotion();
   });
 
   /* ================= 启动 ================= */
