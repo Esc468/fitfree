@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.13.0';
+  const APP_VERSION = '4.14.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -1123,8 +1123,14 @@
       const rates = VOICE_RATES.map((r) =>
         '<button class="chip' + (Math.abs(V.rate() - r) < 0.01 ? ' active' : '') + '" data-action="voice-rate" data-val="' + r + '">' +
         (r <= 0.96 ? '慢' : r <= 1.05 ? '适中' : '快') + '</button>').join('');
-      body = '<p>动作详情页可点「听语音讲解」按所选讲解方式整段连读，示范与跟练时可开「字幕跟读」逐句朗读；朗读时背景音乐自动压低。' +
-        '配音只保留普通话，其它语言的音色一律不启用；讲解按短句停顿、语调有起伏，不再一口气平铺直叙。</p>' +
+      const eng = V.engine ? V.engine() : 'auto';
+      const engines = (V.engines ? V.engines() : []).map((e) =>
+        '<button type="button" class="chip' + (e.id === eng ? ' active' : '') + '" data-action="voice-engine" data-val="' + e.id + '" title="' + esc(e.hint || '') + '">' + e.name + '</button>').join('');
+      const provs = (V.providers ? V.providers() : []).map((p) => p.short + (p.down ? '（暂时不可达）' : '')).join(' / ');
+      body = '<p>讲解员改用<b>在线真人级语音</b>（' + esc(provs) + '）：不依赖手机自带的语音包，安卓 / 电脑 / 浏览器都能出声，失败自动回落系统语音。' +
+        '读稿前先把符号换成读法（45° 读「45度」、5 kg 读「5公斤」），屏幕下方同步<b>逐字字幕</b>，说到哪个字亮哪个字。' +
+        '动作详情页可点「听语音讲解」整段连读，跟练时可开「字幕跟读」逐句朗读；朗读时背景音乐自动压低。</p>' +
+        '<div class="music-row voice-engine-row"><span class="mv-label">声音来源</span><div class="chips">' + engines + '</div></div>' +
         '<div class="mv-block"><span class="mv-label">讲解人</span><div class="persona-row">' + people + '</div></div>' +
         '<div class="music-row"><span class="mv-label">字幕跟读</span><button class="btn btn-sm ' + (read ? 'btn-ghost' : 'btn-primary') + '" data-action="voice-read">' + (read ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
         '<button class="btn btn-ghost btn-sm" data-action="voice-test">' + icon('play') + '试听讲解</button></div>' +
@@ -1132,7 +1138,7 @@
         '<div class="music-row voice-vol-row"><span class="mv-label">音量</span><div class="chips">' +
         VOICE_VOLS.map((v, i) => '<button class="chip' + (Math.abs((V.volume ? V.volume() : 1) - v) < 0.02 ? ' active' : '') + '" data-action="voice-vol" data-val="' + i + '">' + VOICE_VOL_LABEL[i] + '</button>').join('') +
         '</div><span class="vol-now">' + Math.round((V.volume ? V.volume() : 1) * 100) + '%</span></div>' +
-        '<p class="mv-hint">当前讲解人：' + esc(V.personaName ? V.personaName() : '温柔女声') + ' · ' + (V.native && V.native() ? '正在使用系统原生语音' : '只用系统普通话配音') + ' · 已隐藏其它语言音色</p>';
+        '<p class="mv-hint">当前讲解人：' + esc(V.personaName ? V.personaName() : '温柔女声') + ' · 声音来源：' + esc(V.engineLabel ? V.engineLabel() : '自动（在线优先）') + ' · 普通话逐字字幕同步</p>';
     }
     return '<div class="card install-card voice-card">' +
       '<span class="ic-badge">' + icon('voice') + '</span>' +
@@ -1557,7 +1563,7 @@
       '<div class="detail-cell" data-spk="feel"><span class="dc-k">' + icon('target') + '该有的感觉</span><p>' + esc(d.feel) + '</p></div>' +
       '<div class="detail-cell warn" data-spk="avoid"><span class="dc-k">' + icon('alert') + '别让这里代偿</span><p>' + esc(d.avoid) + '</p></div>' +
       '</div>' +
-      '<div class="detail-angles" data-spk="angle"><div class="da-head">' + icon('body') + '<span>多角度讲解 · 点一下把上方示范切到该视角（正面看对称 / 仰视看对齐 / 特写盯发力区）</span></div>' +
+      '<div class="detail-angles" data-spk="angle"><div class="da-head">' + icon('body') + '<span>多角度讲解 · 示范会<b>自动轮换视角</b>（每 4.6 秒切一个角度），点下面任意角度可锁定为手动；想恢复自动，点示范卡右上角「自动视角」</span></div>' +
       '<div class="da-grid">' + angles + '</div></div>' +
       '</div>';
   }
@@ -7026,6 +7032,7 @@
         const panel = el.closest('.sheet') || document;
         const card = $('.ex-demo-sec .demo-card', panel) || $('.demo-card', panel);
         if (!card || !window.FitAnim) break;
+        if (window.FitAnim.setAutoIn) window.FitAnim.setAutoIn(panel, false);   /* 手动选视角 → 锁定为手动，想恢复自动再点「自动视角」 */
         window.FitAnim.setViewIn(panel, v);
         syncAngleNotes(panel);
         const r = card.getBoundingClientRect();
@@ -7513,6 +7520,15 @@
       case 'voice-test':
         voiceTestToggle();
         break;
+      case 'voice-engine': {
+        if (!window.FitVoice || !window.FitVoice.setEngine) break;
+        const eid = el.dataset.val || 'auto';
+        window.FitVoice.setEngine(eid);
+        renderView();
+        toast('声音来源：' + window.FitVoice.engineLabel());
+        window.FitVoice.say(eid === 'system' ? '已切到系统语音。' : eid === 'online' ? '已切到仅在线语音，百度女声为你讲解。' : '已切到自动模式，优先用在线语音讲解。');
+        break;
+      }
       case 'voice-persona': {
         if (!window.FitVoice) break;
         const id = el.dataset.val || 'warm';
@@ -7814,6 +7830,12 @@
   }
 
   /* ================= 全局事件 ================= */
+  /* 自动视角切换（anim.js 定时切换后派发 fitfree:demo-view）：只同步「多角度讲解」选中态与讲解词，不打断朗读 */
+  document.addEventListener('fitfree:demo-view', function (e) {
+    if (!e.detail || !e.detail.auto) return;
+    const panel = (e.target && e.target.closest && e.target.closest('.sheet')) || document;
+    syncAngleNotes(panel);
+  });
   document.addEventListener('click', function (e) {
     const t = e.target;
     if (!(t instanceof Element)) return;
@@ -7827,6 +7849,11 @@
     if (t.closest('[data-demo-act="voice"]')) {
       setVoiceRead(!voiceRead());
       return;
+    }
+    /* 自动视角切换（anim.js 内部定时切换后派发）：只同步选中态与讲解词，不打断正在进行的朗读 */
+    if (t.closest && t.closest('.demo-stage')) {
+      const autoPanel = t.closest('.sheet') || document;
+      setTimeout(function () { syncAngleNotes(autoPanel); }, 0);
     }
     /* 示范卡自带的视角按钮（anim.js 内部处理切换）：同步「多角度讲解」列表选中态，并在跟读开启时朗读视角讲解 */
     if (t.closest('[data-demo-act="view"]')) {

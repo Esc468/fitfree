@@ -24,6 +24,7 @@ function check(name, ok, extra) {
 
 /* 可控的语音合成桩：voices 由 window.__seedVoices 决定（默认 3 个普通话 + 1 个英语），记录每次朗读的 text / rate / pitch / voice */
 function stubTTS(seed) {
+  window.__fitForceSystemVoice = true;   /* v4.14：测试走系统语音分支，断言 window.__tts 记录 */
   const log = [];
   window.__tts = log;
   const voices = seed || [

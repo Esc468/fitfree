@@ -22,6 +22,7 @@ function check(name, ok, extra) {
 
 /* 可调速、带计数的 speechSynthesis 桩：endMs 可调（fast=30 / slow=500 / hang=永不回调） */
 function ttsStub(opts) {
+  window.__fitForceSystemVoice = true;   /* v4.14：测试走系统语音分支，断言 window.__tts 记录 */
   const o = opts || {};
   window.__tts = { spoken: [], vols: [], cancels: 0, pauseCalls: 0, resumeCalls: 0 };
   function U(text) { this.text = String(text); this.lang = ''; this.rate = 1; this.pitch = 1; this.volume = 1; this.voice = null; }
@@ -71,7 +72,7 @@ function ttsStub(opts) {
     const items = (arr.match(/['"][^'"]+['"]/g) || []).map((s) => s.slice(1, -1).replace(/^\.\//, ''));
     return { v: vj.version, cache: cache, swVer: ver, items: items, voice: items.indexOf('js/voice.js'), app: (window.FitApp && window.FitApp.version) || '' };
   });
-  check('版本 4.13.0 / SW 缓存名 fitfree-shell-v39', meta.v === '4.13.0' && meta.cache === 'fitfree-shell-v39', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
+  check('版本 4.14.0 / SW 缓存名 fitfree-shell-v40', meta.v === '4.14.0' && meta.cache === 'fitfree-shell-v40', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
   check('SW 预缓存 38 项且包含 js/voice.js / js/motion.js', meta.items.length === 38 && meta.voice > -1 && meta.items.indexOf('js/motion.js') > -1, { n: meta.items.length, voice: meta.voice });
 
   /* ---------- A 语音引擎 API / 音量 / 队列 ---------- */
@@ -140,6 +141,7 @@ function ttsStub(opts) {
   const pN = await browser.newPage();
   await pN.setBypassServiceWorker(true);
   await pN.evaluateOnNewDocument(() => {
+    window.__fitForceSystemVoice = true;   /* v4.14：本页专测原生 TTS 桥，直达系统语音分支 */
     window.__nt = { speaks: [], stops: 0 };
     try { Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }); } catch (e) {}
     window.FitTTS = {

@@ -14,6 +14,7 @@ const OFFICE_IDS = ['seated-toe-raise', 'seated-heel-raise', 'seated-hip-lift', 
 
 /* 注入到页面：可控的语音合成桩，便于断言朗读内容、语速、音色、闪避与逐段高亮 */
 function stubTTS() {
+  window.__fitForceSystemVoice = true;   /* v4.14：测试走系统语音分支，断言 window.__tts 记录 */
   const log = { spoken: [], cancels: 0, pauses: 0, resumes: 0 };
   window.__tts = log;
   const voices = [
@@ -216,7 +217,7 @@ function stubTTS() {
       label: (root.querySelector('.demo-text b') || {}).textContent || ''
     };
   });
-  check('办公室动作（坐姿抬脚尖）：办公椅场景 + 发力区标签 + 字幕正常', seat.id === 'seated-toe-raise' && seat.sceneProps >= 1 && /发力区 · 胫骨前肌|发力区 · /.test(seat.focus) && seat.label.length >= 2, seat);
+  check('办公室动作（坐姿抬脚尖）：办公椅场景 + 发力点标签 + 字幕正常', seat.id === 'seated-toe-raise' && seat.sceneProps >= 1 && /发力点 · 胫骨前肌|发力点 · /.test(seat.focus) && seat.label.length >= 2, seat);
   check('坐姿动作：8 视角（无俯视），讲解同步 8 视角', seat.views === 'side,front,back,iso,low,high,close,mirror' && seat.angles === 'side,front,back,iso,low,high,close,mirror', { views: seat.views, angles: seat.angles });
 
   /* ================= C. 语音讲解（stub TTS）：按讲解稿逐句朗读 + 逐段高亮 ================= */
@@ -300,8 +301,8 @@ function stubTTS() {
     return {
       n: sp.length, said: sp.join(''), first: sp[0] || '',
       label: (root.querySelector('.demo-text b') || {}).textContent || '', sub: (root.querySelector('.demo-text span') || {}).textContent || '',
-      labelSay: window.FitVoice.spoken((root.querySelector('.demo-text b') || {}).textContent || ''),
-      subSay: window.FitVoice.spoken((root.querySelector('.demo-text span') || {}).textContent || ''),
+      labelSay: (window.FitVoice.speakable || window.FitVoice.spoken)((root.querySelector('.demo-text b') || {}).textContent || ''),
+      subSay: (window.FitVoice.speakable || window.FitVoice.spoken)((root.querySelector('.demo-text span') || {}).textContent || ''),
       duck: window.FitMusic.state().duck
     };
   });

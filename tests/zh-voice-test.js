@@ -13,6 +13,7 @@ function check(name, ok, extra) {
   console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' | ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : ''));
 }
 function ttsStub(voices) {
+  window.__fitForceSystemVoice = true;   /* v4.14：测试走系统语音分支，断言 window.__tts 记录 */
   window.__tts = { spoken: [], cancels: 0 };
   const list = voices.map((v) => ({ name: v.name, lang: v.lang, localService: v.local !== false, default: false, voiceURI: v.name }));
   /* 轻量 Utterance：可接收任意对象的 voice（真实浏览器里只接受 SpeechSynthesisVoice） */

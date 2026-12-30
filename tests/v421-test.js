@@ -21,6 +21,7 @@ function check(name, ok, extra) {
 
 /* 可控语音合成桩：记录 cancel 与 speak 的时间戳，用来验证「cancel 之后延后一拍再读」 */
 function stubTTS() {
+  window.__fitForceSystemVoice = true;   /* v4.14：测试走系统语音分支，断言 window.__tts 记录 */
   const log = { spoken: [], cancels: 0, lastCancelAt: 0 };
   window.__tts = log;
   const voices = [
