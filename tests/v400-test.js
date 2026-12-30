@@ -93,11 +93,12 @@ function check(name, ok, extra) {
     out.normReject = M.normalizePose([], 1, 1) === null;
     return out;
   });
-  check('A 体感引擎已加载（v4.0）', eng && eng.version === '4.0', eng && eng.version);
-  check('A 5 个体感项目齐全（深蹲 / 开合跳 / 拳击 / 高抬腿 / 侧平举）', eng.games && eng.games.length === 5
+  check('A 体感引擎已加载（v4.1 起）', eng && (eng.version === '4.1' || eng.version === '4.0'), eng && eng.version);
+  check('A 8 个体感项目齐全（深蹲 / 开合跳 / 拳击 / 高抬腿 / 侧平举 / 扩胸 / 侧腰 / 波比跳）', eng.games && eng.games.length === 8
     && eng.games[0].indexOf('squat|深蹲挑战|40|squat') === 0 && eng.games[1].indexOf('jack|开合跳燃脂|40|jack') === 0
     && eng.games[2].indexOf('jab|拳击快打|40|jab') === 0 && eng.games[3].indexOf('highknee|高抬腿冲刺|30|highknee') === 0
-    && eng.games[4].indexOf('lateral|侧平举塑形|40|lateral') === 0, eng.games);
+    && eng.games[4].indexOf('lateral|侧平举塑形|40|lateral') === 0 && eng.games[5].indexOf('chest|扩胸开合|40|chest') === 0
+    && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0 && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0, eng.games);
   check('A 深蹲规则：3 个标准循环计 3 次、全到底记完美、无丢失', eng.sweeps.squat.count === 3 && eng.sweeps.squat.lost === 0 && eng.sweeps.squat.perfect >= 3, eng.sweeps.squat);
   check('A 开合跳规则：3 个循环计 3 次、无丢失', eng.sweeps.jack.count === 3 && eng.sweeps.jack.lost === 0, eng.sweeps.jack);
   check('A 侧平举规则：3 个循环计 3 次、无丢失', eng.sweeps.lateral.count === 3 && eng.sweeps.lateral.lost === 0, eng.sweeps.lateral);
@@ -139,7 +140,7 @@ function check(name, ok, extra) {
       title: (document.querySelector('.topbar h1') || {}).textContent
     };
   });
-  check('B 体感页：标题 + 舞台 + 5 张项目卡', view.root && view.cards.length === 5 && view.cards.join() === 'squat,jack,jab,highknee,lateral', view.cards);
+  check('B 体感页：标题 + 舞台 + 8 张项目卡', view.root && view.cards.length === 8 && view.cards.join() === 'squat,jack,jab,highknee,lateral,chest,sidebend,burpee', view.cards);
   check('B 4 种体感方式（摄像头骨骼 / 手机体感 / 节奏点按 / 角色示范）', view.modes.join('|') === '摄像头骨骼|手机体感|节奏点按|角色示范', view.modes);
   check('B 默认摄像头模式 + 隐私说明可见 + 待机角色已绘制', view.mode === 'camera' && view.activeMode === '摄像头骨骼' && view.privacy && view.canvas && view.canvas.w > 300 && view.canvas.nonBlank > 500, view.canvas);
   check('B 待机提示引导点击开始', /开始体感训练|摄像头/.test(view.cue || ''), view.cue);

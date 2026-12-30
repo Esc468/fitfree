@@ -26,6 +26,7 @@
   var RECORD_TABLE = 'fitfree_records';
   var LOG_TABLE = 'fitfree_body_logs';
   var ACCESS_TABLE = 'fitfree_access_requests';
+  var BOARD_TABLE = 'fitfree_leaderboard';
   var ACCESS_COLS = 'id, name, channel, contact, note, status, source, created_at, reviewed_at';
   var PROFILE_COLS = 'id, sex, age, height, weight, activity, goal, weekly_goal, diet_goal, quiz, records_cleared_at, updated_at';
   var RECORD_COLS = 'local_id, name, minutes, kcal, work_sec, elapsed_sec, done_at';
@@ -33,6 +34,8 @@
   var RECORD_PULL_LIMIT = 500;
   var RECORD_PUSH_BATCH = 200;
   var LOG_PULL_LIMIT = 400;
+  var BOARD_COLS = 'name, form_score, form_game, form_detail, streak_score, streak_days, week_sessions, total_sessions, updated_at';
+  var BOARD_PULL_LIMIT = 200;
 
   var IS_WEB = /^https?:$/.test(String(global.location && global.location.protocol));
   function originOf(href) { try { return new URL(href).origin; } catch (e) { return ''; } }
@@ -518,6 +521,32 @@
     }).catch(function (err) { throw explainError(err); });
   }
 
+  /* ---------------- 云数据库：排行榜（v4.1）
+     全站榜：所有人可读（含未登录访客）；登录用户只能写自己那一行（owner_id = auth.uid()，RLS 校验）。
+     姿势标准分榜与连续训练分榜共用一行：form_score / streak_score + 说明列。 ---------------- */
+  function pullLeaderboard(limit) {
+    var n = Math.max(1, Math.min(BOARD_PULL_LIMIT, Number(limit) || BOARD_PULL_LIMIT));
+    return db().then(function (d) {
+      return d.from(BOARD_TABLE).select(BOARD_COLS).order('updated_at', { ascending: false }).limit(n);
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      return Array.isArray(r.data) ? r.data : [];
+    }).catch(function (err) { throw explainError(err); });
+  }
+
+  /* 上传 / 更新我的榜单成绩（每位用户一行，按 owner_id 冲突更新；不发送 owner_id） */
+  function pushLeaderboard(row) {
+    var payload = Object.assign({}, row, { updated_at: new Date().toISOString() });
+    return db().then(function (d) {
+      return d.from(BOARD_TABLE).upsert(payload, { onConflict: 'owner_id' }).select('name, form_score, streak_score, updated_at');
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      var rows = Array.isArray(r.data) ? r.data : [];
+      if (!rows.length) throw { kind: 'permission', code: 'rls', message: '排行榜成绩上传失败：当前账号没有写入权限，请重新登录后再试' };
+      return rows[0];
+    }).catch(function (err) { throw explainError(err); });
+  }
+
   /* ---------------- 云端大模型（LLM）：流式生成，无需密钥 ---------------- */
   function llmError(err) {
     if (err && err.name === 'AbortError') return { kind: 'aborted', code: 'aborted', message: '已停止生成' };
@@ -633,6 +662,8 @@
     pullLogs: pullLogs,
     pushLog: pushLog,
     deleteLog: deleteLog,
+    pullLeaderboard: pullLeaderboard,
+    pushLeaderboard: pushLeaderboard,
     /* 大模型 */
     listModels: listModels,
     askAI: askAI,

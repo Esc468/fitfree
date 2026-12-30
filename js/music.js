@@ -1,7 +1,8 @@
 /* ============================================================
    自在练 FitFree · 训练动感音乐（纯 WebAudio 实时合成，零音频文件）
    ------------------------------------------------------------
-   · 6 套风格随课程主题切换：pulse 律动 / drive 电子 / burn 燃脂 / power 力量 / cool 清冷 / chill 舒缓
+   · 8 套风格随课程主题切换：pulse 律动 / drive 电子 / burn 燃脂 / power 力量 / cool 清冷 / chill 舒缓
+     + v4.1 新增 funk 放克 / electro 电音（更有律动感的动感音乐，体感游戏与课程都能用）
    · 新增的 burn / power 专为健身编排：切分贝斯、拍手军鼓、通鼓过门、滚奏推高，动感点卡在发力与动作切换上
    · BPM 由应用按当前动作的节奏传入（matchBpm：让鼓点对齐每次动作）
    · 休息环节自动换到半速层：鼓点变稀、贝斯拉长、加入铺底和弦
@@ -19,16 +20,20 @@
     burn:  { base: 148, root: 40, prog: [0, 2, 3, 5], kick: [0, 4, 8, 12], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], ohat: [2, 6, 10, 14], bass: [0, 2, 4, 5, 8, 10, 12, 14], arp: [0, 3, 6, 8, 11, 14], lead: [0, 4, 8, 12], wave: 'square', clap: [4, 12], roll: true, stab: [2, 6, 10, 14], sub: true },
     power: { base: 120, root: 41, prog: [0, 0, -2, -4], kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], ohat: [], bass: [0, 3, 6, 8, 11, 14], arp: [0, 4, 8, 12], lead: [6, 14], wave: 'sawtooth', clap: [4, 12], tom: [7, 15], fill: true, sub: true },
     cool:  { base: 102, root: 48, prog: [0, -3, -5, -7], kick: [0, 8, 10], snare: [4, 12], hat: [2, 6, 10, 14], ohat: [], bass: [0, 3, 8, 11, 14], arp: [0, 2, 4, 7, 8, 10, 12, 15], lead: [], wave: 'triangle' },
-    chill: { base: 86, root: 50, prog: [0, -2, -4, -5], kick: [0, 10], snare: [], hat: [4, 12], ohat: [], bass: [0, 8], arp: [0, 4, 8, 12], lead: [], wave: 'sine', pad: true }
+    chill: { base: 86, root: 50, prog: [0, -2, -4, -5], kick: [0, 10], snare: [], hat: [4, 12], ohat: [], bass: [0, 8], arp: [0, 4, 8, 12], lead: [], wave: 'sine', pad: true },
+    funk:  { base: 112, root: 45, prog: [0, 3, -2, 5], kick: [0, 3, 8, 10], snare: [4, 12], hat: [0, 2, 3, 6, 8, 10, 11, 14], ohat: [6, 14], bass: [0, 2, 3, 5, 6, 8, 10, 11, 13, 14], arp: [1, 4, 7, 9, 12, 15], lead: [4, 12], wave: 'sawtooth', clap: [12], stab: [3, 7, 11], sub: true },
+    electro: { base: 132, root: 40, prog: [0, 0, 3, 5], kick: [0, 4, 8, 12], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], ohat: [2, 6, 10, 14], bass: [0, 2, 4, 6, 7, 8, 10, 12, 14], arp: [0, 2, 5, 7, 10, 12, 15], lead: [0, 3, 6, 9, 12, 15], wave: 'square', clap: [4, 12], roll: true, stab: [0, 4, 8, 12], fill: true, sub: true }
   };
-  const STYLE_NAMES = { pulse: '律动', drive: '电子', burn: '燃脂', power: '力量', cool: '清冷', chill: '舒缓' };
+  const STYLE_NAMES = { pulse: '律动', drive: '电子', burn: '燃脂', power: '力量', cool: '清冷', chill: '舒缓', funk: '放克', electro: '电音' };
   const STYLE_DESC = {
     pulse: '四拍律动：底鼓 + 沙锤，最适合大多数力量与塑形课',
     drive: '电子舞曲：更密的踩镲与更快的拍子，配 HIIT / 燃脂',
     burn: '燃脂 HIIT：高速四拍 + 切分贝斯 + 拍手军鼓 + 小节滚奏，动感点卡在冲刺与间歇',
     power: '力量抗阻：厚重底鼓 + 拍手军鼓 + 通鼓过门 + 重音和弦，配哑铃与增肌塑形',
     cool: '清冷电子：鼓点稀疏、音色干净，配入门与核心',
-    chill: '舒缓氛围：只有轻鼓点与铺底和弦，配拉伸与办公室轻练'
+    chill: '舒缓氛围：只有轻鼓点与铺底和弦，配拉伸与办公室轻练',
+    funk: '放克律动：切分底鼓 + 拍手军鼓 + 跳跃贝斯，动感不吵，配体感游戏与塑形',
+    electro: '电音派对：132 BPM 四拍 + 离拍踩镲 + 合成主音 + 小节滚奏，体感游戏最带劲'
   };
   const CHORD = [0, 3, 7, 10];   /* 小七和弦：根音 / 小三度 / 五度 / 小七度 */
   const MOOD_STYLE = { lime: 'pulse', teal: 'chill', amber: 'power', flame: 'burn', pink: 'power', cyan: 'cool', indigo: 'chill', violet: 'chill' };

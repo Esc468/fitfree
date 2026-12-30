@@ -1,6 +1,8 @@
 /* ============================================================
-   自在练 FitFree · 体感健身引擎（v4.0）
-   - FitMotion.GAMES      体感项目：深蹲 / 开合跳 / 拳击快打 / 高抬腿 / 侧平举
+   自在练 FitFree · 体感健身引擎（v4.1）
+   - FitMotion.GAMES      体感项目：深蹲 / 开合跳 / 拳击快打 / 高抬腿 / 侧平举 /
+                          扩胸开合 / 侧腰拉伸 / 波比跳挑战（共 8 个）
+   - FitMotion.createMirror 动态指导图「体感跟练」：摄像头骨骼实时驱动角色镜像（不计数）
    - FitMotion.Rules      纯逻辑动作判定：COCO-17 关键点 → 次数 / 质量 / 提示
    - FitMotion.createGame 一场体感训练：倒计时 → 计时 → 姿态来源（摄像头 AI 骨骼 / 手机加速度 /
                           节奏点按 / 角色示范）→ 画布角色实时镜像 → 结算
@@ -28,7 +30,16 @@
       tips: ['大腿尽量抬到与地面平行', '上身保持直立，不要后仰', '前脚掌落地，保持轻快节奏'] },
     { id: 'lateral', name: '侧平举塑形', rule: 'lateral', sec: 40, kcal: 4.5, icon: 'dumbbell', target: '平举次数',
       desc: '双臂从体侧抬到与肩同高，停一拍再慢慢放下，练肩部线条与体态。',
-      tips: ['手肘微屈但不要弯太多', '抬到与肩同高即可，不要耸肩', '放下时控制速度，别甩手臂'] }
+      tips: ['手肘微屈但不要弯太多', '抬到与肩同高即可，不要耸肩', '放下时控制速度，别甩手臂'] },
+    { id: 'chest', name: '扩胸开合', rule: 'chest', sec: 40, kcal: 4.2, icon: 'heart', target: '开合次数',
+      desc: '双臂在胸前合拢再向两侧水平打开到与肩同高，像做扩胸运动，打开时肩背发力。',
+      tips: ['打开时手臂与肩同高，不要耸肩', '合拢时双手在胸前靠近', '打开呼气、合拢吸气，节奏均匀'] },
+    { id: 'sidebend', name: '侧腰拉伸', rule: 'sidebend', sec: 40, kcal: 3.2, icon: 'stretch', target: '侧弯次数',
+      desc: '一只手叉腰、另一只手举过头顶，身体向一侧弯下去再回到中间，左右交替拉伸侧腰。',
+      tips: ['骨盆保持稳定，不要跟着歪', '侧弯时身体不要前倾或后仰', '回到中间再换另一侧，动作放慢'] },
+    { id: 'burpee', name: '波比跳挑战', rule: 'burpee', sec: 30, kcal: 9.5, icon: 'flame', target: '蹲起次数',
+      desc: '原地简化波比跳：下蹲到底，再站起并双臂举过头顶算一次，全身燃脂的高效动作。',
+      tips: ['下蹲时膝盖跟着脚尖，不要内扣', '站起时双臂伸直举过头顶', '节奏量力而行，累了先放慢'] }
   ];
 
   function gameById(id) {
@@ -179,6 +190,90 @@
         }
         return out;
       }
+    },
+    /* 扩胸开合：双臂在胸前合拢 ↔ 向两侧水平打开到与肩同高（展开宽度按肩宽比较） */
+    chest: {
+      init: function () { return { phase: 'close', last: 0, wide: false }; },
+      step: function (pose, st, now) {
+        var lsh = pt(pose, 5), rsh = pt(pose, 6), lwr = pt(pose, 9), rwr = pt(pose, 10);
+        if (!lsh || !rsh || !lwr || !rwr) return { lost: true };
+        var shw = Math.abs(rsh.x - lsh.x);
+        if (shw < 0.04) return { lost: true };
+        var spread = Math.abs(rwr.x - lwr.x) / shw;
+        var level = Math.abs(lwr.y - lsh.y) < 0.11 && Math.abs(rwr.y - rsh.y) < 0.11;
+        var open = level && spread > 1.75;
+        var wide = level && spread > 2.3;
+        var close = spread < 0.92 && lwr.y > lsh.y - 0.04 && rwr.y > rsh.y - 0.04;
+        var out = { pct: open ? 1 : Math.max(0, Math.min(1, (spread - 0.9) / 0.9)) };
+        if (st.phase === 'close') {
+          if (open) { st.phase = 'open'; st.wide = wide; }
+          else if (spread > 1.25 && !level) out.cue = '双臂抬到与肩同高再打开';
+        } else {
+          if (wide) st.wide = true;
+          if (close) {
+            if (now - st.last >= 260) { out.count = 1; out.quality = st.wide ? 'perfect' : 'good'; st.last = now; }
+            st.phase = 'close';
+          } else if (!open) out.cue = '向两侧打开到与肩同高，再慢慢合拢';
+        }
+        return out;
+      }
+    },
+    /* 侧腰拉伸：双肩连线相对水平面倾斜（髋部保持水平）超过阈值算一次侧弯，回到中间才能再计 */
+    sidebend: {
+      init: function () { return { phase: 'up', last: 0, peak: 0 }; },
+      step: function (pose, st, now) {
+        var lsh = pt(pose, 5), rsh = pt(pose, 6), lhp = pt(pose, 11), rhp = pt(pose, 12);
+        if (!lsh || !rsh) return { lost: true };
+        var dx = rsh.x - lsh.x, dy = rsh.y - lsh.y;
+        if (Math.abs(dx) < 0.05) return { lost: true };
+        var tilt = Math.atan2(dy, dx) * 180 / Math.PI;   /* 右肩下沉为正：向右侧弯 */
+        var levelHip = !lhp || !rhp || Math.abs(rhp.y - lhp.y) < 0.1;
+        var at = Math.abs(tilt);
+        var out = { pct: Math.min(1, at / 28) };
+        if (st.phase === 'up') {
+          if (at >= 15 && levelHip) { st.phase = 'bent'; st.peak = at; }
+          else if (at >= 7) out.cue = '再往侧面弯一点，感受侧腰拉伸';
+        } else {
+          if (at > st.peak) st.peak = at;
+          if (!levelHip) out.cue = '骨盆稳住，不要跟着身体歪';
+          if (at <= 6) {
+            if (now - st.last >= 300) { out.count = 1; out.quality = st.peak >= 24 ? 'perfect' : 'good'; st.last = now; }
+            st.phase = 'up'; st.peak = 0;
+          } else if (at < 12) {
+            out.cue = '慢慢回到中间，再换另一侧';
+          }
+        }
+        return out;
+      }
+    },
+    /* 波比跳（原地简化）：下蹲到底（膝角 < 118°）→ 站直并把双臂举过头顶算一次 */
+    burpee: {
+      init: function () { return { phase: 'up', last: 0, deep: false }; },
+      step: function (pose, st, now) {
+        var l = angle(pt(pose, 11), pt(pose, 13), pt(pose, 15));
+        var r = angle(pt(pose, 12), pt(pose, 14), pt(pose, 16));
+        var k = avg(l, r);
+        var lsh = pt(pose, 5), rsh = pt(pose, 6), lwr = pt(pose, 9), rwr = pt(pose, 10);
+        if (k === null || !lsh || !rsh || !lwr || !rwr) return { lost: true };
+        var up = k > 152;
+        var armsUp = lwr.y < lsh.y - 0.03 && rwr.y < rsh.y - 0.03;
+        var out = { pct: Math.min(1, Math.max(0, (165 - k) / 55)) };
+        if (st.phase === 'up') {
+          if (k < 118) { st.phase = 'down'; st.deep = false; }
+          else if (k < 140) out.cue = '再蹲低一点，蹲到大腿接近水平';
+        } else {
+          if (k < 105) st.deep = true;
+          if (up && armsUp) {
+            if (now - st.last >= 320) { out.count = 1; out.quality = st.deep ? 'perfect' : 'good'; st.last = now; }
+            st.phase = 'up'; st.deep = false;
+          } else if (up && !armsUp) {
+            out.cue = '站起同时双臂举过头顶才算一次';
+          } else if (!up && !st.deep) {
+            out.cue = '蹲到底再起身，别只弯一点';
+          }
+        }
+        return out;
+      }
     }
   };
 
@@ -243,6 +338,41 @@
       p[10].x = 0.59 + (0.04 + 0.17 * c); p[10].y = 0.31 + 0.17 - 0.17 * c;
       p[7].x = 0.41 - (0.02 + 0.085 * c); p[7].y = 0.31 + 0.135 - 0.135 * c;
       p[8].x = 0.59 + (0.02 + 0.085 * c); p[8].y = 0.31 + 0.135 - 0.135 * c;
+    } else if (rule === 'chest') {
+      /* 合拢（0）：双手在胸前靠近；打开（1）：双臂向两侧平举到与肩同高（展开约为肩宽 2.6 倍） */
+      var lx = lerp(0.465, 0.22, c), rx = lerp(0.535, 0.78, c);
+      var wy = lerp(0.37, 0.305, c);
+      p[9].x = lx; p[9].y = wy; p[10].x = rx; p[10].y = wy;
+      p[7].x = lerp(0.435, 0.33, c); p[7].y = lerp(0.42, 0.335, c);
+      p[8].x = lerp(0.565, 0.67, c); p[8].y = lerp(0.42, 0.335, c);
+    } else if (rule === 'sidebend') {
+      /* 侧弯：s = +1 向右弯（右肩下沉），alt 为 1 时向左弯 */
+      var sg = alt ? -1 : 1;
+      p[6].y += 0.06 * c * sg; p[6].x += 0.025 * c * sg;
+      p[5].y -= 0.06 * c * sg; p[5].x += 0.025 * c * sg;
+      p[0].x += 0.075 * c * sg; p[0].y += 0.012 * c;
+      p[3].x += 0.06 * c * sg; p[4].x += 0.06 * c * sg;
+      /* 上方手臂举过头顶画弧，下方手臂沿体侧下滑 */
+      var upW = sg > 0 ? 9 : 10, loW = sg > 0 ? 10 : 9, upE = sg > 0 ? 7 : 8, loE = sg > 0 ? 8 : 7;
+      p[upW].x = 0.5 + sg * 0.02 + sg * 0.21 * c; p[upW].y = 0.56 - 0.47 * c;
+      p[upE].x = 0.5 + sg * 0.05 * c; p[upE].y = 0.40 - 0.12 * c;
+      p[loW].x = 0.65 + sg * 0.115 * c; p[loW].y = 0.56 + 0.15 * c;
+      p[loE].x = 0.64 + sg * 0.06 * c; p[loE].y = 0.44 + 0.07 * c;
+    } else if (rule === 'burpee') {
+      /* 站立举臂（0）↔ 深蹲（1）：下蹲时重心下降、双臂放低，起身还原并双臂举过头顶 */
+      var down = c, drop2 = 0.202 * down;
+      p[11].y += drop2; p[12].y += drop2;
+      p[5].y += drop2 * 0.92; p[6].y += drop2 * 0.92;
+      p[7].y += drop2 * 0.92; p[8].y += drop2 * 0.92;
+      p[9].y += drop2 * 0.92; p[10].y += drop2 * 0.92;
+      p[0].y += 0.03 * down; p[3].y += 0.03 * down; p[4].y += 0.03 * down;
+      p[13].y += 0.01 * down; p[14].y += 0.01 * down;
+      p[13].x = 0.44 - 0.045 * down; p[14].x = 0.56 + 0.045 * down;
+      /* 手臂：站立时竖直上举，蹲下时向前下方放下 */
+      p[9].x = lerp(0.345, 0.36, down); p[9].y = lerp(0.075, 0.555, down);
+      p[10].x = lerp(0.655, 0.64, down); p[10].y = lerp(0.075, 0.555, down);
+      p[7].x = lerp(0.375, 0.375, down); p[7].y = lerp(0.19, 0.43, down);
+      p[8].x = lerp(0.625, 0.625, down); p[8].y = lerp(0.19, 0.43, down);
     }
     return p;
   }
@@ -515,7 +645,7 @@
     var onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : function () {};
 
     var S = {
-      game: game, mode: mode, phase: 'idle', count: 0, score: 0, combo: 0, bestCombo: 0, maxMult: 1,
+      game: game, mode: mode, phase: 'idle', count: 0, perfect: 0, score: 0, combo: 0, bestCombo: 0, maxMult: 1,
       left: total, cd: cdLen, startAt: 0, rule: RULES[game.rule].init(), smooth: null, rawPose: null,
       detectedAt: 0, detectAt: 0, detecting: false, detector: null, stream: null,
       cue: '', cueUntil: 0, amp: 0, cycle: 0, pulseCount: 0, demoAcc: 0, lastTick: 0, lastHud: '',
@@ -526,7 +656,7 @@
     function award(q, n, now) {
       n = n || 1;
       for (var i = 0; i < n; i++) {
-        S.count++; S.combo++;
+        S.count++; if (q === 'perfect') S.perfect++; S.combo++;
         if (S.combo > S.bestCombo) S.bestCombo = S.combo;
         var mult = S.combo >= 12 ? 3 : S.combo >= 6 ? 2 : S.combo >= 3 ? 1.5 : 1;
         if (mult > S.maxMult) S.maxMult = mult;
@@ -718,7 +848,7 @@
       var kcal = Math.round(game.kcal * 3.5 * weight / 200 * (elapsed / 60) * 10) / 10;
       var res = {
         game: game.id, name: game.name, mode: mode, demo: mode === 'demo',
-        count: S.count, score: S.score, bestCombo: S.bestCombo, mult: S.maxMult,
+        count: S.count, perfect: S.perfect, score: S.score, bestCombo: S.bestCombo, mult: S.maxMult,
         duration: Math.round(elapsed), kcal: kcal, repsPerMin: Math.round(S.count / elapsed * 60)
       };
       stop(true);
@@ -729,7 +859,7 @@
     function start() {
       if (S.running) return;
       S.running = true; S.phase = 'countdown'; S.cd = cdLen; S.lastTick = 0; S.left = total;
-      S.count = 0; S.score = 0; S.combo = 0; S.bestCombo = 0; S.maxMult = 1;
+      S.count = 0; S.perfect = 0; S.score = 0; S.combo = 0; S.bestCombo = 0; S.maxMult = 1;
       S.rule = RULES[game.rule].init(); S.smooth = null; S.rawPose = null; S.detectedAt = 0;
       S.cue = ''; S.cueUntil = 0; S.amp = 0; S.cycle = 0; S.pulseCount = 0; S.demoAcc = 0;
       S.sensorBase = undefined; S.lastShake = 0; S.startAt = 0; S.lastHud = '';
@@ -758,7 +888,145 @@
       finish: function () { finish(nowMs()); },
       pulse: function () { pulse(nowMs()); },
       injectPose: function (pose) { feedPose(pose, nowMs()); },
-      getState: function () { return { phase: S.phase, count: S.count, score: S.score, combo: S.combo, left: S.left, mode: mode, live: !!S.rawPose }; }
+      getState: function () { return { phase: S.phase, count: S.count, perfect: S.perfect, score: S.score, combo: S.combo, left: S.left, mode: mode, live: !!S.rawPose }; }
+    };
+    return controller;
+  }
+
+  /* ============================================================
+     体感跟练镜像（动态指导图的「体感跟练」）：摄像头骨骼实时驱动角色，不计数
+     opts: { canvas, video, onStatus, onError, onLive }
+     ============================================================ */
+  function drawMirrorFrame(ctx, W, H, M, now) {
+    var C = M.colors || readColors();
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0b1116'); g.addColorStop(1, '#070a0d');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1;
+    var step = Math.max(26, W / 16);
+    for (var x = step; x < W; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (var y = step; y < H; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    var rg = ctx.createRadialGradient(W / 2, H * 0.48, 8, W / 2, H * 0.48, W * 0.52);
+    rg.addColorStop(0, hexA(C.accent, 0.13)); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.strokeStyle = hexA(C.accent, 0.2); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(W / 2, H * 0.94, W * 0.26, H * 0.045, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    var live = !!(M.rawPose && now - M.detectedAt < 1300);
+    if (live) {
+      drawFigure(ctx, W, H, M.rawPose, C, {});
+    } else {
+      /* 待机：角色轻轻呼吸起伏（轻微下蹲），提示等待摄像头里的你 */
+      var br = 0.05 + 0.07 * (1 + Math.sin((now || 0) / 620)) / 2;
+      drawFigure(ctx, W, H, demoPose('squat', 1, 0), C, { ghost: true });
+      drawFigure(ctx, W, H, demoPose('squat', 0.1 + br, 0), C, {});
+    }
+  }
+
+  function createMirror(opts) {
+    opts = opts || {};
+    var canvas = opts.canvas || null, video = opts.video || null;
+    var onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : function () {};
+    var onError = typeof opts.onError === 'function' ? opts.onError : function () {};
+    var onLive = typeof opts.onLive === 'function' ? opts.onLive : function () {};
+    var M = {
+      running: false, phase: 'idle', rawPose: null, smooth: null, detectedAt: 0, detectAt: 0,
+      detecting: false, detector: null, stream: null, colors: null, colorsAt: 0, raf: 0, live: false
+    };
+    function paint(now) {
+      var ctx = canvas && canvas.getContext && canvas.getContext('2d');
+      if (!ctx) return;
+      var box = fitCanvas(canvas);
+      if (!box.w || !box.h) return;
+      if (!M.colors || now - M.colorsAt > 1000) { M.colors = readColors(); M.colorsAt = now; }
+      ctx.setTransform(box.dpr, 0, 0, box.dpr, 0, 0);
+      drawMirrorFrame(ctx, box.w, box.h, M, now);
+    }
+    function feed(pose, now) {
+      if (!pose) return;
+      M.smooth = smoothPose(M.smooth, pose);
+      M.rawPose = M.smooth;
+      M.detectedAt = now;
+      if (!M.live) { M.live = true; onLive(true); onStatus('已识别到你的动作：角色正在实时镜像'); }
+    }
+    function detectOnce(now) {
+      var vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 480;
+      var p;
+      try { p = M.detector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false }); }
+      catch (e) { M.detecting = false; return; }
+      Promise.resolve(p).then(function (list) {
+        M.detecting = false;
+        var kp = list && list[0] && list[0].keypoints;
+        var pose = kp ? normalizePose(kp, vw, vh) : null;
+        if (pose) feed(pose, now);
+      }).catch(function () { M.detecting = false; });
+    }
+    function frame(ts) {
+      if (!M.running) return;
+      var now = ts || nowMs();
+      if (M.detector && video && video.readyState >= 2 && now - M.detectAt > 66 && !M.detecting) {
+        M.detectAt = now; M.detecting = true; detectOnce(now);
+      }
+      if (canvas) paint(now);
+      if (M.live && M.rawPose && now - M.detectedAt > 1400) { M.live = false; onLive(false); onStatus('没看到你：请站到镜头前，让全身入镜'); }
+      M.raf = requestAnimationFrame(frame);
+    }
+    function fail(kind) {
+      var msg = '摄像头启动失败';
+      if (kind === 'permission') msg = '没有拿到摄像头权限：请在地址栏允许摄像头后重试，或切回「原版动态」。';
+      else if (kind === 'model') msg = '动作识别引擎加载失败（首次需要联网加载）：可以先切回「原版动态」。';
+      else if (kind === 'nocamera') msg = '当前环境无法使用摄像头（需要通过 HTTPS 或 localhost 打开，且设备有摄像头），可切回「原版动态」。';
+      stop();
+      try { paint(nowMs()); } catch (e) { /* 保留一帧待机角色 */ }
+      onError(msg);
+    }
+    function initCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('nocamera'); return; }
+      onStatus('正在请求摄像头权限…');
+      var p;
+      try { p = navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); }
+      catch (e) { fail('nocamera'); return; }
+      p.then(function (stream) {
+        if (!M.running) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return; }
+        M.stream = stream;
+        if (video) {
+          video.srcObject = stream; video.muted = true; video.setAttribute('playsinline', '');
+          var pr = video.play(); if (pr && pr.catch) pr.catch(function () {});
+        }
+        onStatus('正在加载动作识别引擎（首次约 3–5 MB，之后走缓存）…');
+        return ensureModel();
+      }).then(function (det) {
+        if (!det || !M.running) return;
+        M.detector = det;
+        onStatus('已就绪：让全身进入画面，角色会跟着你的动作动');
+      }).catch(function (err) {
+        if (!M.running) return;
+        var name = (err && (err.name || err.message)) || '';
+        if (/NotAllowed|Permission|SecurityError/i.test(name)) fail('permission');
+        else if (/NotFound|Devices|Overconstrained/i.test(name)) fail('nocamera');
+        else fail('model');
+      });
+    }
+    function start() {
+      if (M.running) return;
+      M.running = true; M.phase = 'waiting'; M.live = false; M.rawPose = null; M.smooth = null; M.detectedAt = 0;
+      FitMotion.mirror = controller;
+      paint(nowMs());
+      M.raf = requestAnimationFrame(frame);
+      initCamera();
+    }
+    function stop() {
+      M.running = false;
+      if (M.raf) { try { cancelAnimationFrame(M.raf); } catch (e) {} M.raf = 0; }
+      if (M.stream) { try { M.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} M.stream = null; }
+      if (video) { try { video.srcObject = null; } catch (e) {} }
+      if (FitMotion.mirror === controller) FitMotion.mirror = null;
+    }
+    var controller = {
+      start: start, stop: stop,
+      injectPose: function (pose) { feed(pose, nowMs()); },
+      getState: function () { return { running: M.running, live: M.live, hasPose: !!M.rawPose }; }
     };
     return controller;
   }
@@ -789,7 +1057,7 @@
   }
 
   var FitMotion = {
-    version: '4.0',
+    version: '4.1',
     GAMES: GAMES,
     KP: KP,
     RULES: RULES,
@@ -799,11 +1067,13 @@
     normalizePose: normalizePose,
     smoothPose: smoothPose,
     createGame: createGame,
+    createMirror: createMirror,
     preview: preview,
     capabilities: capabilities,
     ensureModel: ensureModel,
     countdown: 3,
-    active: null
+    active: null,
+    mirror: null
   };
   if (typeof window !== 'undefined') window.FitMotion = FitMotion;
 })();

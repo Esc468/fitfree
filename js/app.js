@@ -115,7 +115,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.0.0';
+  const APP_VERSION = '4.1.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -167,7 +167,11 @@
     clarity: false,
     /* 体感健身（v4.0）：体感方式 camera 摄像头骨骼 / sensor 手机体感 / tap 节奏点按 / demo 角色示范；各项目最佳次数 */
     motionMode: 'camera',
-    motionBest: {}
+    motionBest: {},
+    /* v4.1：动态指导图显示方式 anim 原版动态 / motion 体感跟练；体感姿势标准分最佳；排行榜昵称 */
+    guideMode: 'anim',
+    motionForm: null,
+    nickname: ''
   };
 
   /* ================= 配色模板（六套主题） =================
@@ -284,6 +288,11 @@
         Object.keys(data.motionBest).forEach(function (k) { if (typeof data.motionBest[k] === 'number' && data.motionBest[k] >= 0) mb[k] = Math.round(data.motionBest[k]); });
         state.motionBest = mb;
       }
+      if (data.guideMode === 'anim' || data.guideMode === 'motion') state.guideMode = data.guideMode;
+      if (data.motionForm && typeof data.motionForm === 'object' && typeof data.motionForm.score === 'number') {
+        state.motionForm = { score: Math.max(0, Math.min(100, Math.round(data.motionForm.score))), game: String(data.motionForm.game || ''), gameName: String(data.motionForm.gameName || ''), count: Math.round(Number(data.motionForm.count) || 0), perfect: Math.round(Number(data.motionForm.perfect) || 0), at: Number(data.motionForm.at) || 0 };
+      }
+      if (typeof data.nickname === 'string') state.nickname = data.nickname.slice(0, 12);
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -296,7 +305,8 @@
         dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat,
         lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip,
         tv: state.tv, combo: state.combo, clarity: !!state.clarity,
-        motionMode: state.motionMode, motionBest: state.motionBest
+        motionMode: state.motionMode, motionBest: state.motionBest,
+        guideMode: state.guideMode, motionForm: state.motionForm, nickname: state.nickname
       }));
     } catch (err) { /* ignore */ }
   }
@@ -405,7 +415,8 @@
   const MUSIC_VOL_LABEL = ['轻', '中', '强'];
   const MUSIC_STYLE_OPTS = [
     { key: '', label: '自动' }, { key: 'pulse', label: '律动' }, { key: 'drive', label: '电子' }, { key: 'burn', label: '燃脂' },
-    { key: 'power', label: '力量' }, { key: 'cool', label: '清冷' }, { key: 'chill', label: '舒缓' }
+    { key: 'power', label: '力量' }, { key: 'cool', label: '清冷' }, { key: 'chill', label: '舒缓' },
+    { key: 'funk', label: '放克' }, { key: 'electro', label: '电音' }
   ];
   try {
     if (localStorage.getItem(STORE_KEY + ':music') === '0') MUSIC.on = false;
@@ -858,7 +869,7 @@
     return '<div class="card install-card music-card">' +
       '<span class="ic-badge">' + icon('music') + '</span>' +
       '<div class="ic-main"><b>训练音乐 · 节奏跟着动作走</b>' +
-      '<p>跟练时自动配乐：BPM 按当前动作的节奏对齐（例如「下放 2 秒 · 推起 1 秒」约 120 BPM），休息环节自动放慢并加铺底。六种风格可自选，也可交给课程主题自动切换（HIIT 用燃脂拍、哑铃抗阻用力量拍）。当前：' + esc(curName) + '。</p>' +
+      '<p>跟练时自动配乐：BPM 按当前动作的节奏对齐（例如「下放 2 秒 · 推起 1 秒」约 120 BPM），休息环节自动放慢并加铺底。八种风格可自选，也可交给课程主题自动切换（HIIT 用燃脂拍、哑铃抗阻用力量拍）。新增动感风格「放克」「电音」：切分律动与 132 BPM 电音，体感游戏和塑形课最带劲。当前：' + esc(curName) + '。</p>' +
       '<p class="music-ctl-hint">控制方式：手机锁屏 / 通知栏的媒体卡片、耳机线控、电脑媒体键都能播放·暂停、切风格（上一首 / 下一首）、跳环节（快进 / 快退）；电脑上跟练时也可按空格暂停、M 开关音乐、[ 和 ] 换风格。</p>' +
       '<div class="music-row"><span class="mv-label">风格</span><div class="chips">' + styleChips + '</div></div>' +
       '<div class="music-row"><span class="mv-label">开关</span><button class="btn btn-sm ' + (MUSIC.on ? 'btn-ghost' : 'btn-primary') + '" data-action="music-toggle">' + (MUSIC.on ? '已开启 · 点此关闭' : '已关闭 · 点此开启') + '</button>' +
@@ -1218,6 +1229,76 @@
   /** 重新挂载某个容器内的所有示范实例（弹层 / 播放器 / 主视图互不干扰） */
   function mountDemos(root) {
     if (root && window.FitAnim) window.FitAnim.mountAll(root);
+    decorateDemoCards(root);
+    applyGuideModeClass();
+  }
+
+  /* ---------- 动态指导图显示方式：原版动态（SVG 示范）/ 体感跟练（摄像头骨骼驱动角色镜像） ---------- */
+  const MIRROR = { ctrl: null, card: null };
+  function applyGuideModeClass() {
+    try { document.documentElement.setAttribute('data-guide', state.guideMode === 'motion' ? 'motion' : 'anim'); } catch (err) { /* ignore */ }
+  }
+  function stopMirror(quiet) {
+    if (MIRROR.ctrl) { try { MIRROR.ctrl.stop(); } catch (err) { /* ignore */ } MIRROR.ctrl = null; }
+    const card = MIRROR.card;
+    MIRROR.card = null;
+    if (card) {
+      card.classList.remove('mirror-live', 'mirror-on');
+      const msg = $('.dm-msg', card), btn = $('.dm-btn', card);
+      if (msg) msg.textContent = '点一下开启摄像头，屏幕里的角色会跟着你的动作动';
+      if (btn) btn.textContent = '开启摄像头跟练';
+    }
+    void quiet;
+  }
+  function startMirror(card) {
+    if (!card || !window.FitMotion || typeof window.FitMotion.createMirror !== 'function') { toast('体感跟练尚未就绪，请刷新后再试'); return; }
+    stopMirror(true);
+    const canvas = $('.demo-mirror canvas', card), video = $('.demo-mirror video', card);
+    const msg = $('.dm-msg', card), btn = $('.dm-btn', card);
+    if (!canvas) return;
+    MIRROR.card = card;
+    card.classList.add('mirror-live'); card.classList.remove('mirror-on');
+    if (btn) btn.textContent = '关闭摄像头';
+    if (msg) msg.textContent = '正在请求摄像头权限…';
+    MIRROR.ctrl = window.FitMotion.createMirror({
+      canvas: canvas, video: video,
+      onStatus: function (t) { const m2 = $('.dm-msg', card); if (m2) m2.textContent = t; },
+      onLive: function (live) { card.classList.toggle('mirror-on', !!live); },
+      onError: function (t) { const m2 = $('.dm-msg', card); if (m2) m2.textContent = t; const b2 = $('.dm-btn', card); if (b2) b2.textContent = '重试开启摄像头'; card.classList.remove('mirror-live', 'mirror-on'); MIRROR.ctrl = null; toast(t); }
+    });
+    MIRROR.ctrl.start();
+  }
+  function applyGuideCard(card, mode) {
+    const m = mode === 'motion' ? 'motion' : 'anim';
+    card.classList.toggle('guide-motion', m === 'motion');
+    $$('.gs-btn', card).forEach(function (b) { const on = b.getAttribute('data-val') === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    if (m !== 'motion' && MIRROR.card === card) stopMirror(true);
+  }
+  /** 给每个已挂载的示范卡加上「原版动态 / 体感跟练」切换与镜像舞台（幂等：已装饰过只同步状态） */
+  function decorateDemoCards(root) {
+    if (!root || !root.querySelectorAll) return;
+    const mode = state.guideMode === 'motion' ? 'motion' : 'anim';
+    $$('.demo-card-wrap[data-demo]', root).forEach(function (card) {
+      if (card.getAttribute('data-guide-deco') === '1') { applyGuideCard(card, mode); return; }
+      const stage = $('.demo-stage', card);
+      if (!stage) return;
+      const sw = document.createElement('span');
+      sw.className = 'guide-switch';
+      sw.setAttribute('role', 'group');
+      sw.setAttribute('aria-label', '动态指导图显示方式');
+      sw.innerHTML = '<button type="button" class="gs-btn" data-action="guide-mode" data-val="anim" aria-pressed="false">原版动态</button>' +
+        '<button type="button" class="gs-btn" data-action="guide-mode" data-val="motion" aria-pressed="false">体感跟练</button>';
+      stage.appendChild(sw);
+      const mirror = document.createElement('div');
+      mirror.className = 'demo-mirror';
+      mirror.innerHTML = '<canvas class="dm-canvas" aria-label="体感跟练镜像"></canvas>' +
+        '<video class="dm-video" playsinline muted autoplay aria-hidden="true"></video>' +
+        '<div class="dm-bar"><span class="dm-msg">点一下开启摄像头，屏幕里的角色会跟着你的动作动</span>' +
+        '<button type="button" class="dm-btn" data-action="mirror-toggle">开启摄像头跟练</button></div>';
+      stage.appendChild(mirror);
+      card.setAttribute('data-guide-deco', '1');
+      applyGuideCard(card, mode);
+    });
   }
   /** 让「多角度讲解」列表的选中态与示范卡当前视角保持一致 */
   function syncAngleNotes(root) {
@@ -2085,8 +2166,9 @@
       '<div><span>得分</span><b>' + r.score + '</b></div>' +
       '<div><span>最高连击</span><b>' + r.bestCombo + ' · ×' + r.mult + '</b></div>' +
       '<div><span>消耗</span><b>' + r.kcal + ' 千卡</b></div>' +
+      (typeof r.formScore === 'number' ? '<div><span>姿势标准分</span><b>' + r.formScore + '</b></div>' : '') +
       '</div>' +
-      '<p class="mr-hint">' + esc(how) + '</p>' +
+      '<p class="mr-hint">' + esc(how) + (r.formNote ? ' ' + esc(r.formNote) : '') + '</p>' +
       '<div class="mr-actions">' +
       '<button type="button" class="btn btn-primary btn-sm" data-action="motion-start" data-id="' + r.game + '">' + icon('rotate') + '再来一次</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-action="motion-close">' + icon('x') + '收起</button>' +
@@ -2148,6 +2230,8 @@
       '</div>' +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；每个动作都有标准幅度虚影提示</div></div></div>' +
       '<div class="motion-grid">' + cards + '</div>' +
+      '<div class="motion-sec-head"><div><h2><span class="dot"></span>排行榜</h2><div class="sec-sub">姿势标准分看动作质量，连续训练分看坚持：每次训练都会更新你的名次</div></div></div>' +
+      '<div id="rank-wrap">' + rankCardHTML() + '</div>' +
       '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b><p>手机放在 2–3 米外，让全身进入画面，光线越亮越准。深蹲蹲到大腿接近水平、开合跳手臂举过头顶、出拳打直都会拿到「完美」加成；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。摄像头模式首次需要联网加载约 3–5 MB 的识别模型（之后走缓存）；没有网络或没有摄像头时，手机体感、节奏点按与角色示范三种模式完全离线可用。</p></div></div>' +
       footNote();
   }
@@ -2159,6 +2243,7 @@
     const gid = MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat';
     window.FitMotion.preview(canvas, gid);
     setMotionText('mo-cue', motionIdleCue());
+    loadRank(false);
   }
   function setMotionText(id, txt) {
     const el = document.getElementById(id);
@@ -2212,7 +2297,25 @@
     const prev = best[r.game] || 0;
     const isBest = !r.demo && r.count > prev;
     if (isBest) { best[r.game] = r.count; saveState(); }
-    MOTION.result = Object.assign({}, r, { best: Math.max(prev, r.count), isBest: isBest });
+    /* v4.1：体感成绩计入训练记录（连续训练分 / 连续打卡天数），并计算本场姿势标准分（至少 5 次动作才计分） */
+    let formNote = '';
+    if (!r.demo && r.count >= 1) {
+      const rec = { id: 'm' + Date.now(), name: r.name + ' · 体感', date: Date.now(), minutes: Math.max(1, Math.round(r.duration / 60)), kcal: Math.max(1, Math.round(r.kcal)), workSec: Math.round(r.duration), elapsedSec: Math.round(r.duration) };
+      state.records.push(rec);
+      cloudPushRecord(rec);
+    }
+    if (!r.demo && r.count >= 5) {
+      const fScore = Math.max(0, Math.min(100, Math.round((r.perfect * 100 + (r.count - r.perfect) * 68) / r.count)));
+      const prevF = state.motionForm && state.motionForm.score ? state.motionForm.score : 0;
+      if (fScore > prevF) state.motionForm = { score: fScore, game: r.game, gameName: r.name, count: r.count, perfect: r.perfect, at: Date.now() };
+      r.formScore = fScore; r.formBest = Math.max(prevF, fScore);
+      formNote = fScore > prevF ? '姿势标准分 ' + fScore + '，刷新了你的最佳！' : '本场姿势标准分 ' + fScore + '（最佳 ' + prevF + '）。';
+    } else if (!r.demo) {
+      formNote = '单场完成 5 次以上动作后会计入姿势标准分与排行榜。';
+    }
+    saveState();
+    if (!r.demo) cloudPushLeaderboard();
+    MOTION.result = Object.assign({}, r, { best: Math.max(prev, r.count), isBest: isBest, formNote: formNote });
     const root = document.getElementById('motion-root'); if (root) root.classList.remove('is-running');
     const el = document.getElementById('mo-result'); if (el) el.innerHTML = motionResultHTML();
     setMotionText('mo-cue', r.demo ? '角色示范完成：可以切到摄像头骨骼模式跟着练' : '训练完成！看看这次的成绩');
@@ -2221,6 +2324,7 @@
     /* 刷新卡片上的最佳成绩（不整体重绘，避免闪动） */
     const card = document.querySelector('.motion-card[data-motion="' + r.game + '"] .mc-best');
     if (card && MOTION.result.best > 0) { card.textContent = '最佳 ' + MOTION.result.best + ' 次'; card.classList.remove('dim'); }
+    if (!r.demo) refreshRankUI();
     toast(r.demo ? '角色示范完成 · 模拟 ' + r.count + ' 次' : '完成 ' + r.name + '：' + r.count + ' 次 · ' + r.score + ' 分' + (isBest ? ' · 新纪录！' : ''));
   }
   function motionFailed(msg) {
@@ -2241,6 +2345,158 @@
       setMotionText('mo-status', motionStatusText(state.motionMode || 'camera'));
       toast('已结束体感训练');
     }
+  }
+
+  /* ================= 排行榜（v4.1）：姿势标准分榜 / 连续训练分榜 =================
+     数据来源：本机成绩（我）+ 内置示范榜样（参考线）+ 云端全站榜（FitCloud.pullLeaderboard，登录后可上传自己的成绩）。
+     · 姿势标准分：单场体感训练（至少 5 次动作）按动作质量折算：完美动作 100 分、普通动作 68 分，取历史最佳。
+     · 连续训练分：连续训练天数 × 100 + 本周训练次数 × 20 + min(累计训练次数, 200) × 5（体感与跟练课程都计入）。 */
+  const RANK = { tab: 'form', cloud: [], status: 'idle', err: '', loadedAt: 0, loading: null };
+  const RANK_BENCH = [
+    { name: '示范 · 阿绿教练', form: 96, game: 'burpee', gameName: '波比跳挑战', count: 18, perfect: 16, streak: 1640, days: 12, week: 5, total: 68 },
+    { name: '示范 · 晨练的阿柚', form: 88, game: 'squat', gameName: '深蹲挑战', count: 22, perfect: 16, streak: 2260, days: 21, week: 4, total: 96 },
+    { name: '示范 · 瑜伽小满', form: 80, game: 'sidebend', gameName: '侧腰拉伸', count: 16, perfect: 8, streak: 1580, days: 15, week: 3, total: 52 },
+    { name: '示范 · 燃脂阿燃', form: 92, game: 'jack', gameName: '开合跳燃脂', count: 30, perfect: 24, streak: 1110, days: 9, week: 6, total: 54 },
+    { name: '示范 · 铁人老周', form: 84, game: 'highknee', gameName: '高抬腿冲刺', count: 26, perfect: 16, streak: 805, days: 6, week: 5, total: 41 },
+    { name: '示范 · 办公室小静', form: 71, game: 'chest', gameName: '扩胸开合', count: 19, perfect: 6, streak: 1025, days: 8, week: 4, total: 33 },
+    { name: '示范 · 夜练阿 K', form: 76, game: 'jab', gameName: '拳击快打', count: 30, perfect: 12, streak: 445, days: 3, week: 3, total: 17 }
+  ];
+  function streakScoreOf(days, week, total) {
+    return Math.round((Number(days) || 0) * 100 + (Number(week) || 0) * 20 + Math.min(Number(total) || 0, 200) * 5);
+  }
+  function rankSelf() {
+    const days = streakDays();
+    const week = weeklyRecords().length;
+    const total = state.records.length;
+    const f = state.motionForm || null;
+    const g = f && f.game ? motionGame(f.game) : null;
+    return {
+      self: true,
+      name: state.nickname || '我',
+      form: f && f.score ? Math.round(f.score) : 0,
+      game: f ? f.game || '' : '',
+      detail: f && f.score ? ((f.gameName || (g && g.name) || '体感训练') + ' · ' + (f.count || 0) + ' 次 · 完美 ' + (f.perfect || 0)) : '完成 5 次以上体感动作后计入',
+      streak: streakScoreOf(days, week, total), days: days, week: week, total: total
+    };
+  }
+  function cloudRankRow(row) {
+    if (!row || typeof row !== 'object') return null;
+    const name = String(row.name || '').slice(0, 16) || '健身达人';
+    return {
+      name: name, cloud: true,
+      form: Math.max(0, Math.min(100, Math.round(Number(row.form_score) || 0))),
+      game: String(row.form_game || ''),
+      detail: String(row.form_detail || ''),
+      streak: Math.max(0, Math.round(Number(row.streak_score) || 0)),
+      days: Math.max(0, Math.round(Number(row.streak_days) || 0)),
+      week: Math.max(0, Math.round(Number(row.week_sessions) || 0)),
+      total: Math.max(0, Math.round(Number(row.total_sessions) || 0)),
+      at: Date.parse(row.updated_at) || 0
+    };
+  }
+  function rankRows(board) {
+    const self = rankSelf();
+    const rows = [];
+    RANK_BENCH.forEach(function (b) { rows.push(Object.assign({}, b, { bench: true })); });
+    RANK.cloud.forEach(function (c) { if (!(CLOUD.user && c.name === self.name)) rows.push(c); });
+    rows.push(self);
+    const key = board === 'streak' ? 'streak' : 'form';
+    rows.sort(function (a, b) {
+      if (key === 'form') return (b.form - a.form) || (b.streak - a.streak) || (b.total - a.total);
+      return (b.streak - a.streak) || (b.form - a.form) || (b.total - a.total);
+    });
+    return rows;
+  }
+  function rankSubText(r, board) {
+    if (board === 'form') {
+      if (r.self) return r.form > 0 ? r.detail : '还没有成绩 · ' + r.detail;
+      return (r.gameName || r.detail || '体感训练') + (r.count ? ' · ' + r.count + ' 次' + (r.perfect != null ? ' · 完美 ' + r.perfect : '') : '');
+    }
+    return '连续 ' + r.days + ' 天 · 本周 ' + r.week + ' 次 · 累计 ' + r.total + ' 次';
+  }
+  function rankRowsHTML(board) {
+    const all = rankRows(board);
+    const ranked = all.map(function (r, i) { return Object.assign({ rank: i + 1 }, r); });
+    const selfRow = ranked.filter(function (r) { return r.self; })[0];
+    let show = ranked.slice(0, 10);
+    if (selfRow && selfRow.rank > 10) show = show.concat([selfRow]);
+    return show.map(function (r) {
+      const val = board === 'form' ? r.form : r.streak;
+      const no = r.rank <= 3 ? ' top' + r.rank : '';
+      const tag = r.self ? (r.name !== '我' ? '<i class="rk-tag me">我</i>' : '') : (r.bench ? '<i class="rk-tag demo">示范</i>' : (r.cloud ? '<i class="rk-tag cloud">全站</i>' : ''));
+      const ava = String(r.name || '我').replace(/^示范 · /, '').trim().charAt(0) || '我';
+      return '<li class="rank-row' + (r.self ? ' me' : '') + (r.rank > 10 ? ' far' : '') + '">' +
+        '<span class="rk-no' + no + '">' + r.rank + '</span>' +
+        '<span class="rk-ava">' + esc(ava) + '</span>' +
+        '<span class="rk-main"><b>' + esc(r.name) + tag + '</b><span>' + esc(rankSubText(r, board)) + '</span></span>' +
+        '<b class="rk-score">' + (val > 0 ? val : '—') + '</b></li>';
+    }).join('');
+  }
+  function rankStateText() {
+    if (RANK.status === 'loading') return '正在刷新全站榜…';
+    if (RANK.status === 'ok') return '全站榜已同步 · 共 ' + (RANK.cloud.length + RANK_BENCH.length) + ' 位（含示范榜样）';
+    if (RANK.status === 'error') return '全站榜暂时连不上，先显示示范榜样与本机成绩，稍后会自动重试';
+    return '本地模式：显示示范榜样与本机成绩；联网并登录后自动进入全站榜';
+  }
+  function rankCardHTML() {
+    const board = RANK.tab === 'streak' ? 'streak' : 'form';
+    const self = rankSelf();
+    const tab = function (k, label, hint) {
+      return '<button type="button" class="rank-tab' + (board === k ? ' on' : '') + '" data-action="rank-tab" data-val="' + k + '">' + label + '<span>' + hint + '</span></button>';
+    };
+    return '<div class="card rank-card" id="rank-card">' +
+      '<div class="rank-head"><div><b>排行榜 · 双榜</b><span class="rank-state" id="rank-state">' + esc(rankStateText()) + '</span></div>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="rank-refresh">' + icon('rotate') + '刷新</button></div>' +
+      '<div class="rank-tabs">' +
+      tab('form', '姿势标准分', '看动作质量') + tab('streak', '连续训练分', '看坚持天数') +
+      '</div>' +
+      '<p class="rank-rule">' + (board === 'form'
+        ? '单场体感训练（至少 5 次动作）里，完美动作记 100 分、普通动作记 68 分，取历史最佳。动作越标准分越高。'
+        : '连续训练分 = 连续训练天数 × 100 + 本周训练次数 × 20 + 累计训练次数（最多 200）× 5；体感训练与跟练课程都计入。') + '</p>' +
+      '<ol class="rank-list">' + rankRowsHTML(board) + '</ol>' +
+      '<div class="rank-me"><span>我的昵称</span><input type="text" id="rank-nick" class="rank-nick" maxlength="12" placeholder="给自己起个昵称" value="' + esc(state.nickname || '') + '">' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="rank-name">保存昵称</button></div>' +
+      '<div class="rank-sum"><span>我的姿势标准分 <b>' + (self.form > 0 ? self.form : '—') + '</b></span><span>我的连续训练分 <b>' + self.streak + '</b></span></div>' +
+      '<p class="rank-hint">' + icon('info') + '<span>' + (CLOUD.user ? '已登录：训练后成绩会自动上传全站榜。' : '未登录也能看榜；登录后才会把你的成绩上传到全站榜。') + '</span></p>' +
+      '</div>';
+  }
+  function refreshRankUI() {
+    const wrap = document.getElementById('rank-wrap');
+    if (wrap) wrap.innerHTML = rankCardHTML();
+  }
+  function loadRank(force) {
+    if (RANK.loading) return RANK.loading;
+    const c = cloud();
+    if (!c || !c.enabled || typeof c.pullLeaderboard !== 'function') { RANK.status = 'local'; RANK.cloud = []; refreshRankUI(); return Promise.resolve(); }
+    if (!force && RANK.status === 'ok' && Date.now() - RANK.loadedAt < 60000) return Promise.resolve();
+    const first = RANK.status !== 'ok';
+    RANK.status = 'loading'; if (first) refreshRankUI();
+    RANK.loading = c.pullLeaderboard(200).then(function (rows) {
+      RANK.cloud = (Array.isArray(rows) ? rows : []).map(cloudRankRow).filter(Boolean);
+      RANK.status = 'ok'; RANK.loadedAt = Date.now(); RANK.err = '';
+    }).catch(function (err) {
+      RANK.status = 'error'; RANK.err = (err && err.message) || '';
+    }).then(function () { RANK.loading = null; refreshRankUI(); });
+    return RANK.loading;
+  }
+  function cloudPushLeaderboard() {
+    const c = cloud();
+    if (!CLOUD.on || !c || !CLOUD.user || typeof c.pushLeaderboard !== 'function') return;
+    const s = rankSelf();
+    let nm = state.nickname || '';
+    if (!nm) {
+      const u = CLOUD.user || {};
+      nm = u.name || (u.email ? String(u.email).split('@')[0] : '') || u.phone || '健身达人';
+    }
+    nm = String(nm).slice(0, 12);
+    c.pushLeaderboard({
+      name: nm,
+      form_score: s.form, form_game: s.game || null, form_detail: s.form ? s.detail : null,
+      streak_score: s.streak, streak_days: s.days, week_sessions: s.week, total_sessions: s.total
+    }).then(function () {
+      RANK.loadedAt = 0;
+      if (state.view === 'motion') loadRank(true);
+    }).catch(function () { /* 离线 / 未登录：下次训练或刷新时再传 */ });
   }
 
   /* ================= 跟练课程 ================= */
@@ -4097,6 +4353,7 @@
   function renderView() {
     const v = $('#view');
     if (!v) return;
+    stopMirror(true);
     if (window.FitAnim) window.FitAnim.destroyIn(v);
     if (state.view === 'tv') v.innerHTML = viewTv();
     else if (state.view === 'home') v.innerHTML = viewHome();
@@ -4122,6 +4379,7 @@
     if (!NAV.filter((n) => n.key === view).length && view !== 'combo') view = 'home';
     if (SPEAK_GUIDE) stopVoiceAll();
     if (typeof MOTION !== 'undefined' && MOTION.session) stopMotion(true);
+    stopMirror(true);
     if (state.tv && view !== 'tv') setTvMode(false, { quiet: true });
     state.view = view;
     state.sheetStack = [];
@@ -5590,6 +5848,40 @@
         const mr = document.getElementById('mo-result'); if (mr) mr.innerHTML = '';
         const c2 = document.getElementById('motion-stage');
         if (c2 && window.FitMotion) window.FitMotion.preview(c2, MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat');
+        break;
+      }
+      /* ---------------- 动态指导图：原版动态 / 体感跟练 ---------------- */
+      case 'guide-mode': {
+        const gm = el.dataset.val === 'motion' ? 'motion' : 'anim';
+        if (state.guideMode === gm) break;
+        state.guideMode = gm; saveState(); applyGuideModeClass();
+        if (gm !== 'motion') stopMirror(true);
+        $$('.demo-card-wrap[data-guide-deco]').forEach(function (c) { applyGuideCard(c, gm); });
+        toast(gm === 'motion' ? '动态指导图：体感跟练 · 开启摄像头后角色跟着你的动作动' : '动态指导图：原版动态示范');
+        break;
+      }
+      case 'mirror-toggle': {
+        const card = el.closest ? el.closest('.demo-card-wrap') : null;
+        if (!card) break;
+        if (MIRROR.card === card && MIRROR.ctrl) stopMirror(false); else startMirror(card);
+        break;
+      }
+      /* ---------------- 排行榜 ---------------- */
+      case 'rank-tab': {
+        const rv = el.dataset.val === 'streak' ? 'streak' : 'form';
+        if (RANK.tab === rv) break;
+        RANK.tab = rv; refreshRankUI();
+        break;
+      }
+      case 'rank-refresh':
+        loadRank(true);
+        toast('正在刷新排行榜…');
+        break;
+      case 'rank-name': {
+        const inp = document.getElementById('rank-nick');
+        const nm = inp ? String(inp.value || '').trim().slice(0, 12) : '';
+        state.nickname = nm; saveState(); refreshRankUI(); cloudPushLeaderboard();
+        toast(nm ? '昵称已保存：' + nm : '已恢复默认昵称「我」');
         break;
       }
       case 'start-ex':
