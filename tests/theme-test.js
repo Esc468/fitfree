@@ -1,4 +1,4 @@
-/* v3.3.1 配色模板端到端验证：
+/* v4.0.0 配色模板端到端验证：
    A 默认模板为活力绿，且 :root 令牌没被破坏
    B 「我的」页出现「配色模板 · 六套换着用」选择卡：六套（活力绿 / 动力蓝 / 护眼色 / 少女粉 / 日光色 / 夜光色），当前项高亮
    C 逐套点击：data-theme、--accent、--bg、meta theme-color、localStorage、toast、active 标记全部对应
