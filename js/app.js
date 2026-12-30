@@ -974,6 +974,7 @@
     syncVoiceUI();
     if (state.view === 'me' && !state.player && !state.sheetStack.length) renderView();
     if (on) {
+      if (window.FitVoice.holdCaptions) window.FitVoice.holdCaptions(1600);   /* 确认语说完前不让字幕朗读把它顶掉 */
       if (voiceAvailable()) window.FitVoice.say('字幕跟读打开了。换到下一步的时候，我会念给你听。');
       toast('语音跟读已开启');
     } else {

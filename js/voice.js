@@ -372,8 +372,12 @@
   }
 
   /* 示范卡字幕变化时的回调（由 anim.js 触发）：仅在「字幕跟读」开启且位于详情弹层 / 跟练播放器时朗读 */
+  /* 刚打开字幕跟读的确认语说完之前，不让示范卡的字幕变化把它打断 */
+  let captionHoldUntil = 0;
+  function holdCaptions(ms) { captionHoldUntil = Date.now() + Math.max(0, Number(ms) || 0); }
   function onCaption(ev) {
     if (!S.read || !available() || document.hidden) return;
+    if (Date.now() < captionHoldUntil) return;
     if (!ev || !ev.inst || !ev.inst.el || !ev.inst.el.closest) return;
     if (!ev.label && !ev.sub) return;
     const inSheet = !!ev.inst.el.closest('.sheet');
@@ -438,6 +442,7 @@
     pause: pause,
     resume: resume,
     onCaption: onCaption,
+    holdCaptions: holdCaptions,
     speaking: function () { return S.speaking; },
     active: active,
     state: function () { return { read: S.read, persona: S.persona, rate: S.rate, speaking: S.speaking, supported: available(), voices: voices().length }; }
