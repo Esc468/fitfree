@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.11.0';
+  const APP_VERSION = '4.12.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -132,6 +132,8 @@
     officeGame: 'pump',
     /* 体态训练 · 颈部舒缓：当前选中的舒缓流程（stiff 落枕 / wind 受风 / desk 低头族 / sleep 睡前） */
     postureCase: 'stiff',
+    coach: 'lan',
+    relaxArea: 'neck',
     bodySide: 'front',
     bodyPart: 'chest',
     bodyDemo: '',
@@ -311,6 +313,8 @@
       if (typeof data.warmSeed === 'number' && data.warmSeed >= 0) state.warmSeed = Math.round(data.warmSeed);
       if (typeof data.officeGame === 'string' && window.FitOffice && window.FitOffice.GAMES.some(function (g) { return g.id === data.officeGame; })) state.officeGame = data.officeGame;
       if (typeof data.postureCase === 'string' && window.FitPosture && window.FitPosture.byId(data.postureCase)) state.postureCase = data.postureCase;
+      if (typeof data.coach === 'string' && window.FitStudio && window.FitStudio.coachById(data.coach)) state.coach = data.coach;
+      if (typeof data.relaxArea === 'string' && window.FitStudio && window.FitStudio.relaxArea(data.relaxArea)) state.relaxArea = data.relaxArea;
     } catch (err) { /* 存储不可用时静默降级 */ }
   }
   function saveState() {
@@ -326,7 +330,7 @@
         motionMode: state.motionMode, motionBest: state.motionBest,
         guideMode: state.guideMode, motionForm: state.motionForm, nickname: state.nickname,
         warmAreas: state.warmAreas, warmMins: state.warmMins, warmSeed: state.warmSeed,
-        officeGame: state.officeGame, postureCase: state.postureCase
+        officeGame: state.officeGame, postureCase: state.postureCase, coach: state.coach, relaxArea: state.relaxArea
       }));
     } catch (err) { /* ignore */ }
   }
@@ -1846,6 +1850,7 @@
     const listHtml = '<div class="sec-head" id="band-list"><div><h2><span class="dot"></span>拉力绳动作</h2><div class="sec-sub">' + list.length + ' 个动作 · 卡片上直接标了阻力等级与训练幅度，点开看逐帧示范与讲解</div></div>' +
       '<button class="sec-link" data-action="nav" data-view="body">在练哪里页看' + icon('arrow-right') + '</button></div>' +
       '<div class="gear-grid">' + list.map(gearCardHTML).join('') + '</div>';
+    const listPlus = studioBandListHTML();
 
     const plans = plan ? '<div class="sec-head"><div><h2><span class="dot"></span>拉力绳跟练</h2><div class="sec-sub">跟着计时器练：' + plan.name + ' · ' + st.sets + ' 个动作 · 约 ' + st.minutes + ' 分钟</div></div>' +
       '<button class="sec-link" data-action="nav" data-view="plans">全部 ' + PLANS.length + ' 套课程' + icon('arrow-right') + '</button></div>' +
@@ -1861,7 +1866,7 @@
       title: greetWord() + '，今天练拉力绳',
       sub: '一条弹力带练全身：先看使用动态讲解，再按轻 / 中 / 重阻力选动作',
       right: '<span class="pill accent">' + icon('band') + list.length + ' 个拉力绳动作 · 阻力 轻 / 中 / 重</span>'
-    }) + installTipHTML() + equipChooserHTML() + hero + guide + levels + listHtml + plans + safety + footNote();
+    }) + installTipHTML() + equipChooserHTML() + hero + guide + levels + listHtml + listPlus + plans + safety + footNote();
   }
 
   /* ================= 首页 · 交互式总览（hub） =================
@@ -2893,6 +2898,8 @@
     else if (top.type === 'plan' && planMap[top.id]) root.innerHTML = planSheetHTML(planMap[top.id]);
     else if (top.type === 'warm' && window.FitWarm && window.FitWarm.byId(top.id)) root.innerHTML = warmSheetHTML(window.FitWarm.byId(top.id));
     else if (top.type === 'posture' && window.FitPosture && window.FitPosture.byId(top.id)) root.innerHTML = postureSheetHTML(window.FitPosture.byId(top.id));
+    else if (top.type === 'studio-warm' && window.FitStudio && window.FitStudio.warmById(top.id)) root.innerHTML = studioWarmSheetHTML(window.FitStudio.warmById(top.id));
+    else if (top.type === 'studio-band' && window.FitStudio && window.FitStudio.bandById(top.id)) root.innerHTML = studioBandSheetHTML(window.FitStudio.bandById(top.id));
     else if (top.type === 'install') root.innerHTML = installGuideSheetHTML();
     else if (top.type === 'login') root.innerHTML = loginSheetHTML();
     else if (top.type === 'apply') root.innerHTML = applySheetHTML();
@@ -3272,7 +3279,7 @@
       right: '<span class="pill accent">' + icon('flame') + '当前器械 · ' + eqName + '</span>'
     }) +
       '<button type="button" class="train-back" data-action="nav" data-view="home">' + icon('arrow-left') + '<span>返回首页</span><small>热身指导</small></button>' +
-      postureEntryHTML() +
+      postureEntryHTML() + studioEntryHTML() +
       '<section class="card warm-ai-card">' +
       '<div class="wac-head"><span class="wac-ico">' + icon('sparkle') + '</span><div><b>AI 定制热身 · 自选部位</b><p>部位可多选：选肩颈 + 腰背就重点活动这两处；不选则按全身安排。时长和器械跟着你的选择走。</p></div></div>' +
       '<div class="warm-row"><span class="warm-row-label">部位</span><div class="chips">' + areaChips + '</div></div>' +
@@ -3283,6 +3290,7 @@
       warmAiResultHTML() + '</section>' +
       '<div class="hub-sec-head"><h2><span class="dot"></span>精选热身套组</h2><span>' + W.ROUTINES.length + ' 套 · 点开看流程</span></div>' +
       '<div class="warm-grid">' + W.ROUTINES.map(warmCardHTML).join('') + '</div>' +
+      studioWarmCardsHTML() +
       '<div class="card warm-tips-card"><b>' + icon('bulb') + '热身小常识</b><ul>' + W.TIPS.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div>' +
       footNote();
   }
@@ -3467,6 +3475,260 @@
     startSession({ title: '颈部舒缓 · ' + f.name, queue: q, rate: 2.6, theme: 'lime', meta: { kind: 'posture', id: f.id } });
   }
 
+  /* ================= 教练跟练 · 拉伸按摩馆 · 专项热身（js/studio.js → window.FitStudio） ================= */
+  function studioEntryHTML() {
+    const S = window.FitStudio;
+    if (!S) return '';
+    const n = S.counts();
+    return '<div class="st-entries">' +
+      '<button type="button" class="st-entry st-coach" data-action="nav" data-view="coach">' +
+        '<span class="ste-ico">' + icon('sparkle') + '</span>' +
+        '<span class="ste-main"><b>教练跟练 · ' + n.coaches + ' 位 AI 教练</b><small>' + n.courses + ' 套带练课：体态修复 / 力量增肌 / 燃脂活力 / 康复拉伸 / 拉力绳塑形 / 睡前安神</small></span>' +
+        '<span class="ste-go">选教练' + icon('arrow-right') + '</span></button>' +
+      '<button type="button" class="st-entry st-relax" data-action="nav" data-view="relax">' +
+        '<span class="ste-ico">' + icon('heart') + '</span>' +
+        '<span class="ste-main"><b>拉伸按摩馆 · ' + n.relaxAreas + ' 个部位</b><small>颈 · 胸 · 腰 · 背 · 大臂 · 小臂 · 腿：' + n.stretch + ' 个拉伸 + ' + n.massage + ' 个自我按摩手法</small></span>' +
+        '<span class="ste-go">去拉伸' + icon('arrow-right') + '</span></button>' +
+      '</div>';
+  }
+
+  /* ---------- 专项热身（徒手完善 / 拉力绳热身 / 哑铃标准动作校准 / 拉伸热身） ---------- */
+  function studioWarmCardsHTML() {
+    const S = window.FitStudio;
+    if (!S) return '';
+    const cards = S.WARM.map(function (r) {
+      const eqName = S.EQUIP_NAME[r.equip] || '徒手';
+      return '<button type="button" class="sw-card tone-' + r.tone + '" data-action="studio-warm-open" data-id="' + r.id + '">' +
+        '<span class="swc-top"><span class="swc-ico">' + icon(r.icon || 'flame') + '</span><span class="swc-eq">' + eqName + '</span><span class="swc-mins">' + icon('timer') + '约 ' + S.warmMins(r) + ' 分钟</span></span>' +
+        '<span class="swc-name">' + r.name + '</span>' +
+        '<span class="swc-sub">' + r.sub + '</span>' +
+        '<span class="swc-foot"><span>' + r.items.length + ' 个动作 · ' + S.warmSec(r) + ' 秒</span><span class="swc-go">看流程' + icon('arrow-right') + '</span></span></button>';
+    }).join('');
+    return '<div class="hub-sec-head sw-head"><h2><span class="dot"></span>专项热身 · 徒手 / 拉力绳 / 哑铃 / 拉伸</h2><span>' + S.WARM.length + ' 套 · 补全关节与标准动作</span></div>' +
+      '<div class="sw-grid">' + cards + '</div>';
+  }
+  function studioWarmSheetHTML(r) {
+    const S = window.FitStudio;
+    const eqName = S.EQUIP_NAME[r.equip] || '徒手';
+    const rows = r.items.map(function (it, i) {
+      const info = S.itemInfo(it.ref || it.ex);
+      if (!info) return '';
+      const cue = it.cue || info.cues[0] || '';
+      const inner = '<span class="ws-no">' + pad2(i + 1) + '</span>' +
+        '<span class="ws-main"><b>' + esc(info.name) + ' <i>' + (Number(it.sec) || 30) + ' 秒</i></b><small>' + esc(cue) + '</small></span>';
+      return '<li>' + (info.exId ? '<button type="button" class="ws-btn" data-action="open-ex" data-id="' + info.exId + '">' + inner + '<span class="ws-go">' + icon('arrow-right') + '</span></button>' : '<div class="ws-btn">' + inner + '</div>') + '</li>';
+    }).join('');
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(r.name) + ' 专项热身">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">专项热身</span><span class="pill accent">约 ' + S.warmMins(r) + ' 分钟</span></div>' +
+      '<div class="sheet-scroll">' +
+      '<div class="sw-sheet-hero tone-' + r.tone + '"><span class="swc-ico">' + icon(r.icon || 'flame') + '</span><div><b>' + r.name + '</b><span>' + r.sub + '</span>' +
+      '<div class="wsh-tags"><span class="wsh-tag">' + eqName + '</span><span class="wsh-tag">' + r.items.length + ' 个动作 · 共 ' + S.warmSec(r) + ' 秒</span></div></div></div>' +
+      '<p class="plan-desc">' + r.intro + '</p>' +
+      '<div class="plan-suit">' + icon('info') + '<div><b>热身提示：</b>' + r.tips.join(' ') + '</div></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('list') + '</span>热身流程<span class="h-count">' + r.items.length + ' 个动作 · 连续做完</span></h4><ol class="warm-steps">' + rows + '</ol></div>' +
+      '</div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>' + r.name + '</b><span>约 ' + S.warmMins(r) + ' 分钟 · ' + r.items.length + ' 个动作</span></div>' +
+      '<button class="btn btn-primary" data-action="studio-warm-start" data-id="' + r.id + '">' + icon('play') + '开始热身</button></div>' +
+      '</div></div>';
+  }
+  function startStudioWarm(id) {
+    const S = window.FitStudio;
+    const r = S && S.warmById(id);
+    if (!r) return;
+    const q = S.warmQueue(r);
+    if (!q.length) return;
+    startSession({ title: '专项热身 · ' + r.name, queue: q, rate: 3.6, theme: 'amber', meta: { kind: 'studio-warm', id: r.id } });
+  }
+
+  /* ---------- 拓展拉力绳动作（难度由低到高） ---------- */
+  function studioBandListHTML() {
+    const S = window.FitStudio;
+    if (!S) return '';
+    const groups = [1, 2, 3].map(function (d) {
+      const list = S.BAND.filter(function (b) { return b.diff === d; });
+      const cards = list.map(function (b) {
+        return '<button type="button" class="sb-card" data-action="studio-band-open" data-id="' + b.id + '">' +
+          '<span class="sbc-top"><span class="sb-diff d' + b.diff + '">' + S.DIFF_NAME[b.diff] + '</span><span class="sb-part">' + S.PART_NAME[b.part] + '</span><span class="sb-load lv' + b.diff + '">阻力 ' + b.load.level + ' · ' + b.load.kg + ' kg</span></span>' +
+          '<b class="sbc-name">' + b.name + '</b><span class="sbc-target">' + b.targets + '</span>' +
+          '<span class="sbc-meta"><span>' + icon('band') + '幅度约 ' + b.amp.deg + '°</span><span>' + icon('timer') + b.rec + '</span></span>' +
+          '<span class="sbc-go">看标准动作' + icon('arrow-right') + '</span></button>';
+      }).join('');
+      return '<div class="sb-group"><div class="sb-diff-head"><span class="sb-diff d' + d + '">' + S.DIFF_NAME[d] + '</span><span>' + list.length + ' 个动作</span><i></i></div><div class="sb-grid">' + cards + '</div></div>';
+    }).join('');
+    return '<div class="sec-head" id="band-plus"><div><h2><span class="dot"></span>拓展拉力绳动作 · 由易到难</h2><div class="sec-sub">在 ' + listByGear('band').length + ' 个基础动作之上再加 ' + S.BAND.length + ' 个：入门 → 进阶 → 高阶逐级加阻力，每个动作都标了阻力与标准幅度</div></div></div>' + groups;
+  }
+  function studioBandSheetHTML(b) {
+    const S = window.FitStudio;
+    const steps = b.steps.map(function (s) { return '<li><span>' + s + '</span></li>'; }).join('');
+    const cues = b.cues.map(function (c) { return '<li>' + icon('check') + '<span>' + c + '</span></li>'; }).join('');
+    const mistakes = b.mistakes.map(function (m) {
+      const parts = m.split('→');
+      return '<li><span class="m-x">' + icon('x') + '</span><span><b>' + (parts[0] || '').trim() + '</b>' +
+        (parts[1] ? ' <span class="m-fix">→ ' + parts.slice(1).join('→').trim() + '</span>' : '') + '</span></li>';
+    }).join('');
+    return '<div class="sheet"><div class="sheet-backdrop" data-action="close-sheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" aria-label="' + esc(b.name) + ' 标准动作">' +
+      '<div class="sheet-top"><button class="icon-btn" data-action="sheet-back" aria-label="返回">' + icon('arrow-left') + '</button>' +
+      '<span class="st-title">拓展拉力绳动作</span><span class="pill">' + S.DIFF_NAME[b.diff] + '</span></div>' +
+      '<div class="sheet-scroll">' +
+      '<div class="ex-hero part-' + b.part + '"><div class="eh-glyph">' + icon('band') + '</div>' +
+      '<div class="eh-tags"><span class="eh-tag">' + S.PART_NAME[b.part] + '</span><span class="eh-tag">' + S.DIFF_NAME[b.diff] + '</span><span class="eh-tag eh-load">阻力 ' + b.load.level + '</span></div>' +
+      '<h2>' + b.name + '</h2><div class="eh-targets">' + b.targets + '</div></div>' +
+      '<p class="plan-desc">' + b.intro + '</p>' +
+      '<div class="info-grid has-load">' +
+      '<div class="info-cell"><div class="ic-label">' + icon('list') + '建议组次</div><div class="ic-val">' + b.rec + '</div></div>' +
+      '<div class="info-cell"><div class="ic-label">' + icon('bolt') + '难度</div><div class="ic-val">' + S.DIFF_NAME[b.diff] + '</div></div>' +
+      '<div class="info-cell"><div class="ic-label">' + icon('band') + '所需器械</div><div class="ic-val">' + b.gear + '</div></div>' +
+      '<div class="info-cell load-cell"><div class="ic-label">' + icon('band') + '建议阻力</div><div class="ic-val">' + b.load.level + ' · ' + b.load.lb + ' lb（约 ' + b.load.kg + ' kg）</div><div class="ic-note">' + b.load.note + '</div></div>' +
+      '</div>' +
+      '<div class="sb-amp"><span class="sba-no">' + b.amp.deg + '°</span><div><b>标准幅度</b><p>' + b.amp.from + ' → ' + b.amp.to + '</p><small>' + b.amp.note + '</small></div></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('list') + '</span>标准动作步骤<span class="h-count">' + b.steps.length + ' 步</span></h4><ol class="steps">' + steps + '</ol></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('check') + '</span>发力与标准提示</h4><ul class="cues">' + cues + '</ul></div>' +
+      '<div class="ex-sec"><h4><span class="h-ico">' + icon('x') + '</span>常见错误</h4><ul class="mistakes">' + mistakes + '</ul></div>' +
+      '<div class="plan-suit">' + icon('info') + '<div><b>呼吸：</b>' + b.breath + '</div></div>' +
+      '</div>' +
+      '<div class="sheet-cta"><div class="cta-info"><b>' + b.name + '</b><span>' + b.rec + ' · ' + S.DIFF_NAME[b.diff] + '</span></div>' +
+      '<button class="btn btn-primary" data-action="studio-band-start" data-id="' + b.id + '">' + icon('play') + '跟练 3 组</button></div>' +
+      '</div></div>';
+  }
+  function startBandMove(id) {
+    const S = window.FitStudio;
+    const b = S && S.bandById(id);
+    if (!b) return;
+    const q = [];
+    for (let i = 0; i < 3; i++) {
+      q.push({ type: 'ex', sec: b.perSet, name: b.name, sub: '第 ' + (i + 1) + ' / 3 组 · ' + b.targets, cues: b.cues.slice(0, 2) });
+      if (i < 2) q.push({ type: 'rest', sec: 20, name: '组间休息', sub: '调整呼吸，准备下一组', cues: [b.breath] });
+    }
+    startSession({ title: b.name + ' · 3 组跟练', queue: q, rate: b.kcal, theme: 'lime', meta: { kind: 'studio-band', id: b.id } });
+  }
+
+  /* ---------- 拉伸按摩馆（7 个部位：拉伸 + 自我按摩） ---------- */
+  function viewRelax() {
+    const S = window.FitStudio;
+    if (!S) return topbar({ eyebrow: '拉伸按摩馆', title: '拉伸与自我按摩', sub: '数据加载中…', right: '' }) + footNote();
+    const cur = S.relaxArea(state.relaxArea) || S.RELAX[0];
+    const tabs = S.RELAX.map(function (a) {
+      const on = a.key === cur.key;
+      return '<button type="button" class="rl-tab tone-' + a.tone + (on ? ' active' : '') + '" data-action="relax-area" data-val="' + a.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="rlt-ico">' + icon(a.icon) + '</span><b>' + a.name + '</b><em>' + a.items.length + ' 项</em></button>';
+    }).join('');
+    const m = S.relaxMins(cur);
+    const cards = cur.items.map(function (it) {
+      const kindName = it.kind === 'massage' ? '自我按摩' : '拉伸';
+      const steps = it.steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+      const cues = (it.cues || []).map(function (c) { return '<li>' + icon('check') + '<span>' + c + '</span></li>'; }).join('');
+      return '<div class="rl-card ' + it.kind + '">' +
+        '<div class="rl-head"><span class="rl-kind">' + kindName + '</span><b>' + it.name + '</b><span class="rl-sec">' + icon('timer') + it.sec + ' 秒</span></div>' +
+        '<div class="rl-sub">' + it.sub + '</div>' +
+        '<ol class="rl-steps">' + steps + '</ol>' +
+        (cues ? '<ul class="rl-cues">' + cues + '</ul>' : '') +
+        (it.feel ? '<div class="rl-feel">' + icon('heart') + '<span>做到位的感觉：' + it.feel + '</span></div>' : '') +
+        '<div class="rl-actions"><button type="button" class="btn btn-primary btn-sm" data-action="relax-item-start" data-val="' + it.id + '">' + icon('play') + '跟练这一步</button>' +
+        (it.ex && exMap[it.ex] ? '<button type="button" class="btn btn-ghost btn-sm" data-action="open-ex" data-id="' + it.ex + '">' + icon('motion') + '看动态示范</button>' : '') +
+        '</div></div>';
+    }).join('');
+    return topbar({
+      eyebrow: '拉伸按摩馆 · 跟着做就行',
+      title: '拉伸 + 自我按摩，按部位来',
+      sub: S.RELAX.length + ' 个部位 · ' + S.counts().stretch + ' 个拉伸动作 + ' + S.counts().massage + ' 个按摩手法：每个动作都写清楚怎么做、什么感觉算到位、哪些情况不能按',
+      right: '<span class="pill accent">' + icon('heart') + '共 ' + S.counts().relaxItems + ' 个动作</span>'
+    }) +
+      '<button type="button" class="train-back" data-action="nav" data-view="home">' + icon('arrow-left') + '<span>返回首页</span><small>拉伸按摩馆</small></button>' +
+      '<div class="rl-tabs" role="tablist">' + tabs + '</div>' +
+      '<section class="rl-hero tone-' + cur.tone + '">' +
+      '<div class="rlh-main"><span class="rlh-ico">' + icon(cur.icon) + '</span><div class="rlh-txt"><span class="rlh-en">' + cur.en + '</span><h2>' + cur.name + ' · ' + cur.items.length + ' 个动作</h2><p>' + cur.intro + '</p>' +
+      '<ul class="rlh-tips">' + cur.tips.map(function (t) { return '<li>' + icon('check') + '<span>' + t + '</span></li>'; }).join('') + '</ul></div></div>' +
+      '<div class="rlh-side"><div class="rlh-time"><b>' + m + '</b><span>分钟 · 整个部位</span></div>' +
+      '<button type="button" class="btn btn-primary" data-action="relax-start" data-val="' + cur.key + '">' + icon('play') + '跟练' + cur.name + '全套</button>' +
+      '<small>' + cur.items.length + ' 个动作连做 · 约 ' + S.relaxSec(cur) + ' 秒</small></div>' +
+      '</section>' +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>' + cur.name + ' · 拉伸与按摩</h2><span>先拉伸再按摩，力度以酸胀不痛为准</span></div>' +
+      '<div class="rl-grid">' + cards + '</div>' +
+      '<div class="card rl-notes"><b>' + icon('shield') + '拉伸与按摩通用原则</b><ul>' +
+      '<li>拉伸保持 20–30 秒、配合深呼吸，不弹震不硬压；两侧时间对称。</li>' +
+      '<li>拉伸感是「拉长、微酸」，出现刺痛、麻木、放射痛立即停止。</li>' +
+      '<li>按摩力度由轻到重，以酸胀能忍受为准；酸点按住 3–5 秒再放松。</li>' +
+      '<li>急性扭伤、红肿发热、皮肤破损、发热或疑似骨折时不要按摩，先就医。</li>' +
+      '<li>孕期、骨质疏松、静脉曲张或正在服抗凝药的人，按摩前请先咨询医生。</li></ul></div>' +
+      footNote();
+  }
+  function startRelaxArea(key) {
+    const S = window.FitStudio;
+    const a = S && S.relaxArea(key);
+    if (!a) return;
+    const q = S.relaxQueue(key);
+    if (!q.length) return;
+    startSession({ title: '拉伸按摩 · ' + a.name + '全套', queue: q, rate: 2.6, theme: 'teal', meta: { kind: 'relax-area', id: a.key } });
+  }
+  function startRelaxItem(id) {
+    const S = window.FitStudio;
+    const it = S && S.relaxItem(id);
+    if (!it) return;
+    const q = S.relaxItemQueue(id);
+    if (!q.length) return;
+    startSession({ title: '拉伸按摩 · ' + it.name, queue: q, rate: 2.4, theme: 'teal', meta: { kind: 'relax-item', id: id } });
+  }
+
+  /* ---------- 教练跟练：6 位 AI 教练 × 18 套带练课 ---------- */
+  function viewCoach() {
+    const S = window.FitStudio;
+    if (!S) return topbar({ eyebrow: '教练跟练', title: 'AI 教练陪你练', sub: '数据加载中…', right: '' }) + footNote();
+    const c = S.coachById(state.coach) || S.COACHES[0];
+    const personaName = window.FitVoice && window.FitVoice.personaById ? window.FitVoice.personaById(c.persona) : '温柔女声';
+    const cards = S.COACHES.map(function (x) {
+      const on = x.id === c.id;
+      return '<button type="button" class="coach-card tone-' + x.tone + (on ? ' active' : '') + '" data-action="coach-pick" data-val="' + x.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="cc-av">' + icon(x.icon) + '</span>' +
+        '<span class="cc-main"><b>' + x.name + '</b><span class="cc-title">' + x.title + '</span><span class="cc-tag">' + x.tag + ' · ' + x.courses.length + ' 套课</span></span>' +
+        '<span class="cc-pick">' + (on ? icon('check') : '') + '</span></button>';
+    }).join('');
+    const courses = S.coursesOf(c).map(function (co) {
+      const q = S.courseQueue(co.id);
+      const names = q.map(function (s) { return s.name; });
+      return '<div class="coach-course tone-' + c.tone + '">' +
+        '<div class="coc-head"><span class="coc-lv">' + co.level + '</span><div class="coc-title"><b>' + co.name + '</b><span>' + co.mins + ' 分钟 · ' + q.length + ' 个动作 · 约 ' + (Math.round(S.courseSec(co) / 60 * 10) / 10) + ' 分钟带练</span></div></div>' +
+        '<p class="coc-desc">' + co.desc + '</p>' +
+        '<div class="coc-flow">' + names.map(function (n) { return '<span>' + n + '</span>'; }).join('') + '</div>' +
+        '<div class="coc-actions"><button type="button" class="btn btn-primary btn-sm" data-action="coach-start" data-val="' + co.id + '">' + icon('play') + '跟' + c.name + '练这套</button></div>' +
+        '</div>';
+    }).join('');
+    return topbar({
+      eyebrow: '教练跟练 · AI 教练团',
+      title: '选一位教练，跟着练',
+      sub: S.COACHES.length + ' 位 AI 教练各有风格与人设：点教练头像切换，选一套课开始跟练，口令语音会同步换成这位教练的音色',
+      right: '<span class="pill accent">' + icon('sparkle') + S.COACHES.length + ' 位教练 · ' + S.counts().courses + ' 套课</span>'
+    }) +
+      '<button type="button" class="train-back" data-action="nav" data-view="home">' + icon('arrow-left') + '<span>返回首页</span><small>教练跟练</small></button>' +
+      '<div class="coach-grid">' + cards + '</div>' +
+      '<section class="coach-stage tone-' + c.tone + '">' +
+      '<div class="cs-hero"><span class="cs-av">' + icon(c.icon) + '</span>' +
+      '<div class="cs-info"><span class="cs-kicker">' + c.title + ' · ' + c.tag + '</span><h2>' + c.name + '</h2>' +
+      '<p class="cs-motto">「' + c.motto + '」</p><p class="cs-intro">' + c.intro + '</p>' +
+      '<div class="cs-tags"><span>' + icon('voice') + '讲解人：' + personaName + '</span><span>' + icon('target') + '擅长：' + c.good + '</span></div></div></div>' +
+      '<div class="cs-hello">' + icon('voice') + '<span>' + c.name + '：' + c.hello + '</span></div>' +
+      '<div class="hub-sec-head"><h2><span class="dot"></span>' + c.name + '的跟练课</h2><span>' + c.courses.length + ' 套 · 点开始即进入跟练播放器</span></div>' +
+      '<div class="coach-courses">' + courses + '</div>' +
+      '</section>' +
+      footNote();
+  }
+  function startCoachCourse(id) {
+    const S = window.FitStudio;
+    const f = S && S.courseById(id);
+    if (!f) return;
+    const c = f.coach, co = f.course;
+    const q = S.courseQueue(id);
+    if (!q.length) return;
+    if (window.FitVoice && window.FitVoice.setPersona) {
+      try { window.FitVoice.setPersona(c.persona); } catch (err) { /* ignore */ }
+    }
+    startSession({ title: c.name + '教练 · ' + co.name, queue: q, rate: c.rate, theme: c.theme, meta: { kind: 'coach', id: co.id } });
+    if (voiceRead() && voiceAvailable()) {
+      if (window.FitVoice.holdCaptions) window.FitVoice.holdCaptions(2800);
+      window.FitVoice.say(c.hello);
+    }
+  }
+
   /* ================= 知识 ================= */
   function viewKnowledge() {
     const tabs = [
@@ -3487,7 +3749,7 @@
       title: '懂原理，才不会被「7 天瘦 10 斤」割韭菜',
       sub: '减脂餐 / 增肌餐搭配 + 12 张知识卡 + 热量计算器 + 5 道小测，全部围绕可持续的身材管理',
       right: ''
-    }) + postureEntryHTML() + '<div class="subtabs">' + tabs + '</div><div id="k-body">' + body + '</div>' + footNote();
+    }) + postureEntryHTML() + studioEntryHTML() + '<div class="subtabs">' + tabs + '</div><div id="k-body">' + body + '</div>' + footNote();
   }
 
   function knowledgeCardsHTML() {
@@ -4401,6 +4663,11 @@
     if (meta.kind === 'plan') startPlan(meta.id);
     else if (meta.kind === 'warm') startWarmRoutine(meta.id);
     else if (meta.kind === 'posture') startPostureFlow(meta.id);
+    else if (meta.kind === 'studio-warm') startStudioWarm(meta.id);
+    else if (meta.kind === 'studio-band') startBandMove(meta.id);
+    else if (meta.kind === 'coach') startCoachCourse(meta.id);
+    else if (meta.kind === 'relax-area') startRelaxArea(meta.id);
+    else if (meta.kind === 'relax-item') startRelaxItem(meta.id);
     else if (meta.kind === 'warm-ai' && window.FitWarm) {
       state.warmAi = window.FitWarm.ai({ areas: meta.areas, mins: meta.mins, equip: meta.equip, seed: meta.seed });
       startWarmAi();
@@ -5311,6 +5578,8 @@
     else if (state.view === 'warm') v.innerHTML = viewWarm();
     else if (state.view === 'office') v.innerHTML = viewOffice();
     else if (state.view === 'posture') v.innerHTML = viewPosture();
+    else if (state.view === 'coach') v.innerHTML = viewCoach();
+    else if (state.view === 'relax') v.innerHTML = viewRelax();
     else if (state.view === 'knowledge') v.innerHTML = viewKnowledge();
     else v.innerHTML = viewMe();
     if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
@@ -5328,7 +5597,7 @@
   /* 应用内返回栈：左缘右滑返回时按访问顺序回退（相邻同一页不重复压栈，最多 40 步） */
   const BACK = { stack: [], busy: false };
   function nav(view, sub) {
-    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office' && view !== 'posture') view = 'home';
+    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office' && view !== 'posture' && view !== 'coach' && view !== 'relax') view = 'home';
     if (!BACK.busy) {
       const nextSub = (view === 'home' && sub === 'train') ? 'train' : '';
       if (view === 'home' && !nextSub) {
@@ -6874,6 +7143,39 @@
       case 'open-warm':
         if (window.FitWarm && window.FitWarm.byId(el.dataset.id)) pushSheet({ type: 'warm', id: el.dataset.id });
         break;
+      case 'studio-warm-open':
+        if (window.FitStudio && window.FitStudio.warmById(el.dataset.id)) pushSheet({ type: 'studio-warm', id: el.dataset.id });
+        break;
+      case 'studio-warm-start':
+        if (window.FitStudio && window.FitStudio.warmById(el.dataset.id)) { closeSheet(); beep(880, 0.06); startStudioWarm(el.dataset.id); }
+        break;
+      case 'studio-band-open':
+        if (window.FitStudio && window.FitStudio.bandById(el.dataset.id)) pushSheet({ type: 'studio-band', id: el.dataset.id });
+        break;
+      case 'studio-band-start':
+        if (window.FitStudio && window.FitStudio.bandById(el.dataset.id)) { closeSheet(); beep(880, 0.06); startBandMove(el.dataset.id); }
+        break;
+      case 'coach-pick':
+        if (window.FitStudio && window.FitStudio.coachById(el.dataset.val)) {
+          state.coach = el.dataset.val; saveState(); beep(760, 0.05);
+          renderView(); window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        break;
+      case 'coach-start':
+        { beep(880, 0.06); startCoachCourse(el.dataset.val); }
+        break;
+      case 'relax-area':
+        if (window.FitStudio && window.FitStudio.relaxArea(el.dataset.val)) {
+          state.relaxArea = el.dataset.val; saveState(); beep(760, 0.05);
+          renderView(); window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        break;
+      case 'relax-start':
+        { beep(880, 0.06); startRelaxArea(el.dataset.val); }
+        break;
+      case 'relax-item-start':
+        { beep(880, 0.06); startRelaxItem(el.dataset.val); }
+        break;
       case 'warm-start':
         if (window.FitWarm && window.FitWarm.byId(el.dataset.id)) { closeSheet(); beep(880, 0.06); startWarmRoutine(el.dataset.id); }
         break;
@@ -7728,6 +8030,8 @@
     }
     else if (v === 'warm') { state.view = 'warm'; state.sheetStack = []; if (arg && window.FitWarm && window.FitWarm.byId(arg)) state.sheetStack = [{ type: 'warm', id: arg }]; ok = true; }
     else if (v === 'posture') { state.view = 'posture'; state.homeSub = ''; state.sheetStack = []; if (arg && window.FitPosture && window.FitPosture.byId(arg)) { state.postureCase = arg; state.sheetStack = [{ type: 'posture', id: arg }]; } ok = true; }
+    else if (v === 'coach') { state.view = 'coach'; state.homeSub = ''; state.sheetStack = []; if (arg && window.FitStudio && window.FitStudio.coachById(arg)) state.coach = arg; ok = true; }
+    else if (v === 'relax') { state.view = 'relax'; state.homeSub = ''; state.sheetStack = []; if (arg && window.FitStudio && window.FitStudio.relaxArea(arg)) state.relaxArea = arg; ok = true; }
     else if (v === 'light') {
       state.view = 'motion'; state.homeSub = ''; state.sheetStack = [];
       const lid = arg && window.FitLight && window.FitLight.GAMES.some(function (g) { return g.id === arg; }) ? arg : 'bridge';

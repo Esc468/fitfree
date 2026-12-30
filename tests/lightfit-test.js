@@ -1,4 +1,4 @@
-/* v4.11.0 睡前轻健身 · 爬楼（体感小游戏）端到端验证：
+/* v4.12.0 睡前轻健身 · 爬楼（体感小游戏）端到端验证：
    A 数据：3 款游戏（睡前臀桥 50 次 / 睡前抬腿 40 次 / 睡前卷腹 40 次），各 5 层爬楼（1F 全程热身 → 2F 悬空脉冲 → 3F 持续泵感 → 4F 高位冲刺 → 5F 顶层精神）
          每层 beat 递减（越爬越快）、full / pulse 交替、cue / banner / note 齐全；拍点覆盖全部次数；连击倍率 ×1→×4；星级 1/2/3 星；评级 S/A/B/C/D
    B 入口：体感页有「轻健身小游戏 · 爬楼」区块，3 张卡（最佳成绩 / 时长 / 5 层），原 8 个体感项目不受影响
@@ -8,7 +8,7 @@
    F 结算：快进到结束 → 结算卡（评级 S、50/50、总分带千分位、新纪录）、最佳成绩落盘、训练档案新增一条、体感页卡片显示最佳
    G 深链 #light/legraise 直接打开抬腿游戏；退出后仍在体感页
    H 移动端 390×844：不横向溢出、开始/暂停/±5 按钮在首屏内、截图
-   I 版本号 4.11.0 / SW 缓存名 v36 / 预缓存 37 项（清单 36 个文件 + 根路径，含 js/lightfit.js）
+   I 版本号 4.12.0 / SW 缓存名 v36 / 预缓存 38 项（清单 37 个文件 + 根路径，含 js/lightfit.js）
    运行前提：仓库根目录起静态服务，FIT_BASE 可覆盖地址 */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -348,14 +348,14 @@ function check(name, ok, extra) {
   const assets = (swSrc.match(/const ASSETS = \[([\s\S]*?)\];/) || ['', ''])[1].match(/'\.\/[^']+'/g) || [];
   const list = assets.map((x) => x.slice(1, -1).replace(/^\.\//, '')).filter(Boolean);
   const need = ['js/lightfit.js'];
-  check('版本 4.11.0 / 缓存 fitfree-shell-v37（app.js / sw.js / version.json 一致）',
-    meta2.version === '4.11.0' && meta2.cache === 'fitfree-shell-v37' && /const CACHE = 'fitfree-shell-v37'/.test(swSrc) && /const VERSION = '4\.11\.0'/.test(swSrc) && /const APP_VERSION = '4\.11\.0'/.test(appSrc),
+  check('版本 4.12.0 / 缓存 fitfree-shell-v38（app.js / sw.js / version.json 一致）',
+    meta2.version === '4.12.0' && meta2.cache === 'fitfree-shell-v38' && /const CACHE = 'fitfree-shell-v38'/.test(swSrc) && /const VERSION = '4\.12\.0'/.test(swSrc) && /const APP_VERSION = '4\.12\.0'/.test(appSrc),
     { v: meta2.version, c: meta2.cache });
-  check('更新说明 4 条：首条介绍投屏 2.0，末条注明轻健身爬楼保持不变',
-    Array.isArray(meta2.notes) && meta2.notes.length === 4 && /投屏 2\.0/.test(meta2.notes[0]) && /无线投屏/.test(meta2.notes[0]) && /横屏/.test(meta2.notes[1]) && /睡前轻健身/.test(meta2.notes[3]) && /#light\/bridge/.test(meta2.notes[3]) === false,
+  check('更新说明 4 条：首条介绍教练跟练与 6 位 AI 教练，末条注明投屏 2.0 与睡前轻健身保持不变',
+    Array.isArray(meta2.notes) && meta2.notes.length === 4 && /教练跟练/.test(meta2.notes[0]) && /6 位 AI 教练/.test(meta2.notes[0]) && /拉力绳/.test(meta2.notes[1]) && /拉伸按摩馆/.test(meta2.notes[2]) && /投屏 2\.0/.test(meta2.notes[3]) && /睡前轻健身/.test(meta2.notes[3]),
     meta2.notes[0]);
-  check('SW 预缓存 37 项（清单 36 个文件 + 根路径，含 js/lightfit.js），文件都在仓库里；index.html 引入 js/lightfit.js',
-    list.length === 36 && need.every((x) => list.indexOf(x) > -1 && fs.existsSync(path.join(repo, x))) && /<script src="js\/lightfit\.js"><\/script>/.test(htmlSrc),
+  check('SW 预缓存 38 项（清单 37 个文件 + 根路径，含 js/lightfit.js），文件都在仓库里；index.html 引入 js/lightfit.js',
+    list.length === 37 && need.every((x) => list.indexOf(x) > -1 && fs.existsSync(path.join(repo, x))) && /<script src="js\/lightfit\.js"><\/script>/.test(htmlSrc),
     { n: list.length + 1, has: list.indexOf('js/lightfit.js') });
   check('源码检查：FitLight / FitLightGame 导出、app.js 接入入口与深链、全局手势可关闭轻健身游戏',
     /window\.FitLight = \{/.test(fs.readFileSync(path.join(repo, 'js/lightfit.js'), 'utf8')) && /window\.FitLightGame = \{/.test(fs.readFileSync(path.join(repo, 'js/lightfit.js'), 'utf8')) &&
@@ -363,7 +363,7 @@ function check(name, ok, extra) {
     'ok');
   check('无页面报错（pageerror / console.error）', errs.length === 0, errs.slice(0, 3));
 
-  console.log('\n===== v4.11.0 睡前轻健身 · 爬楼（体感小游戏）：' + results.filter((r) => r.ok).length + ' passed, ' + (results.length - results.filter((r) => r.ok).length) + ' failed =====');
+  console.log('\n===== v4.12.0 睡前轻健身 · 爬楼（体感小游戏）：' + results.filter((r) => r.ok).length + ' passed, ' + (results.length - results.filter((r) => r.ok).length) + ' failed =====');
   await browser.close();
   process.exit(results.every((r) => r.ok) ? 0 : 1);
 })().catch((e) => { console.error('FATAL', e); process.exit(2); });

@@ -1,8 +1,8 @@
 /* GitHub Pages 镜像冒烟测试
  * 地址：https://esc468.github.io/fitfree/
- * 校验：页面与 SW 缓存（fitfree-shell-v37）就位、版本号 4.11.0 且不误报更新、
+ * 校验：页面与 SW 缓存（fitfree-shell-v38）就位、版本号 4.12.0 且不误报更新、
  *       镜像域名下云能力自动停用（不请求云数据、界面显示本地离线版）、
- *       以及「手机端更新推送」：把 version.json 模拟成 4.11.1 后点检查更新 →
+ *       以及「手机端更新推送」：把 version.json 模拟成 4.12.1 后点检查更新 →
  *       顶部浮条 + 系统通知（showNotification）都触发
  */
 const puppeteer = require('puppeteer-core');
@@ -29,8 +29,8 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
       try {
         const reg = await navigator.serviceWorker.getRegistration();
         if (!reg || !reg.active) return false;
-        const c = await caches.open('fitfree-shell-v37');
-        return (await c.keys()).length >= 37;
+        const c = await caches.open('fitfree-shell-v38');
+        return (await c.keys()).length >= 38;
       } catch (e) { return false; }
     });
     if (ready) break;
@@ -42,7 +42,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
     const reg = await navigator.serviceWorker.getRegistration();
     const keys = await caches.keys();
     let cached = 0;
-    try { cached = (await (await caches.open('fitfree-shell-v37')).keys()).length; } catch (e) { cached = -1; }
+    try { cached = (await (await caches.open('fitfree-shell-v38')).keys()).length; } catch (e) { cached = -1; }
     let swUrl = '', scope = '';
     try { swUrl = reg.active && reg.active.scriptURL; scope = reg.scope; } catch (e) {}
     return {
@@ -72,8 +72,8 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
   ck('首页「使用方式与账号」卡：镜像显示「游客模式 · 本地离线版」（无游客选择/登录选择卡，仅保留登录说明入口）',
     !!base.mode && /\bis-offline\b/.test(base.mode.cls) && /游客模式 · 本地离线版/.test(base.mode.txt) && base.mode.login === true && base.mode.guest === false && base.mode.opts === 0,
     base.mode);
-  ck('Service Worker 激活接管，预缓存 fitfree-shell-v37（37 项）', base.active && base.ctrl && base.keys.indexOf('fitfree-shell-v37') >= 0 && base.cached >= 37 && /esc468\.github\.io\/fitfree\/sw\.js$/.test(base.swUrl), { keys: base.keys, cached: base.cached, swUrl: base.swUrl, scope: base.scope });
-  ck('镜像版本号 v4.11.0，且未误报可更新', /v4\.11\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
+  ck('Service Worker 激活接管，预缓存 fitfree-shell-v38（38 项）', base.active && base.ctrl && base.keys.indexOf('fitfree-shell-v38') >= 0 && base.cached >= 38 && /esc468\.github\.io\/fitfree\/sw\.js$/.test(base.swUrl), { keys: base.keys, cached: base.cached, swUrl: base.swUrl, scope: base.scope });
+  ck('镜像版本号 v4.12.0，且未误报可更新', /v4\.12\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
   ck('镜像域名下云能力自动停用（enabled=false，不指向云端）', !!base.cloud && base.cloud.enabled === false, base.cloud);
 
   /* 我的页：云卡显示本地离线版、打卡卡只给登录说明 */
@@ -105,7 +105,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
   });
   ck('饮食页 AI 饮食建议卡在镜像展示，并按设计提示云端能力已停用（不给调用按钮）', diet.card && /云端能力已停用/.test(diet.txt) && diet.hasAsk === false, diet);
 
-  /* 更新推送验证：模拟线上 version.json 变为 4.11.1，开启推送后点「检查更新」 */
+  /* 更新推送验证：模拟线上 version.json 变为 4.12.1，开启推送后点「检查更新」 */
   await p.evaluate(() => {
     try { localStorage.setItem('fitfree.v1:updatePush', '1'); } catch (e) {}
   });
@@ -121,7 +121,7 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
     const orig = window.fetch.bind(window);
     window.fetch = function (u, o) {
       if (String(u).indexOf('version.json') >= 0) {
-        return Promise.resolve(new Response(JSON.stringify({ version: '4.11.1', build: '2026-12-30', cache: 'fitfree-shell-v38', notes: ['模拟线上发布新版本：用于验证手机端更新推送'] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        return Promise.resolve(new Response(JSON.stringify({ version: '4.12.1', build: '2026-12-30', cache: 'fitfree-shell-v39', notes: ['模拟线上发布新版本：用于验证手机端更新推送'] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
       }
       return orig(u, o);
     };
@@ -146,10 +146,10 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
       notified: window.__notified || [],
     };
   });
-  ck('模拟新版本 4.11.1：点检查更新后顶部弹出更新浮条', clicked && upd.bar && /发现新版本/.test(upd.barTxt) && /4\.11\.1/.test(upd.barTxt), { barTxt: upd.barTxt });
-  ck('版本卡同步显示可一键更新', /4\.11\.1/.test(upd.cardTxt), { cardTxt: upd.cardTxt });
-  ck('已开启推送且已授权：发出系统通知「自在练有新版本 v4.11.1」（带立即更新/稍后提醒按钮）',
-    upd.notified.length === 1 && /自在练有新版本/.test(upd.notified[0].title) && /4\.11\.1/.test(upd.notified[0].title) && /模拟线上发布/.test(upd.notified[0].body),
+  ck('模拟新版本 4.12.1：点检查更新后顶部弹出更新浮条', clicked && upd.bar && /发现新版本/.test(upd.barTxt) && /4\.12\.1/.test(upd.barTxt), { barTxt: upd.barTxt });
+  ck('版本卡同步显示可一键更新', /4\.12\.1/.test(upd.cardTxt), { cardTxt: upd.cardTxt });
+  ck('已开启推送且已授权：发出系统通知「自在练有新版本 v4.12.1」（带立即更新/稍后提醒按钮）',
+    upd.notified.length === 1 && /自在练有新版本/.test(upd.notified[0].title) && /4\.12\.1/.test(upd.notified[0].title) && /模拟线上发布/.test(upd.notified[0].body),
     upd.notified[0] || null);
 
   ck('全程无控制台错误 / 无 4xx 失败请求', errs.length === 0 && bad.length === 0, { errs: errs.slice(0, 4), bad: bad.slice(0, 4) });

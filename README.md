@@ -8,6 +8,14 @@
 >
 > 仓库根目录就是可部署的站点源码；每次发版推送后 GitHub Actions 自动校验版本并部署镜像，手机端 PWA 联网即可收到新版本提示与系统通知。**完整操作手册见 [`docs/release-guide.md`](docs/release-guide.md)（GitHub Pages 与一键发版使用说明）**，下文「GitHub 仓库与自动同步」为速览版。
 
+## v4.12 更新要点
+
+- **教练跟练（v4.12.0）**：新增 `js/studio.js`（`window.FitStudio`）与 `#coach` 视图：6 位 AI 教练（林岚 体态修复 / 周野 力量增肌 / 苏小满 燃脂活力 / 陈屿 康复拉伸 / 阿澈 拉力绳塑形 / 沈静 睡前安神），每位 3 套带练课（共 18 套）。选教练 → 选课 → 走现有跟练播放器 `startSession`，队列由 `FitStudio.courseQueue` 生成（按课程标称分钟数等比缩放每步秒数），语音人设切换为教练对应讲解人（warm / calm / lively）并朗读教练开场白。
+- **拓展拉力绳 12 个（由易到难）**：入门 `band-pull-apart / band-lateral-walk / band-glute-kickback / band-chest-fly` → 进阶 `band-woodchop / band-thruster / band-overhead-squat / band-single-leg-rdl` → 高阶 `band-split-squat / band-lunge-press / band-good-morning / band-push-press`；每个带阻力 lb/kg、标准幅度角、步骤、提示、常见错误与呼吸，拉力绳训练页底部新增「拓展拉力绳动作 · 由易到难」区块（`.sb-card` → 详情弹层 → 3 组跟练）。
+- **专项热身 6 套**：徒手关节全开 / 徒手动态拉伸 / 拉力绳肩袖预热 / 拉力绳全身激活 / 哑铃标准动作校准（7 个经典哑铃动作的标准检查点）/ 拉伸热身动态拉伸；热身页新增 `.sw-card` 卡片与专业弹层。
+- **拉伸按摩馆 `#relax/<area>`**：7 个部位（颈 / 胸 / 腰 / 背 / 大臂 / 小臂 / 腿）共 12 个拉伸 + 7 个自我按摩手法，支持整套跟练或单步跟练，可跳转动作库动态示范；附通用原则（不弹震、疼痛即停、急性损伤不按等）。
+- 版本 4.12.0 / 缓存 `fitfree-shell-v38` / 预缓存 38 项（新增 `js/studio.js`）；状态新增 `state.coach` 与 `state.relaxArea` 持久化；深链 `#coach`、`#coach/<coachId>`、`#relax`、`#relax/<areaKey>`。
+
 ## v4.11 更新要点
 
 - **投屏 2.0 · 手机连电视（v4.11.0）**：电视端没有浏览器、没有摄像头时也能投屏——`我的 → 电视投影` 与新增的「投屏中心」弹层给出三套方案：① **无线同屏**（手机系统自带的无线投屏 / 屏幕镜像 Miracast / AirPlay / 多屏互动，电视无需装任何东西，分步引导 + 常见电视品牌入口 + 连不上排查）；② **HDMI 有线**（Type-C / Lightning 转 HDMI，零延迟、不用网络）；③ **网页送屏**（仅电视带浏览器时，保留二维码与投屏码）。

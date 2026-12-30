@@ -1,4 +1,4 @@
-/* v4.11.0 投屏 2.0 端到端验证：
+/* v4.12.0 投屏 2.0 端到端验证：
    A 送屏链接修复：APK 内置页（file://）/ localhost 地址自动换成线上主站地址 + #tv
    B 我的页电视投影卡：三方式说明 + 横屏状态诊断 + 两个入口
    C 投屏中心三标签：无线同屏（默认）/ HDMI 有线 / 网页送屏，分步引导与二维码保留
@@ -6,7 +6,7 @@
    E 横屏 844×390 大屏布局：两栏、无纵向滚动、预览与按钮都在屏内
    F 横屏播放器：tv-player 双栏、控件不出屏、Esc 依次退播放器 / 退大屏并解横屏
    G 竖屏大屏：单列 + 「把手机横过来」提示条
-   H 版本 4.11.0 / fitfree-shell-v37 / notes 4 条
+   H 版本 4.12.0 / fitfree-shell-v38 / notes 4 条
    运行前提：仓库根目录起静态服务，FIT_BASE 指向 index.html */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -261,22 +261,22 @@ function check(name, ok, extra) {
     const sw = await fetch('sw.js').then((r) => r.text());
     return {
       meta: meta,
-      appOk: /const APP_VERSION = '4\.11\.0'/.test(app),
+      appOk: /const APP_VERSION = '4\.12\.0'/.test(app),
       tvLock: /function tvLockLandscape/.test(app) && /FitScreen/.test(app) && /tvLockLandscape\(true\)/.test(app),
-      swOk: /const CACHE = 'fitfree-shell-v37'/.test(sw) && /const VERSION = '4\.11\.0'/.test(sw) && /'\.\/js\/cast\.js'/.test(sw)
+      swOk: /const CACHE = 'fitfree-shell-v38'/.test(sw) && /const VERSION = '4\.12\.0'/.test(sw) && /'\.\/js\/cast\.js'/.test(sw)
     };
   });
-  check('H 版本 4.11.0 / 缓存 fitfree-shell-v37（app.js / sw.js / version.json 一致）',
-    ver.meta.version === '4.11.0' && ver.meta.cache === 'fitfree-shell-v37' && ver.appOk && ver.swOk, [ver.meta.version, ver.meta.cache]);
+  check('H 版本 4.12.0 / 缓存 fitfree-shell-v38（app.js / sw.js / version.json 一致）',
+    ver.meta.version === '4.12.0' && ver.meta.cache === 'fitfree-shell-v38' && ver.appOk && ver.swOk, [ver.meta.version, ver.meta.cache]);
   check('H app.js 接入横屏锁（tvLockLandscape + FitScreen 原生桥）', ver.tvLock);
-  check('H notes 4 条：首条写投屏 2.0 无线投屏，次条写投屏后横屏大屏，末条保留轻健身与颈部舒缓',
-    Array.isArray(ver.meta.notes) && ver.meta.notes.length === 4 && /投屏 2\.0/.test(ver.meta.notes[0]) && /无线投屏/.test(ver.meta.notes[0]) && /横屏/.test(ver.meta.notes[1]) && /轻健身/.test(ver.meta.notes[3]));
+  check('H notes 4 条：首条写教练跟练，次条写拉力绳，末条保留投屏 2.0 与轻健身',
+    Array.isArray(ver.meta.notes) && ver.meta.notes.length === 4 && /教练跟练/.test(ver.meta.notes[0]) && /拉力绳/.test(ver.meta.notes[1]) && /拉伸按摩馆/.test(ver.meta.notes[2]) && /投屏 2\.0/.test(ver.meta.notes[3]) && /轻健身/.test(ver.meta.notes[3]));
   check('H 新增说明：投屏卡 / 投屏中心样式写入 css（.cast-tabs / .tv-rotate / 横屏媒体查询）',
     /\.cast-tabs \{/.test(fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8')) && /@media \(orientation: landscape\)/.test(fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8')));
 
   check('控制台 0 报错', errs.length === 0, errs);
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.11.0 投屏 2.0（手机连电视 + 横屏大屏）：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.12.0 投屏 2.0（手机连电视 + 横屏大屏）：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
