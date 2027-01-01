@@ -12,7 +12,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefined ? ' | ' + JSON.stringify(d) : ''))) : (fail++, console.log('FAIL ' + n + (d !== undefined ? ' | ' + JSON.stringify(d) : ''))); };
 (async () => {
-  const b = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox'] });
+  const proxy = process.env.HTTPS_PROXY || process.env.HTTP_PROXY || '';
+  const args = ['--no-sandbox'];
+  if (proxy) args.push('--proxy-server=' + proxy);
+  const b = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args });
   const ctx = await b.createBrowserContext();
   await ctx.overridePermissions('https://esc468.github.io', ['notifications']);
   const p = await ctx.newPage();
