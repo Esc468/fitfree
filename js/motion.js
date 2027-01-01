@@ -1,10 +1,12 @@
 /* ============================================================
-   自在练 FitFree · 体感健身引擎（v4.7）
+   自在练 FitFree · 体感健身引擎（v4.8）
    - FitMotion.GAMES      体感项目：深蹲 / 开合跳 / 拳击快打 / 高抬腿 / 侧平举 /
-                          扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战 / 定住！木头人舞（共 10 个）
+                          扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战 / 定住！木头人舞 /
+                          伸懒腰伸展 / 金鸡独立 / 原地摆臂 / 节拍摇摆（共 14 个，后 4 个为轻健身系列）
    - FitMotion.createMirror 动态指导图「体感跟练」：摄像头骨骼实时驱动角色镜像（不计数）
    - FitMotion.Rules      纯逻辑动作判定：COCO-17 关键点 → 次数 / 质量 / 提示
    - FitMotion.FREEZE     定住！木头人舞：看左右箭头摆造型，定住倒计时内保持方向达标且不晃动算 1 次
+   - FitMotion.RHYTHM     节拍摇摆：每 800ms 一拍左右交替，在拍点窗口把肩膀摆到目标侧算踩中
    - FitMotion.PROXIMITY  靠近自动触发：远近远一个循环计 1 次，无需点屏（俯卧撑 / 蹲起）
    - FitMotion.createGame 一场体感训练：倒计时 → 计时 → 姿态来源（摄像头 AI 骨骼 / 手机加速度 /
                           靠近感应 / 角色示范）→ 画布角色实时镜像 → 结算
@@ -49,7 +51,20 @@
       prox: true },
     { id: 'freeze', name: '定住！木头人舞', rule: 'freeze', sec: 45, kcal: 5.0, icon: 'sparkle', target: '定住次数',
       desc: '跟着左 / 右箭头摆出侧倾举臂造型，音乐一停「定住！」：保持方向且不晃动，撑满黄色进度条算 1 次，晃了要重来。',
-      tips: ['按箭头方向把肩带到髋的同一侧，摆出侧倾造型', '双臂举过头顶，定住时保持呼吸、别晃手腕', '顶部进度条走满就是一次完美定格，连定有加分'] }
+      tips: ['按箭头方向把肩带到髋的同一侧，摆出侧倾造型', '双臂举过头顶，定住时保持呼吸、别晃手腕', '顶部进度条走满就是一次完美定格，连定有加分'] },
+    /* ---------- 轻健身系列（v4.8）：低强度、慢节奏，适合久坐间隙与日常放松 ---------- */
+    { id: 'reach', name: '伸懒腰伸展', rule: 'reach', sec: 35, kcal: 2.6, icon: 'leaf', light: true, target: '伸展次数', demoMs: 1500, demoCycle: 1500,
+      desc: '双臂从体侧向上伸直举过头顶，像刚睡醒伸个懒腰，停一拍再慢慢放下；久坐后放松肩背、唤醒身体。',
+      tips: ['手臂伸直向上，举过头顶再停一拍', '肩膀放松不要耸，呼吸自然', '放下时慢慢控制，别甩手臂'] },
+    { id: 'balance', name: '金鸡独立', rule: 'balance', sec: 35, kcal: 3.0, icon: 'balance', light: true, target: '站稳次数', demoMs: 1700, demoCycle: 1700,
+      desc: '单脚站立，另一只脚抬起屈膝，双手向两侧打开保持平衡；稳住 1.6 秒算 1 次，左右脚都能练。',
+      tips: ['眼睛看前方一个固定点更容易稳', '抬起的膝盖朝外打开，支撑脚踩实', '晃了没关系，站稳再计时'] },
+    { id: 'swing', name: '原地摆臂', rule: 'swing', sec: 35, kcal: 3.4, icon: 'swing', light: true, target: '摆臂次数', demoMs: 700, demoCycle: 700,
+      desc: '像轻松散步一样原地左右交替摆臂：一只手臂向前抬到胸口，另一只向后摆到体侧，肩颈跟着放松。',
+      tips: ['手臂自然摆动，别耸肩', '一前一后交替，幅度不用太大', '膝盖微屈，身体放松'] },
+    { id: 'sway', name: '节拍摇摆', rule: 'sway', sec: 30, kcal: 3.0, icon: 'music', light: true, target: '踩中拍子',
+      desc: '跟着「啪嗒」节拍轻轻左右摇摆肩膀：拍子亮起时向箭头一侧摆过去，踩中拍点得 1 分，像随音乐晃着放松。',
+      tips: ['看到 / 听到拍点再摆，别抢拍', '肩膀带着上身侧摆，骨盆稳住', '左右交替，轻松跟着节奏就好'] }
   ];
 
   function gameById(id) {
@@ -451,6 +466,139 @@
         return out;
       }
     },
+    /* 伸懒腰伸展：双手伸直举过头顶（双腕高过鼻尖、双肘伸直）→ 慢慢放回肩部以下计 1 次；
+       手腕举过头顶一个头高且肘完全伸直记「完美」，久坐后舒展肩背 */
+    reach: {
+      init: function () { return { phase: 'down', last: 0, tall: false, high: false }; },
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
+        var lsh = pt(pose, 5), rsh = pt(pose, 6), lel = pt(pose, 7), rel = pt(pose, 8), lwr = pt(pose, 9), rwr = pt(pose, 10);
+        if (!lsh || !rsh || !lwr || !rwr) return { lost: true };
+        var eL = angleA(lsh, lel, lwr, A), eR = angleA(rsh, rel, rwr, A);
+        var straight = (eL === null || eL > 142) && (eR === null || eR > 142);
+        var head = pt(pose, 0) || pt(pose, 3) || pt(pose, 4);
+        var headY = head ? head.y : Math.min(lsh.y, rsh.y) - 0.13;
+        var shY = Math.min(lsh.y, rsh.y);
+        var top = Math.min(lwr.y, rwr.y);
+        var upL = lwr.y < headY - 0.02 && rwr.y < headY - 0.02;
+        var up = upL && straight;
+        var down = lwr.y > lsh.y + 0.14 && rwr.y > rsh.y + 0.14;
+        var out = { pct: clamp((shY - top) / Math.max(0.08, shY - (headY - 0.08)), 0, 1) };
+        if (st.phase === 'down') {
+          if (up) {
+            st.phase = 'up'; st.high = false;
+            if (top < headY - 0.10 && eL > 156 && eR > 156) st.high = true;
+          } else if (upL && !straight) {
+            out.cue = '手臂伸直向上举，别弯肘';
+          } else if (lwr.y < headY + 0.06 && rwr.y < headY + 0.06 && !up) {
+            out.cue = '再举高一点，双手举过头顶';
+          }
+        } else {
+          if (top < headY - 0.10 && eL > 156 && eR > 156) st.high = true;
+          if (down) {
+            if (now - st.last >= 320) { out.count = 1; out.quality = st.high ? 'perfect' : 'good'; st.last = now; }
+            st.phase = 'down'; st.high = false;
+          } else if (!straight) {
+            out.cue = '手臂伸直，慢慢放下';
+          } else if (now - st.last > 320) {
+            out.cue = '停一拍，再慢慢放下手臂';
+          }
+        }
+        return out;
+      }
+    },
+    /* 金鸡独立：一只脚离地抬起（两踝高度差 > 0.075，> 0.12 记高）并稳定保持 1.6 秒计 1 次；
+       期间髋部漂移过大判「晃了」重新计时；脚落地后才可开始下一次，左右脚都能练 */
+    balance: {
+      init: function () { return { side: '', hold: 0, last: 0, base: null, sway: 0, locked: false, high: 0 }; },
+      step: function (pose, st, now, ar) {
+        var A = arOf(ar);
+        var lank = pt(pose, 15), rank = pt(pose, 16), lh = pt(pose, 11), rh = pt(pose, 12);
+        if (!lank || !rank) return { lost: true };
+        var diff = rank.y - lank.y;
+        var lift = diff > 0.075 ? 'L' : (diff < -0.075 ? 'R' : '');
+        var dt = st.last ? Math.min(150, Math.max(0, now - st.last)) : 0;
+        st.last = now;
+        var out = { pct: 0, side: lift, hold: st.hold || 0 };
+        if (!lift) {
+          if (st.side || st.hold) out.cue = st.side ? '好，换只脚再来一次' : '抬起一只脚，站稳 1.6 秒';
+          st.side = ''; st.hold = 0; st.base = null; st.sway = 0; st.locked = false; st.high = 0;
+          return out;
+        }
+        var hip = (lh && rh) ? { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 } : null;
+        if (st.side !== lift) { st.side = lift; st.hold = 0; st.locked = false; st.sway = 0; st.base = hip; st.high = 0; }
+        if (Math.abs(diff) > st.high) st.high = Math.abs(diff);
+        if (st.locked) { out.pct = 1; out.side = lift; return out; }
+        if (hip && st.base) {
+          var drift = Math.hypot((hip.x - st.base.x) * A, hip.y - st.base.y);
+          st.sway = st.sway * 0.82 + drift * 0.18;
+          if (st.sway > 0.11) {
+            st.hold = 0; st.sway = 0; st.base = hip;
+            out.cue = '晃了！站稳再试一次'; out.reset = true;
+            return out;
+          }
+        } else if (hip) st.base = hip;
+        st.hold += dt;
+        out.hold = st.hold;
+        out.pct = clamp(st.hold / 1600, 0, 1);
+        if (st.hold >= 1600) {
+          st.locked = true;
+          out.pct = 1; out.count = 1;
+          out.quality = st.high > 0.12 ? 'perfect' : 'good';
+          out.cue = '站得真稳！';
+        } else {
+          out.cue = '稳住，保持 ' + Math.max(1, Math.ceil((1600 - st.hold) / 1000)) + ' 秒';
+        }
+        return out;
+      }
+    },
+    /* 原地摆臂：左右交替 —— 一侧手腕抬到胸口附近、另一侧手腕摆到髋后下方算 1 次；
+       两手一起前抬不算，需要一前一后交替 */
+    swing: {
+      init: function () { return { last: '', at: 0, pend: '', pendAt: 0, peak: false }; },
+      step: function (pose, st, now, ar) {
+        var lsh = pt(pose, 5), rsh = pt(pose, 6), lwr = pt(pose, 9), rwr = pt(pose, 10), lhp = pt(pose, 11), rhp = pt(pose, 12);
+        if (!lsh || !rsh || !lwr || !rwr) return { lost: true };
+        var hipL = lhp ? lhp.y : lsh.y + 0.25, hipR = rhp ? rhp.y : rsh.y + 0.25;
+        var fwdL = lwr.y < lsh.y + 0.075, backL = lwr.y > hipL + 0.045;
+        var fwdR = rwr.y < rsh.y + 0.075, backR = rwr.y > hipR + 0.045;
+        var leadL = fwdL && backR, leadR = fwdR && backL;
+        var side = leadL ? 'L' : (leadR ? 'R' : '');
+        var out = { pct: side ? 0.65 : 0, side: side };
+        /* 摆到位（前摆腕到肩高附近且后摆腕过髋）：本轮记满幅度，结算时给「完美」 */
+        if (side === 'L' && lwr.y < lsh.y + 0.03 && rwr.y > hipR + 0.07) st.peak = true;
+        if (side === 'R' && rwr.y < rsh.y + 0.03 && lwr.y > hipL + 0.07) st.peak = true;
+        if (st.pend && st.pend === side) {
+          /* 保持前摆：等手臂回落或停满 520ms 再结算这一下，给足幅度到位时间 */
+          if (now - st.pendAt >= 520) {
+            out.count = 1; out.pct = 1; out.quality = st.peak ? 'perfect' : 'good';
+            st.last = st.pend; st.at = now; st.pend = ''; st.peak = false;
+          }
+          return out;
+        }
+        if (st.pend && st.pend !== side) {
+          /* 前摆结束，正式记一次（按保持期间的最大幅度评完美） */
+          out.count = 1; out.pct = 1; out.quality = st.peak ? 'perfect' : 'good';
+          st.last = st.pend; st.at = now; st.pend = ''; st.peak = false;
+          if (side === st.last) return out;
+        }
+        if (side && side !== st.last && (!st.at || now - st.at >= 140)) {
+          st.pend = side; st.pendAt = now; st.peak = false;
+          if (side === 'L' && lwr.y < lsh.y + 0.03 && rwr.y > hipR + 0.07) st.peak = true;
+          if (side === 'R' && rwr.y < rsh.y + 0.03 && lwr.y > hipL + 0.07) st.peak = true;
+        } else if (!side && fwdL && fwdR) {
+          out.cue = '一前一后交替摆臂，不要两只手一起前摆';
+        } else if (st.last && now - st.at > 420) {
+          out.cue = st.last === 'L' ? '换右臂向前摆' : '换左臂向前摆';
+        }
+        return out;
+      }
+    },
+    /* 节拍摇摆：由 RHYTHM 状态机驱动（看拍点 → 向目标侧摆 → 踩中计次 / 没跟上重来） */
+    sway: {
+      init: function () { return RHYTHM.init(); },
+      step: function (pose, st, now, ar) { return RHYTHM.step(pose, st, now, ar); }
+    },
     /* 定住！木头人舞：由 FREEZE 状态机驱动（摆造型 → 定住保持 → 计次 / 判晃） */
     freeze: {
       init: function () { return FREEZE.init(); },
@@ -615,6 +763,82 @@
     }
   };
 
+  /* 肩中点相对髋中点的侧移（按躯干高度归一化，正 = 向右）：定住 / 节拍摇摆共用 */
+  function tiltAt(pose, ar) {
+    var A = arOf(ar);
+    var lsh = pt(pose, 5), rsh = pt(pose, 6), lhp = pt(pose, 11), rhp = pt(pose, 12);
+    if (!lsh || !rsh || !lhp || !rhp) return null;
+    var sh = { x: (lsh.x + rsh.x) / 2, y: (lsh.y + rsh.y) / 2 };
+    var hp = { x: (lhp.x + rhp.x) / 2, y: (lhp.y + rhp.y) / 2 };
+    var bodyH = Math.max(0.15, hp.y - sh.y);
+    return (sh.x - hp.x) * A / bodyH * 0.5;
+  }
+
+  /* ============================================================
+     节拍摇摆（v4.8 · 轻健身系列）：
+     每 800ms 一拍，左右交替为目标方向；在拍点前后窗口内把肩膀带到该侧
+     （肩中点相对髋中点侧移 ≥ 0.028 记命中，≥ 0.07 记完美），踩中计 1 次；
+     没跟上该拍不计分并断连击，下一拍继续。摄像头、手机体感（左右倾斜手机）、
+     角色示范共用同一状态机，纯逻辑可离线运行。
+     ============================================================ */
+  var RHYTHM = {
+    version: '1.0',
+    beatMs: 800, leadMs: 1200, earlyMs: 160, lateMs: 280,
+    tiltMin: 0.028, tiltPerfect: 0.07,
+    init: function () {
+      return { side: -1, nextAt: 0, started: false, best: 0, hits: 0, misses: 0, round: 0, announced: false, flash: '', flashAt: 0 };
+    },
+    advance: function (st, now, tilt) {
+      var out = { dir: st.side, tilt: tilt || 0, pct: 0, stage: 'wait', hit: false, miss: false,
+        cue: '', announce: false, flash: '', idx: st.round, hits: st.hits, misses: st.misses };
+      if (!st.started) { st.started = true; st.nextAt = now + RHYTHM.leadMs; st.side = -1; st.best = 0; st.round = 0; }
+      /* 跟丢太久（例如离开镜头一会儿）：对齐到下一拍重新开始，不连续判失误 */
+      if (now > st.nextAt + RHYTHM.lateMs + RHYTHM.beatMs) {
+        st.nextAt = now + 500; st.best = 0; st.announced = false;
+      }
+      var openAt = st.nextAt - RHYTHM.earlyMs;
+      var closeAt = st.nextAt + RHYTHM.lateMs;
+      var prevAt = st.nextAt - RHYTHM.beatMs;
+      out.pct = clamp((now - prevAt) / RHYTHM.beatMs, 0, 1);
+      if (now >= openAt && now < closeAt) {
+        var toward = (tilt || 0) * st.side;
+        if (toward > st.best) st.best = toward;
+        out.stage = 'window';
+        if (!st.announced) {
+          st.announced = true; out.announce = true;
+          out.cue = st.side < 0 ? '向左摆！跟上拍子' : '向右摆！跟上拍子';
+        }
+      }
+      if (now >= closeAt) {
+        var ok = st.best >= RHYTHM.tiltMin;
+        out.hit = ok; out.miss = !ok; out.stage = ok ? 'win' : 'miss';
+        if (ok) {
+          st.hits++; out.count = 1;
+          out.quality = st.best >= RHYTHM.tiltPerfect ? 'perfect' : 'good';
+          out.cue = '踩中拍子！';
+        } else {
+          st.misses++; out.cue = st.side < 0 ? '没跟上：向左侧摆一点' : '没跟上：向右侧摆一点';
+        }
+        st.flash = ok ? 'win' : 'miss'; st.flashAt = now;
+        st.round++;
+        st.side = -st.side; st.best = 0; st.announced = false;
+        st.nextAt += RHYTHM.beatMs;
+        if (st.nextAt < now + 80) st.nextAt = now + RHYTHM.beatMs;
+        out.dir = st.side; out.idx = st.round; out.hits = st.hits; out.misses = st.misses;
+        out.flash = st.flash;
+      } else if (out.stage !== 'window' && st.flash && now - st.flashAt < 430) {
+        out.flash = st.flash;
+      }
+      return out;
+    },
+    step: function (pose, st, now, ar) {
+      return RHYTHM.advance(st, now, tiltAt(pose, ar));
+    },
+    stepTilt: function (tilt, now, st) {
+      return RHYTHM.advance(st, now, tilt);
+    }
+  };
+
   /* ============================================================
      标准动作姿态：给角色演示 / 引导虚影 / 非摄像头模式渲染使用
      c: 0 = 起始位，1 = 动作顶点（蹲到底 / 打开 / 出拳 / 抬膝 / 平举到位）
@@ -771,6 +995,60 @@
       set(14, lerp(0.555, 0.555 + 0.045 * sg, c), lerp(0.755, 0.765, c));
       set(15, lerp(0.435, 0.415 + 0.020 * sg, c), lerp(0.930, 0.925, c));
       set(16, lerp(0.565, 0.585 + 0.020 * sg, c), lerp(0.930, 0.925, c));
+    } else if (rule === 'reach') {
+      /* 伸懒腰伸展：双臂伸直从体侧举过头顶、身体向上拔长，再慢慢放下（肘角约 161°） */
+      var upR = c;
+      shiftHead(0, -0.014 * upR);
+      move(5, 0, -0.014 * upR); move(6, 0, -0.014 * upR);
+      move(11, 0, -0.006 * upR); move(12, 0, -0.006 * upR);
+      set(7, lerp(0.385, 0.382, upR), lerp(0.455, 0.170, upR));
+      set(8, lerp(0.615, 0.618, upR), lerp(0.455, 0.170, upR));
+      set(9, lerp(0.375, 0.350, upR), lerp(0.575, 0.035, upR));
+      set(10, lerp(0.625, 0.650, upR), lerp(0.575, 0.035, upR));
+      move(13, 0, -0.004 * upR); move(14, 0, -0.004 * upR);
+      move(15, 0, -0.008 * upR); move(16, 0, -0.008 * upR);
+    } else if (rule === 'balance') {
+      /* 金鸡独立：单脚踩实支撑，另一脚屈膝抬起朝外打开、脚收在支撑腿内侧；
+         双臂向两侧打开略低于肩保持平衡，头与躯干立直 */
+      var sgB = alt ? 1 : -1;
+      var knB = alt ? 14 : 13, anB = alt ? 16 : 15;
+      shiftHead(0, -0.006 * c);
+      set(knB, lerp(p[knB].x, 0.5 + sgB * 0.115, c), lerp(p[knB].y, 0.665, c));
+      set(anB, lerp(p[anB].x, 0.5 + sgB * 0.012, c), lerp(p[anB].y, 0.775, c));
+      set(7, lerp(0.385, 0.305, c), lerp(0.455, 0.355, c));
+      set(8, lerp(0.615, 0.695, c), lerp(0.455, 0.355, c));
+      set(9, lerp(0.375, 0.175, c), lerp(0.575, 0.385, c));
+      set(10, lerp(0.625, 0.825, c), lerp(0.575, 0.385, c));
+    } else if (rule === 'swing') {
+      /* 原地摆臂：一臂向前抬到胸口、另一臂向后摆到体侧后方，左右交替；膝盖微屈像轻松散步 */
+      if (alt) {
+        set(7, lerp(0.385, 0.358, c), lerp(0.455, 0.480, c));
+        set(9, lerp(0.375, 0.322, c), lerp(0.575, 0.658, c));
+        set(8, lerp(0.615, 0.628, c), lerp(0.455, 0.438, c));
+        set(10, lerp(0.625, 0.545, c), lerp(0.575, 0.330, c));
+        move(5, -0.008 * c, 0); move(6, 0.008 * c, 0);
+      } else {
+        set(7, lerp(0.385, 0.372, c), lerp(0.455, 0.438, c));
+        set(9, lerp(0.375, 0.455, c), lerp(0.575, 0.330, c));
+        set(8, lerp(0.615, 0.642, c), lerp(0.455, 0.480, c));
+        set(10, lerp(0.625, 0.678, c), lerp(0.575, 0.658, c));
+        move(5, 0.008 * c, 0); move(6, -0.008 * c, 0);
+      }
+      var bounceS = 0.006 * Math.sin(Math.PI * c);
+      move(11, 0, bounceS); move(12, 0, bounceS);
+      move(13, 0, bounceS * 0.5); move(14, 0, bounceS * 0.5);
+    } else if (rule === 'sway') {
+      /* 节拍摇摆：肩膀带着上身轻轻倒向左侧（alt 0）/ 右侧（alt 1），骨盆反向稳住，手臂自然垂摆 */
+      var sgS = alt ? 1 : -1;
+      var leanS = 0.078 * c * sgS;
+      shiftHead(leanS + 0.012 * c * sgS, 0.008 * c);
+      move(5, leanS, 0.010 * c); move(6, leanS, 0.010 * c);
+      move(11, -0.014 * sgS * c, 0.004 * c); move(12, -0.014 * sgS * c, 0.004 * c);
+      set(7, 0.385 + leanS - 0.012 * sgS * c, lerp(0.455, 0.462, c));
+      set(8, 0.615 + leanS + 0.012 * sgS * c, lerp(0.455, 0.462, c));
+      set(9, 0.375 + leanS - 0.028 * sgS * c, lerp(0.575, 0.585, c));
+      set(10, 0.625 + leanS + 0.028 * sgS * c, lerp(0.575, 0.585, c));
+      move(13, 0, 0.004 * c); move(14, 0, 0.004 * c);
     }
     return p;
   }
@@ -1083,8 +1361,12 @@
       ctx.beginPath(); ctx.ellipse(W / 2, H * 0.94, W * 0.26, H * 0.045, 0, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
-    var fOpt = freeze ? { top: H * 0.24, bot: H * 0.01 } : { prone: prone };
-    var fGhost = freeze ? { ghost: true, top: H * 0.24, bot: H * 0.01 } : { ghost: true, prone: prone };
+    /* 轻健身系列（伸展 / 平衡 / 摆臂 / 节拍）：统一在顶部留出引导区，角色下移，双手过顶也不挡字幕 */
+    var light = game.rule === 'reach' || game.rule === 'balance' || game.rule === 'swing' || game.rule === 'sway';
+    var figTop = freeze ? H * 0.24 : light ? H * 0.235 : undefined;
+    var figBot = freeze ? H * 0.01 : light ? H * 0.015 : undefined;
+    var fOpt = freeze ? { top: H * 0.24, bot: H * 0.01 } : (light ? { top: figTop, bot: figBot } : { prone: prone });
+    var fGhost = freeze ? { ghost: true, top: H * 0.24, bot: H * 0.01 } : (light ? { ghost: true, top: figTop, bot: figBot } : { ghost: true, prone: prone });
 
     var fzIdx = clamp(S.fzIdx || 0, 0, 3);
     var fzStage = (S.freeze && S.freeze.stage) || 'pose';
@@ -1104,6 +1386,52 @@
       } else {
         drawFigure(ctx, W, H, demoPose('freeze', 1, fzIdx), C, fGhost);
         pose = demoPose('freeze', fzC, fzIdx);
+      }
+    } else if (light) {
+      /* 轻健身系列：摄像头模式仍实时镜像你的骨骼；其余模式用统一引导姿态 */
+      var guideL = S.ruleOut || null;
+      if (game.rule === 'sway') {
+        var swInfoL = S.swayInfo || null;
+        var swAlt = (swInfoL && swInfoL.dir > 0) ? 1 : 0;
+        var swC = 0.85;
+        if (swInfoL) {
+          var swPct = clamp(swInfoL.pct || 0, 0, 1);
+          swC = swInfoL.stage === 'window' ? 0.74 + 0.26 * swPct : (swInfoL.stage === 'wait' ? 0.25 : 0.7);
+        }
+        if (S.mode === 'preview') swC = 0.85;
+        if (live) {
+          pose = S.rawPose;
+          drawFigure(ctx, W, H, demoPose('sway', 1, swAlt), C, fGhost);
+          if (S.trailPose) drawFigure(ctx, W, H, S.trailPose, C, { ghost: true, alpha: 0.35, top: figTop, bot: figBot });
+        } else {
+          drawFigure(ctx, W, H, demoPose('sway', 1, swAlt), C, fGhost);
+          pose = demoPose('sway', swC, swAlt);
+        }
+      } else {
+        var gAlt = 0;
+        if (game.rule === 'balance') {
+          gAlt = (S.pulseCount || 0) % 2;
+          if (live && S.rule && S.rule.side) gAlt = S.rule.side === 'L' ? 0 : 1;
+        } else if (game.rule === 'swing') {
+          gAlt = (S.pulseCount || 0) % 2;
+          if (guideL && guideL.side && S.mode !== 'demo') gAlt = guideL.side === 'L' ? 0 : 1;
+        }
+        if (live) {
+          pose = S.rawPose;
+          drawFigure(ctx, W, H, demoPose(game.rule, 1, gAlt), C, fGhost);
+          if (S.trailPose) drawFigure(ctx, W, H, S.trailPose, C, { ghost: true, alpha: 0.35, top: figTop, bot: figBot });
+        } else if (S.mode === 'preview') {
+          drawFigure(ctx, W, H, demoPose(game.rule, 1, gAlt), C, fGhost);
+          pose = demoPose(game.rule, 0.72, gAlt);
+        } else if (S.mode === 'demo') {
+          var cDL = (1 - Math.cos((S.cycle || 0) * Math.PI * 2)) / 2;
+          drawFigure(ctx, W, H, demoPose(game.rule, 1, gAlt), C, fGhost);
+          pose = demoPose(game.rule, cDL, gAlt);
+        } else {
+          var cPL = S.mode === 'proximity' ? clamp(S.proxC || 0, 0, 1) : clamp(S.amp || 0, 0, 1);
+          drawFigure(ctx, W, H, demoPose(game.rule, 1, gAlt), C, fGhost);
+          pose = demoPose(game.rule, cPL, gAlt);
+        }
       }
     } else if (live) {
       pose = S.rawPose;
@@ -1188,6 +1516,125 @@
         ctx.beginPath();
         ctx.moveTo(colX, cy2); ctx.lineTo(colX + colW / 2, cy2 + cheatH * 0.55); ctx.lineTo(colX + colW, cy2);
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* 轻健身系列引导层：顶部标题 + 进度条 / 节拍点 + 左右方向箭头（与「定住！」舞会层同一套排版语言） */
+    if (light) {
+      ctx.save();
+      var lightW = Math.min(W, H);
+      var gInfo = S.ruleOut || null;
+      var swI = S.swayInfo || null;
+      var cG = (1 - Math.cos((S.cycle || 0) * Math.PI * 2)) / 2;
+      var title = '', pctG = 0, noBar = false, sStage = 'wait', sPct = 0.6;
+      if (game.rule === 'reach') {
+        pctG = S.mode === 'demo' ? cG : S.mode === 'preview' ? 0.9 : clamp((gInfo && gInfo.pct) || 0, 0, 1);
+        title = pctG > 0.96 ? '举到最高，停一拍' : '向上伸展 · 双手举过头顶';
+      } else if (game.rule === 'balance') {
+        pctG = S.mode === 'demo' ? cG : S.mode === 'preview' ? 0.6 : clamp((gInfo && gInfo.pct) || 0, 0, 1);
+        var sideB = (gInfo && gInfo.side) || '';
+        title = pctG >= 1 ? '站得真稳！' : sideB === 'L' ? '左脚抬起 · 稳住' : sideB === 'R' ? '右脚抬起 · 稳住' : '单脚站稳 1.6 秒';
+      } else if (game.rule === 'swing') {
+        var sideSw = (gInfo && gInfo.side) || (S.mode === 'demo' ? ((S.pulseCount || 0) % 2 ? 'R' : 'L') : (S.mode === 'preview' ? 'L' : ''));
+        pctG = sideSw ? 1 : 0;
+        title = sideSw === 'L' ? '左臂向前 · 右臂向后' : sideSw === 'R' ? '右臂向前 · 左臂向后' : '左右交替摆臂';
+      } else if (game.rule === 'sway') {
+        var sDir = swI ? swI.dir : -1;
+        sStage = swI ? swI.stage : 'wait';
+        sPct = swI ? clamp(swI.pct || 0, 0, 1) : 0.62;
+        noBar = true;
+        var sFlash = swI ? (swI.flash || '') : '';
+        if (sStage === 'window') title = sDir < 0 ? '向左摆！' : '向右摆！';
+        else if (sFlash === 'win') title = '踩中拍子！';
+        else if (sFlash === 'miss') title = '没跟上 · 下一拍继续';
+        else title = '跟着节拍左右摇摆';
+      }
+      /* 顶部标题：居中大字 + 深色描边，保证在角色与虚影上方都清晰 */
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 ' + Math.max(15, Math.round(lightW * 0.064)) + 'px system-ui, -apple-system, "PingFang SC", sans-serif';
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, lightW * 0.012);
+      ctx.strokeStyle = 'rgba(6,10,8,.8)';
+      ctx.fillStyle = '#f3f8ee';
+      var ty = H * 0.15;
+      ctx.strokeText(title, W / 2, ty); ctx.fillText(title, W / 2, ty);
+      var barY = H * 0.205;
+      if (!noBar) {
+        /* 进度条：伸展高度 / 站稳计时 / 摆臂到位 */
+        var bwL = W * 0.46, bxL = (W - bwL) / 2, bhL = Math.max(4, H * 0.011);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = bhL;
+        ctx.beginPath(); ctx.moveTo(bxL, barY); ctx.lineTo(bxL + bwL, barY); ctx.stroke();
+        if (pctG > 0.004) {
+          var lg = ctx.createLinearGradient(bxL, 0, bxL + bwL, 0);
+          lg.addColorStop(0, C.accent2); lg.addColorStop(1, C.accent);
+          ctx.strokeStyle = lg; ctx.lineWidth = bhL;
+          ctx.beginPath(); ctx.moveTo(bxL, barY); ctx.lineTo(bxL + bwL * pctG, barY); ctx.stroke();
+          ctx.fillStyle = '#f4ffd6';
+          ctx.beginPath(); ctx.arc(bxL + bwL * pctG, barY, Math.max(3, bhL * 0.95), 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        /* 节拍摇摆：4 拍节奏点（当前拍高亮）+ 细拍点进度条 */
+        var idxS = swI ? (swI.idx || 0) : 0;
+        var dotR = Math.max(3.6, lightW * 0.012), gapD = Math.max(16, W * 0.03);
+        for (var di = 0; di < 4; di++) {
+          var dx2 = W / 2 + (di - 1.5) * gapD;
+          var curD = (idxS % 4) === di, doneD = di < (idxS % 4);
+          ctx.beginPath();
+          ctx.arc(dx2, barY, curD ? dotR * 1.45 : dotR, 0, Math.PI * 2);
+          ctx.fillStyle = curD ? ((sStage === 'win' || sFlash === 'win') ? '#fff7c2' : C.accent) : (doneD ? hexA(C.accent2, 0.85) : 'rgba(255,255,255,.2)');
+          ctx.fill();
+          if (curD) { ctx.strokeStyle = hexA(C.accent, 0.5); ctx.lineWidth = 2; ctx.stroke(); }
+        }
+        var bwS = W * 0.38, bxS = (W - bwS) / 2, byS = barY + Math.max(13, H * 0.026), bhS = Math.max(3, H * 0.008);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = bhS;
+        ctx.beginPath(); ctx.moveTo(bxS, byS); ctx.lineTo(bxS + bwS, byS); ctx.stroke();
+        ctx.strokeStyle = sStage === 'window' ? C.accent : hexA(C.accent, 0.6); ctx.lineWidth = bhS;
+        ctx.beginPath(); ctx.moveTo(bxS, byS); ctx.lineTo(bxS + bwS * sPct, byS); ctx.stroke();
+      }
+      /* 左右方向箭头：摆臂 / 节拍摇摆的当前目标侧亮起主题强调色，另一侧半透明待命 */
+      if (game.rule === 'swing' || game.rule === 'sway') {
+        var dirChip = game.rule === 'swing'
+          ? ((gInfo && gInfo.side) === 'L' ? -1 : (gInfo && gInfo.side) === 'R' ? 1 : (S.mode === 'demo' ? ((S.pulseCount || 0) % 2 ? 1 : -1) : 0))
+          : (swI ? swI.dir : -1);
+        var chipSize = Math.max(42, Math.min(W * 0.14, H * 0.19));
+        var chipY = H * 0.60, chipPad = W * 0.045;
+        var pulseS = (game.rule === 'sway' && swI && swI.stage === 'window') ? 1 + 0.06 * Math.abs(Math.sin((now || 0) / 110)) : 1;
+        var lightArrow = function (x, y, w, h, right, on, scale) {
+          ctx.save();
+          var cxA = x + w / 2, cyA = y;
+          ctx.translate(cxA, cyA); ctx.scale(scale, scale); ctx.translate(-cxA, -cyA);
+          var rr = w * 0.26;
+          ctx.beginPath();
+          ctx.moveTo(x + rr, y - h / 2);
+          ctx.lineTo(x + w - rr, y - h / 2); ctx.quadraticCurveTo(x + w, y - h / 2, x + w, y - h / 2 + rr);
+          ctx.lineTo(x + w, y + h / 2 - rr); ctx.quadraticCurveTo(x + w, y + h / 2, x + w - rr, y + h / 2);
+          ctx.lineTo(x + rr, y + h / 2); ctx.quadraticCurveTo(x, y + h / 2, x, y + h / 2 - rr);
+          ctx.lineTo(x, y - h / 2 + rr); ctx.quadraticCurveTo(x, y - h / 2, x + rr, y - h / 2);
+          ctx.closePath();
+          if (on) {
+            var bgA = ctx.createLinearGradient(x, y - h / 2, x + w, y + h / 2);
+            bgA.addColorStop(0, C.accent); bgA.addColorStop(1, C.accent2);
+            ctx.globalAlpha = 0.96; ctx.fillStyle = bgA; ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.stroke();
+          } else {
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 1.5; ctx.stroke();
+          }
+          ctx.strokeStyle = on ? '#0c1400' : 'rgba(238,242,245,.5)';
+          ctx.lineWidth = Math.max(3, w * 0.1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          var mx = x + w / 2, my = y, ss = w * 0.21;
+          ctx.beginPath();
+          ctx.moveTo(mx + (right ? -ss : ss), my - ss * 0.75);
+          ctx.lineTo(mx + (right ? ss : -ss), my);
+          ctx.lineTo(mx + (right ? -ss : ss), my + ss * 0.75);
+          ctx.stroke();
+          ctx.restore();
+        };
+        lightArrow(chipPad, chipY, chipSize, chipSize, false, dirChip < 0, dirChip < 0 ? pulseS : 1);
+        lightArrow(W - chipPad - chipSize, chipY, chipSize, chipSize, true, dirChip > 0, dirChip > 0 ? pulseS : 1);
       }
       ctx.restore();
     }
@@ -1403,6 +1850,7 @@
       aspect: 4 / 3, frameInfo: null, dark: false, lumaAt: 0, lumaCv: null, burstAt: 0, burstQ: 'good',
       prox: PROXIMITY.init(), proxAt: 0, proxC: 0, proxLevel: 0, proxPhase: 'far', proxReady: false,
       freeze: FREEZE.init(), fzInfo: null, fzIdx: 0,
+      sway: RHYTHM.init(), swayInfo: null, ruleOut: null,
       lumaMin: undefined, lumaMax: undefined, lightVal: null, lightMin: undefined, lightMax: undefined, offLight: null
     };
     function hudFrame() {
@@ -1427,10 +1875,10 @@
       S.burstAt = now; S.burstQ = q;
     }
 
-    function pulse(now) {
+    function pulse(now, q) {
       if (S.phase !== 'play') return;
       S.amp = 1; S.pulseCount++;
-      award('good', 1, now);
+      award(q || 'good', 1, now);
       if (opts.onPulse) { try { opts.onPulse(); } catch (e) { /* 忽略 */ } }
     }
 
@@ -1449,6 +1897,17 @@
       }
     }
 
+    /* 「节拍摇摆」结果统一处理：踩中计次 / 没跟上断连击 / 提示 */
+    function swayFeed(res, now) {
+      if (!res) return;
+      S.swayInfo = res;
+      if (S.phase !== 'play') return;
+      if (res.miss) S.combo = 0;
+      if (res.hit && res.count) award(res.quality || 'good', res.count, now);
+      if (res.miss && res.cue) { S.cue = res.cue; S.cueUntil = now + 900; }
+      else if (res.announce && res.cue && now > S.cueUntil - 120) { S.cue = res.cue; S.cueUntil = now + 600; }
+    }
+
     function feedPose(pose, now) {
       if (!pose) return;
       S.trailPose = S.rawPose;
@@ -1460,6 +1919,9 @@
       var res = RULES[game.rule].step(S.smooth, S.rule, now, S.aspect);
       if (!res || res.lost) return;
       if (game.rule === 'freeze') { freezeFeed(res, now); return; }
+      if (game.rule === 'sway') { swayFeed(res, now); return; }
+      S.ruleOut = res;
+      if (res.reset) S.combo = 0;
       if (res.count) award(res.quality || 'good', res.count, now);
       if (res.cue && now > S.cueUntil) { S.cue = res.cue; S.cueUntil = now + 1200; }
     }
@@ -1494,6 +1956,12 @@
           tilt: Math.round((S.fzInfo.tilt || 0) * 1000) / 1000,
           drift: Math.round((S.fzInfo.drift || 0) * 1000) / 1000,
           target: S.fzInfo.target, targetName: S.fzInfo.targetName
+        } : null,
+        sway: game.rule === 'sway' && S.swayInfo ? {
+          dir: S.swayInfo.dir, stage: S.swayInfo.stage,
+          pct: Math.round((S.swayInfo.pct || 0) * 1000) / 1000,
+          idx: S.swayInfo.idx || 0, hits: S.swayInfo.hits || 0, misses: S.swayInfo.misses || 0,
+          hit: !!S.swayInfo.hit, cue: S.swayInfo.cue || ''
         } : null
       };
       var key = JSON.stringify(data);
@@ -1565,9 +2033,11 @@
         S.cd -= dt / 1000;
         if (S.cd <= 0) {
           S.phase = 'play'; S.startAt = now; S.left = total; S.amp = 0; S.demoAcc = 0; S.cycle = 0; S.pulseCount = 0;
-          S.cue = game.rule === 'freeze' ? '看左右箭头摆造型，音乐停时定住！' : '开始！跟着角色做动作';
+          S.cue = game.rule === 'freeze' ? '看左右箭头摆造型，音乐停时定住！' :
+            game.rule === 'sway' ? '跟着节拍左右摇摆，拍点亮时向那一侧摆' : '开始！跟着角色做动作';
           S.cueUntil = now + 1000; S.detectedAt = 0; S.smooth = null; S.rawPose = null;
           S.rule = RULES[game.rule].init(); S.freeze = S.rule; S.fzInfo = null; S.fzIdx = 0;
+          S.sway = S.rule; S.swayInfo = null; S.ruleOut = null;
         }
       } else if (S.phase === 'play') {
         S.left -= dt / 1000;
@@ -1589,11 +2059,15 @@
           /* 角色示范：按左右箭头自动摆好完美定格并保持到计时结束，同一状态机计次 */
           var ideal = demoPose('freeze', 1, S.fzIdx);
           freezeFeed(FREEZE.step(ideal, S.rule, now, 4 / 3), now);
+        } else if (S.phase === 'play' && game.rule === 'sway') {
+          /* 角色示范：按当前拍点方向自动摆到目标侧，每拍都踩中 */
+          var idealS = demoPose('sway', 1, S.rule.side < 0 ? 0 : 1);
+          swayFeed(RULES.sway.step(idealS, S.rule, now, 4 / 3), now);
         } else if (S.phase === 'play') {
           S.demoAcc += dt;
-          if (S.demoAcc >= 760) { S.demoAcc = 0; pulse(now); }
+          if (S.demoAcc >= (game.demoMs || 760)) { S.demoAcc = 0; pulse(now, game.light ? 'perfect' : null); }
         }
-        if (S.phase === 'play') S.cycle = (S.cycle + dt / 1200) % 1;
+        if (S.phase === 'play') S.cycle = (S.cycle + dt / (game.demoCycle || 1200)) % 1;
       } else if (mode === 'proximity') {
         sampleProximity(now);
         S.amp = Math.max(0, S.amp - dt / 380);
@@ -1712,6 +2186,14 @@
             freezeFeed(FREEZE.stepTilt(tilt, steady, now, S.rule), now);
             return;
           }
+          if (game.rule === 'sway') {
+            /* 节拍摇摆：手机体感 —— 跟着拍点左右倾斜手机（轻摆，不用摇） */
+            var gxS = Number(a.x) || 0;
+            S.sensorGX = S.sensorGX === undefined ? gxS : S.sensorGX * 0.72 + gxS * 0.28;
+            var tiltS = clamp(S.sensorGX / 5.5, -1, 1) * 0.12;
+            swayFeed(RHYTHM.stepTilt(tiltS, now, S.rule), now);
+            return;
+          }
           S.sensorBase = S.sensorBase === undefined ? dev : S.sensorBase * 0.97 + dev * 0.03;
           var over = dev - S.sensorBase;
           /* 峰谷迟滞：一次摇动回到基线后才能触发下一次，避免余震重复计数 */
@@ -1754,13 +2236,13 @@
       S.running = true; S.phase = 'countdown'; S.cd = cdLen; S.lastTick = 0; S.left = total;
       S.count = 0; S.perfect = 0; S.score = 0; S.combo = 0; S.bestCombo = 0; S.maxMult = 1;
       S.rule = RULES[game.rule].init(); S.smooth = null; S.rawPose = null; S.trailPose = null; S.detectedAt = 0;
-      S.freeze = S.rule; S.fzInfo = null; S.fzIdx = 0;
+      S.freeze = S.rule; S.fzInfo = null; S.fzIdx = 0; S.sway = S.rule; S.swayInfo = null; S.ruleOut = null;
       S.cue = ''; S.cueUntil = 0; S.amp = 0; S.cycle = 0; S.pulseCount = 0; S.demoAcc = 0;
       S.sensorBase = undefined; S.sensorGX = undefined; S.sensorArmed = true; S.lastShake = 0; S.startAt = 0; S.lastHud = '';
       S.frameInfo = null; S.dark = false; S.lumaAt = 0; S.burstAt = 0; S.burstQ = 'good';
       S.prox = PROXIMITY.init(); S.proxAt = 0; S.proxC = 0; S.proxLevel = 0; S.proxPhase = 'far'; S.proxReady = false;
       S.lumaMin = undefined; S.lumaMax = undefined; S.lightVal = null; S.lightMin = undefined; S.lightMax = undefined;
-      if (cdLen <= 0) { S.phase = 'play'; S.startAt = nowMs(); S.cue = '开始！跟着角色做动作'; S.cueUntil = nowMs() + 900; }
+      if (cdLen <= 0) { S.phase = 'play'; S.startAt = nowMs(); S.cue = game.rule === 'sway' ? '跟着节拍左右摇摆，拍点亮时向那一侧摆' : '开始！跟着角色做动作'; S.cueUntil = nowMs() + 900; }
       FitMotion.active = controller;
       S.raf = requestAnimationFrame(frame);
       if (mode === 'camera') initCamera();
@@ -1798,7 +2280,7 @@
       getState: function () {
         return { phase: S.phase, count: S.count, perfect: S.perfect, score: S.score, combo: S.combo, left: S.left,
           mode: mode, live: !!S.rawPose, proxC: S.proxC, proxLevel: S.proxLevel, proxPhase: S.proxPhase, proxReady: S.proxReady,
-          fzIdx: S.fzIdx, fzInfo: S.fzInfo };
+          fzIdx: S.fzIdx, fzInfo: S.fzInfo, swayInfo: S.swayInfo, swayState: S.rule, ruleOut: S.ruleOut };
       }
     };
     return controller;
@@ -1970,11 +2452,12 @@
   }
 
   var FitMotion = {
-    version: '4.7',
+    version: '4.8',
     GAMES: GAMES,
     KP: KP,
     RULES: RULES,
     FREEZE: FREEZE,
+    RHYTHM: RHYTHM,
     PROXIMITY: PROXIMITY,
     frameCheck: frameCheck,
     openCameraStream: openCameraStream,

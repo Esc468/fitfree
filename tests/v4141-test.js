@@ -1,8 +1,8 @@
-/* v4.18.0 顶部常驻「更新」胶囊 端到端验证：
-   A 版本 4.18.0 / fitfree-shell-v45 / 更新说明首条写「更新」胶囊
+/* v4.19.0 顶部常驻「更新」胶囊 端到端验证：
+   A 版本 4.19.0 / fitfree-shell-v46 / 更新说明首条写「更新」胶囊
    B 源码：app.js 含 updateFabState / syncUpdateFab，css 含 .update-fab 三态样式
    C 移动端 390：已是最新 → 胶囊在右上角固定、变灰不可按（disabled）
-   D 模拟新版 4.18.1：点检查更新 → 胶囊橙色高亮「新版 v4.18.1 · 立即更新」，首页 / 我的都置顶可见（不用滚动）
+   D 模拟新版 4.19.1：点检查更新 → 胶囊橙色高亮「新版 v4.19.1 · 立即更新」，首页 / 我的都置顶可见（不用滚动）
    E 点高亮胶囊 → 立即进入「更新中…」不可按
    F 本地离线版（APK）：发现线上新版 → 胶囊高亮；点一下打开 FitFree.apk 下载页；已是最新时变灰
    G 离线：检查更新失败 → 胶囊变「当前离线 / 点此重试」可点
@@ -35,9 +35,9 @@ const readFab = (p) => p.evaluate(() => {
     sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth
   };
 });
-const NEW_ONLINE = { version: '4.18.1', build: '2026-12-31', cache: 'fitfree-shell-v46', notes: ['模拟新版：顶部更新胶囊高亮'] };
-const NEW_LOCAL = { version: '4.18.1', build: '2026-12-31', cache: 'fitfree-shell-v46', notes: ['本地版模拟新版：胶囊高亮并可下载'] };
-const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-shell-v45', notes: ['已是最新'] };
+const NEW_ONLINE = { version: '4.19.1', build: '2026-12-31', cache: 'fitfree-shell-v47', notes: ['模拟新版：顶部更新胶囊高亮'] };
+const NEW_LOCAL = { version: '4.19.1', build: '2026-12-31', cache: 'fitfree-shell-v47', notes: ['本地版模拟新版：胶囊高亮并可下载'] };
+const SAME_LOCAL = { version: '4.19.0', build: '2026-12-31', cache: 'fitfree-shell-v46', notes: ['已是最新'] };
 
 (async () => {
   const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox'] });
@@ -49,13 +49,13 @@ const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-she
   const swSrc = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
   const meta = JSON.parse(fs.readFileSync(path.join(REPO, 'version.json'), 'utf8'));
   const mApp = appSrc.match(/const APP_VERSION = '([^']+)'/);
-  check('版本 4.18.0 / 缓存 fitfree-shell-v45（app.js / sw.js / version.json 一致）',
-    meta.version === '4.18.0' && meta.cache === 'fitfree-shell-v45' && /const CACHE = 'fitfree-shell-v45'/.test(swSrc) && /const VERSION = '4\.18\.0'/.test(swSrc) && mApp && mApp[1] === '4.18.0',
+  check('版本 4.19.0 / 缓存 fitfree-shell-v46（app.js / sw.js / version.json 一致）',
+    meta.version === '4.19.0' && meta.cache === 'fitfree-shell-v46' && /const CACHE = 'fitfree-shell-v46'/.test(swSrc) && /const VERSION = '4\.19\.0'/.test(swSrc) && mApp && mApp[1] === '4.19.0',
     { v: meta.version, c: meta.cache, app: mApp && mApp[1] });
   check('更新说明 4 条：首条写顶部「更新」胶囊（高亮 / 变灰 / 重试），末条保留 Q 版小骷髅与教练跟练',
     meta.notes.length === 4 && /更新/.test(meta.notes[0]) && /胶囊/.test(meta.notes[0]) && /高亮/.test(meta.notes[0]) && /变灰/.test(meta.notes[0]) && /Q 版小骷髅/.test(meta.notes[3]) && /教练跟练/.test(meta.notes[3]),
     meta.notes[0].slice(0, 40));
-  check('app.js 含顶部更新胶囊（updateFabState / syncUpdateFab / ensureUpdateFab）与 4.18.0 版本号',
+  check('app.js 含顶部更新胶囊（updateFabState / syncUpdateFab / ensureUpdateFab）与 4.19.0 版本号',
     /function updateFabState/.test(appSrc) && /function syncUpdateFab/.test(appSrc) && /function ensureUpdateFab/.test(appSrc) && /data-state/.test(appSrc) && /update-fab/.test(appSrc));
   check('css 含三态样式：new 橙色高亮渐变 + 呼吸动画、latest 变灰不可按、retry 可点重试、桌面端隐藏',
     /\.update-fab\[data-state="new"\]/.test(cssSrc) && /linear-gradient\(135deg, #ffa524, #ff5b36\)/.test(cssSrc) && /@keyframes ufabPulse/.test(cssSrc) &&
@@ -73,8 +73,8 @@ const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-she
   await page.reload({ waitUntil: 'networkidle2' });
   await sleep(1100);
   const c0 = await readFab(page);
-  check('移动端首页：已是最新 → 胶囊固定在右上角（top≤20 / right≤20），写「已是最新 v4.18.0」',
-    !c0.none && c0.state === 'latest' && c0.pos === 'fixed' && c0.top >= 0 && c0.top <= 20 && c0.right >= 0 && c0.right <= 20 && /^已是最新\s*v4\.18\.0$/.test(c0.txt),
+  check('移动端首页：已是最新 → 胶囊固定在右上角（top≤20 / right≤20），写「已是最新 v4.19.0」',
+    !c0.none && c0.state === 'latest' && c0.pos === 'fixed' && c0.top >= 0 && c0.top <= 20 && c0.right >= 0 && c0.right <= 20 && /^已是最新\s*v4\.19\.0$/.test(c0.txt),
     { state: c0.state, top: c0.top, right: c0.right, txt: c0.txt });
   check('没有更新时变灰不可按：disabled + aria-disabled=true + opacity < 0.7 + pointer-events:none + 无高亮动画',
     c0.dis === true && c0.aria === 'true' && parseFloat(c0.opacity) <= 0.7 && c0.pe === 'none' && c0.anim === 'none' && !/gradient/.test(c0.bg),
@@ -97,8 +97,8 @@ const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-she
   await page.evaluate(() => { const b = document.querySelector('.update-card [data-action="check-update"]'); if (b) b.click(); });
   await sleep(1300);
   const c2 = await readFab(page);
-  check('模拟新版 4.18.1：胶囊橙色高亮「新版 v4.18.1 · 立即更新」，可点（未禁用）+ 呼吸光晕动画',
-    c2.state === 'new' && c2.dis === false && c2.aria === 'false' && /新版 v4\.18\.1/.test(c2.txt) && /立即更新/.test(c2.txt) && /gradient/.test(c2.bg) && c2.anim === 'ufabPulse' && c2.pe !== 'none',
+  check('模拟新版 4.19.1：胶囊橙色高亮「新版 v4.19.1 · 立即更新」，可点（未禁用）+ 呼吸光晕动画',
+    c2.state === 'new' && c2.dis === false && c2.aria === 'false' && /新版 v4\.19\.1/.test(c2.txt) && /立即更新/.test(c2.txt) && /gradient/.test(c2.bg) && c2.anim === 'ufabPulse' && c2.pe !== 'none',
     { state: c2.state, txt: c2.txt, anim: c2.anim });
   check('高亮胶囊仍在顶部显眼位置（top≤20 / right≤20）并带「点击更新」无障碍说明',
     c2.top >= 0 && c2.top <= 20 && c2.right >= 0 && c2.right <= 20 && /点击更新/.test(c2.label), { top: c2.top, right: c2.right, label: c2.label });
@@ -106,7 +106,7 @@ const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-she
   await page.evaluate(() => { location.hash = '#home'; });
   await sleep(900);
   const c3 = await readFab(page);
-  check('切回首页：胶囊仍高亮可见（不用翻页、不用滚动）', c3.state === 'new' && c3.dis === false && c3.top <= 20 && c3.right <= 20 && /新版 v4\.18\.1/.test(c3.txt), { top: c3.top, right: c3.right, txt: c3.txt });
+  check('切回首页：胶囊仍高亮可见（不用翻页、不用滚动）', c3.state === 'new' && c3.dis === false && c3.top <= 20 && c3.right <= 20 && /新版 v4\.19\.1/.test(c3.txt), { top: c3.top, right: c3.right, txt: c3.txt });
   await page.screenshot({ path: path.join(SHOTS, 'v4141-m-home-new.png') });
 
   /* ============ E 点高亮胶囊 → 立即更新 ============ */
@@ -142,8 +142,8 @@ const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-she
   }
   const lp = await localPage('apk', 'new', NEW_LOCAL);
   const l0 = await readFab(lp);
-  check('APK 本地版：启动自动检查到线上新版 → 胶囊橙色高亮「新版 v4.18.1 · 立即更新」',
-    l0.state === 'new' && l0.dis === false && /新版 v4\.18\.1/.test(l0.txt) && /立即更新/.test(l0.txt) && /gradient/.test(l0.bg), { state: l0.state, txt: l0.txt });
+  check('APK 本地版：启动自动检查到线上新版 → 胶囊橙色高亮「新版 v4.19.1 · 立即更新」',
+    l0.state === 'new' && l0.dis === false && /新版 v4\.19\.1/.test(l0.txt) && /立即更新/.test(l0.txt) && /gradient/.test(l0.bg), { state: l0.state, txt: l0.txt });
   await lp.evaluate(() => { document.getElementById('update-fab').click(); });
   await sleep(500);
   const l1 = await lp.evaluate(() => ({ opened: window.__opened || [], toast: (document.querySelector('#toast') || {}).textContent || '' }));
@@ -153,7 +153,7 @@ const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-she
 
   const lq = await localPage('apk', 'same', SAME_LOCAL);
   const l2 = await readFab(lq);
-  check('APK 已是最新：胶囊变灰不可按，写「已是最新 v4.18.0」', l2.state === 'latest' && l2.dis === true && /^已是最新\s*v4\.18\.0$/.test(l2.txt) && parseFloat(l2.opacity) <= 0.7, { state: l2.state, txt: l2.txt, opacity: l2.opacity });
+  check('APK 已是最新：胶囊变灰不可按，写「已是最新 v4.19.0」', l2.state === 'latest' && l2.dis === true && /^已是最新\s*v4\.19\.0$/.test(l2.txt) && parseFloat(l2.opacity) <= 0.7, { state: l2.state, txt: l2.txt, opacity: l2.opacity });
   await lq.close();
 
   /* ============ G 离线 → 可点重试 ============ */
@@ -190,7 +190,7 @@ const SAME_LOCAL = { version: '4.18.0', build: '2026-12-31', cache: 'fitfree-she
   check('全程 0 页面异常 / 控制台错误', errs.length === 0, errs.slice(0, 4));
 
   const passed = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.18.0 更新胶囊测试：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
+  console.log('\n===== v4.19.0 更新胶囊测试：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
   await browser.close();
   process.exit(passed === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });

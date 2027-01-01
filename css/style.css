@@ -5200,3 +5200,19 @@ html[data-clarity="1"] .bge-item b { font-size: 15.5px; }
 @media (max-width: 900px) {
   .motion-root .motion-toolbar { padding-top: 30px; }
 }
+
+/* ===== v4.19.0 轻健身体感小游戏：卡片浅冰青色调、「轻健身」小标签与大字 / 电视适配 ===== */
+.motion-card.is-light { background: linear-gradient(180deg, rgba(var(--accent-2-rgb), .07), var(--surface) 56%); border-color: rgba(var(--accent-2-rgb), .18); }
+.motion-card.is-light:hover { border-color: rgba(var(--accent-2-rgb), .42); }
+.motion-card.is-light.on { border-color: rgba(var(--accent-rgb), .55); }
+.motion-card.is-light .mc-glyph { background: rgba(var(--accent-2-rgb), .15); color: var(--accent-2); }
+.motion-card.is-light .mc-best { color: var(--accent-2-bright, var(--accent-2)); background: rgba(var(--accent-2-rgb), .1); }
+.motion-card.is-light .mc-tips li::before { background: var(--accent-2); }
+.mc-title b { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; line-height: 1.35; }
+.mc-light { font-style: normal; font-size: 10.5px; font-weight: 800; line-height: 1.2; letter-spacing: .02em; padding: 3px 8px; border-radius: 999px; white-space: nowrap; color: var(--accent-2-bright, var(--accent-2)); background: rgba(var(--accent-2-rgb), .16); border: 1px solid rgba(var(--accent-2-rgb), .26); }
+html[data-tv="1"] .mc-light { font-size: 13.5px; padding: 4px 10px; }
+html[data-clarity="1"] .mc-light { font-size: 12.5px; padding: 3px 9px; }
+@media (max-width: 640px) {
+  .mc-title b { font-size: 15px; gap: 6px; }
+  .mc-light { font-size: 10px; padding: 2px 7px; }
+}

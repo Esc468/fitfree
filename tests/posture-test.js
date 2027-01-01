@@ -1,4 +1,4 @@
-/* v4.18.0 体态训练 · 颈部舒缓 + 按摩小诀窍手册 端到端验证：
+/* v4.19.0 体态训练 · 颈部舒缓 + 按摩小诀窍手册 端到端验证：
    A 数据：4 套颈部舒缓流程（落枕急救 / 睡觉受风 / 低头族办公间歇 / 睡前肩颈放松）、9 个穴位、10 条手法小窍门、7 条就医信号；动作引用都在动作库里
    B 入口：知识页与热身页顶部都有「体态训练 · 颈部舒缓手册」卡片，点进去进入 #posture
    C 页面：按情况切换（落枕 → 受风 → 低头族 → 睡前）hero 文案 / 时长 / 按钮跟着换，选择会记住；流程卡、穴位卡、小窍门、就医信号数量正确
@@ -6,7 +6,7 @@
    E 深链：#posture/desk 直接打开对应流程弹层，关闭后停留在体态页
    F 复制手册：把 9 个穴位 + 10 条小窍门 + 就医信号复制成文字
    G 移动端 390：不横向溢出、情况条可横向滑动、手册单列、截图
-   H 版本号 4.18.0 / SW 缓存名 v35 / 预缓存 38 项
+   H 版本号 4.19.0 / SW 缓存名 v35 / 预缓存 38 项
    运行前提：仓库根目录起静态服务，FIT_BASE 可覆盖地址 */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -288,8 +288,8 @@ function check(name, ok, extra) {
   const listM = swSrc.match(/const ASSETS = \[([\s\S]*?)\];/);
   const list = listM ? (listM[1].match(/\.\/[^']+/g) || []) : [];
   const need = ['./js/posture.js', './js/app.js', './css/style.css', './index.html'];
-  check('版本 4.18.0 / 缓存 fitfree-shell-v45（app.js / sw.js / version.json 一致）',
-    meta.version === '4.18.0' && meta.cache === 'fitfree-shell-v45' && /const CACHE = 'fitfree-shell-v45'/.test(swSrc) && /const VERSION = '4\.18\.0'/.test(swSrc) && /const APP_VERSION = '4\.18\.0'/.test(appSrc),
+  check('版本 4.19.0 / 缓存 fitfree-shell-v46（app.js / sw.js / version.json 一致）',
+    meta.version === '4.19.0' && meta.cache === 'fitfree-shell-v46' && /const CACHE = 'fitfree-shell-v46'/.test(swSrc) && /const VERSION = '4\.19\.0'/.test(swSrc) && /const APP_VERSION = '4\.19\.0'/.test(appSrc),
     { v: meta.version, c: meta.cache });
   check('源码就位：index.html 引入 js/posture.js；app.js 有体态视图 / 弹层 / 播放队列；posture.js 含 4 套流程与 9 个穴位',
     /<script src="js\/posture\.js"><\/script>/.test(idx) && /function viewPosture\b/.test(appSrc) && /function postureSheetHTML\b/.test(appSrc) && /function startPostureFlow\b/.test(appSrc) && /meta: \{ kind: 'posture'/.test(appSrc) && /global\.FitPosture = \{/.test(posSrc) && /id: 'stiff'/.test(posSrc) && /id: 'sleep'/.test(posSrc));
@@ -301,7 +301,7 @@ function check(name, ok, extra) {
   check('桌面端 0 控制台错误 / 0 页面异常', errs.length === 0, errs.slice(0, 3));
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.18.0 体态训练 · 颈部舒缓 + 按摩小诀窍手册：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.19.0 体态训练 · 颈部舒缓 + 按摩小诀窍手册：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

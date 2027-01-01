@@ -93,12 +93,12 @@ function check(name, ok, extra) {
     out.normReject = M.normalizePose([], 1, 1) === null;
     return out;
   });
-  check('A 体感引擎已加载（v4.7 靠近感应 + 俯卧撑 + 定住！）', eng && ['4.7','4.6','4.2','4.1','4.0'].indexOf(eng.version) > -1, eng && eng.version);
-  check('A 10 个体感项目齐全（含俯卧撑挑战与定住！木头人舞）', eng.games && eng.games.length === 10
+  check('A 体感引擎已加载（v4.8 轻健身 4 款 + 靠近感应 + 俯卧撑 + 定住！）', eng && ['4.8','4.7','4.6','4.2','4.1','4.0'].indexOf(eng.version) > -1, eng && eng.version);
+  check('A 14 个体感项目齐全（含俯卧撑挑战 / 定住！木头人舞 / 4 款轻健身）', eng.games && eng.games.length === 14
     && eng.games[0].indexOf('squat|深蹲挑战|40|squat') === 0 && eng.games[1].indexOf('jack|开合跳燃脂|40|jack') === 0
     && eng.games[2].indexOf('jab|拳击快打|40|jab') === 0 && eng.games[3].indexOf('highknee|高抬腿冲刺|30|highknee') === 0
     && eng.games[4].indexOf('lateral|侧平举塑形|40|lateral') === 0 && eng.games[5].indexOf('chest|扩胸开合|40|chest') === 0
-    && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0 && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0 && eng.games[8].indexOf('pushup|俯卧撑挑战|40|pushup') === 0 && eng.games[9].indexOf('freeze|定住！木头人舞|45|freeze') === 0, eng.games);
+    && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0 && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0 && eng.games[8].indexOf('pushup|俯卧撑挑战|40|pushup') === 0 && eng.games[9].indexOf('freeze|定住！木头人舞|45|freeze') === 0 && eng.games[10].indexOf('reach|伸懒腰伸展|35|reach') === 0 && eng.games[11].indexOf('balance|金鸡独立|35|balance') === 0 && eng.games[12].indexOf('swing|原地摆臂|35|swing') === 0 && eng.games[13].indexOf('sway|节拍摇摆|30|sway') === 0, eng.games);
   check('A 深蹲规则：3 个标准循环计 3 次、全到底记完美、无丢失', eng.sweeps.squat.count === 3 && eng.sweeps.squat.lost === 0 && eng.sweeps.squat.perfect >= 3, eng.sweeps.squat);
   check('A 开合跳规则：3 个循环计 3 次、无丢失', eng.sweeps.jack.count === 3 && eng.sweeps.jack.lost === 0, eng.sweeps.jack);
   check('A 侧平举规则：3 个循环计 3 次、无丢失', eng.sweeps.lateral.count === 3 && eng.sweeps.lateral.lost === 0, eng.sweeps.lateral);
@@ -141,7 +141,7 @@ function check(name, ok, extra) {
       title: (document.querySelector('.topbar h1') || {}).textContent
     };
   });
-  check('B 体感页：标题 + 舞台 + 10 张项目卡（含俯卧撑与定住！）', view.root && view.cards.length === 10 && view.cards.join() === 'squat,jack,jab,highknee,lateral,chest,sidebend,burpee,pushup,freeze', view.cards);
+  check('B 体感页：标题 + 舞台 + 14 张项目卡（含俯卧撑 / 定住！ / 4 款轻健身）', view.root && view.cards.length === 14 && view.cards.join() === 'squat,jack,jab,highknee,lateral,chest,sidebend,burpee,pushup,freeze,reach,balance,swing,sway', view.cards);
   check('B 4 种体感方式（摄像头骨骼 / 手机体感 / 靠近感应 / 角色示范）', view.modes.join('|') === '摄像头骨骼|手机体感|靠近感应|角色示范', view.modes);
   check('B 默认摄像头模式 + 隐私说明可见 + 待机角色已绘制', view.mode === 'camera' && view.activeMode === '摄像头骨骼' && view.privacy && view.canvas && view.canvas.w > 300 && view.canvas.nonBlank > 500, view.canvas);
   check('B 待机提示引导点击开始', /开始体感训练|摄像头/.test(view.cue || ''), view.cue);

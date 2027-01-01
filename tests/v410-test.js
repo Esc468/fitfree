@@ -64,9 +64,9 @@ async function injectFrames(page, poses, gap) {
     out.music = window.FitMusic ? { n: window.FitMusic.styles().length, keys: window.FitMusic.styles().map(s => s.key), names: window.FitMusic.styles().map(s => s.name) } : null;
     return out;
   });
-  check('A 体感引擎 v4.7+：10 个项目（含俯卧撑挑战、定住！）', ['4.7','4.6','4.2','4.1'].indexOf(eng.version) > -1 && eng.games.length === 10
+  check('A 体感引擎 v4.8：14 个项目（含俯卧撑挑战、定住！与 4 款轻健身）', ['4.8','4.7','4.6','4.2','4.1'].indexOf(eng.version) > -1 && eng.games.length === 14
     && eng.games[5].indexOf('chest|扩胸开合|40|chest') === 0 && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0
-    && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0 && eng.games[9].indexOf('freeze|定住！木头人舞|45|freeze') === 0, eng.games);
+    && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0 && eng.games[9].indexOf('freeze|定住！木头人舞|45|freeze') === 0 && eng.games[10].indexOf('reach|伸懒腰伸展|35|reach') === 0 && eng.games[11].indexOf('balance|金鸡独立|35|balance') === 0 && eng.games[12].indexOf('swing|原地摆臂|35|swing') === 0 && eng.games[13].indexOf('sway|节拍摇摆|30|sway') === 0, eng.games);
   check('A 扩胸开合规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.chest.count === 3 && eng.sweeps.chest.perfect === 3 && eng.sweeps.chest.lost === 0, eng.sweeps.chest);
   check('A 侧腰拉伸规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.sidebend.count === 3 && eng.sweeps.sidebend.perfect === 3 && eng.sweeps.sidebend.lost === 0, eng.sweeps.sidebend);
   check('A 波比跳规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.burpee.count === 3 && eng.sweeps.burpee.perfect === 3 && eng.sweeps.burpee.lost === 0, eng.sweeps.burpee);
@@ -330,7 +330,7 @@ async function injectFrames(page, poses, gap) {
 
   /* ---------- F 动感游戏：9 张项目卡 + 新项目开练 ---------- */
   const cards = await page.evaluate(() => Array.from(document.querySelectorAll('.motion-card')).map(c => c.dataset.motion + ':' + ((c.querySelector('.mc-title b') || {}).textContent)));
-  check('F 体感页 10 张项目卡（含扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战 / 定住！）', cards.length === 10 && cards.indexOf('freeze:定住！木头人舞') > -1 && cards.indexOf('chest:扩胸开合') > -1 && cards.indexOf('sidebend:侧腰拉伸') > -1 && cards.indexOf('burpee:波比跳挑战') > -1 && cards.indexOf('pushup:俯卧撑挑战') > -1, cards);
+  check('F 体感页 14 张项目卡（含扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战 / 定住！ / 4 款轻健身）', cards.length === 14 && cards.indexOf('sway:节拍摇摆轻健身') > -1 && cards.indexOf('reach:伸懒腰伸展轻健身') > -1 && cards.indexOf('balance:金鸡独立轻健身') > -1 && cards.indexOf('swing:原地摆臂轻健身') > -1 && cards.indexOf('freeze:定住！木头人舞') > -1 && cards.indexOf('chest:扩胸开合') > -1 && cards.indexOf('sidebend:侧腰拉伸') > -1 && cards.indexOf('burpee:波比跳挑战') > -1 && cards.indexOf('pushup:俯卧撑挑战') > -1, cards);
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
     window.FitMotion.countdown = 0.12;

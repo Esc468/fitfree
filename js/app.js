@@ -83,6 +83,9 @@
     cast: '<path d="M3 18.5a2.5 2.5 0 0 1 2.5 2.5"/><path d="M3 14a7 7 0 0 1 7 7"/><path d="M3 9.5a11.5 11.5 0 0 1 11.5 11.5"/><path d="M3 6.5V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>',
     qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18.5 14H20.5V16.5H18.5zM14 18.5h2.5v2H14zM18.5 18.5H20.5V20.5H18.5z"/>',
     wifi: '<path d="M3 9.2a13.5 13.5 0 0 1 18 0"/><path d="M6.4 12.9a8.8 8.8 0 0 1 11.2 0"/><path d="M9.8 16.5a4 4 0 0 1 4.4 0"/><path d="M12 20h.01"/>',
+    leaf: '<path d="M5 19c-.6-7.2 4.6-13 14-13 0 9-5.6 13.6-14 13z"/><path d="M5 19c3.4-4 7.2-6.6 11.5-8.6"/>',
+    balance: '<path d="M12 4v15"/><path d="M5.5 8.6 12 6.4l6.5 2.2"/><path d="M4 19.5h16"/><path d="M5.5 8.6 3 14.2h5z"/><path d="M18.5 8.6 16 14.2h5z"/>',
+    swing: '<circle cx="12" cy="5.4" r="2.1"/><path d="M12 7.6v6.2"/><path d="M12 13.8 9.3 19.8"/><path d="M12 13.8l2.7 6"/><path d="M7.2 9.4c1.6 1.4 3.2 2.1 4.8 2.1"/><path d="M16.8 11.6c-1.6 1.4-3.2 2.1-4.8 2.1"/>',
     'wifi-off': '<path d="M3 9.2a13.5 13.5 0 0 1 6.2-2.9"/><path d="M14.5 6.8a13.5 13.5 0 0 1 6.5 2.4"/><path d="M6.4 12.9a8.8 8.8 0 0 1 4.1-1.8"/><path d="M14.6 11.6a8.8 8.8 0 0 1 3 1.3"/><path d="M9.8 16.5a4 4 0 0 1 4.4 0"/><path d="M12 20h.01"/><path d="M3.5 3.5l17 17"/>'
   };
   function icon(name) {
@@ -116,7 +119,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.18.0';
+  const APP_VERSION = '4.19.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -2539,7 +2542,10 @@
     return rule === 'squat' ? '下蹲站起算 1 次' : rule === 'jack' ? '打开再并拢算 1 次' :
       rule === 'jab' ? '左右各出拳 1 次' : rule === 'highknee' ? '左右各抬膝 1 次' :
       rule === 'lateral' ? '平举再放下算 1 次' : rule === 'pushup' ? '屈肘下放再推直算 1 次' :
-      rule === 'freeze' ? '按箭头摆造型，定住不晃算 1 次' : '完成一次算 1 次';
+      rule === 'freeze' ? '按箭头摆造型，定住不晃算 1 次' :
+      rule === 'reach' ? '举手过顶再放下算 1 次' : rule === 'balance' ? '单脚站稳 1.6 秒算 1 次' :
+      rule === 'swing' ? '一前一后交替摆臂各算 1 次' : rule === 'sway' ? '踩中一拍算 1 次' :
+      '完成一次算 1 次';
   }
   function motionIdleCue() {
     const m = state.motionMode || 'camera';
@@ -2599,9 +2605,9 @@
     const cards = games.map(function (g) {
       const b = best[g.id] || 0;
       const active = (MOTION.game === g.id);
-      return '<article class="motion-card' + (active ? ' on' : '') + '" data-motion="' + g.id + '">' +
+      return '<article class="motion-card' + (active ? ' on' : '') + (g.light ? ' is-light' : '') + '" data-motion="' + g.id + '">' +
         '<div class="mc-head"><span class="mc-glyph">' + icon(g.icon || 'motion') + '</span>' +
-        '<div class="mc-title"><b>' + esc(g.name) + '</b><span>' + g.sec + ' 秒 · ' + esc(g.target) + '</span></div>' +
+        '<div class="mc-title"><b>' + esc(g.name) + (g.light ? '<em class="mc-light">轻健身</em>' : '') + '</b><span>' + g.sec + ' 秒 · ' + esc(g.target) + '</span></div>' +
         (b ? '<span class="mc-best">最佳 ' + b + ' 次</span>' : '<span class="mc-best dim">未挑战</span>') + '</div>' +
         '<p class="mc-desc">' + esc(g.desc) + '</p>' +
         '<ul class="mc-tips">' + g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
@@ -2619,7 +2625,7 @@
       eyebrow: '体感健身 · 动作镜像',
       title: '你做动作，屏幕里的角色跟着做',
       sub: '摄像头实时识别骨骼点，把动作映射到屏幕角色：自动计数、判定幅度、连击加分；也支持靠近感应（不用点屏）、手机体感与角色示范，画面只在本地处理',
-      right: '<span class="pill hide-sm accent">' + icon('motion') + games.length + ' 个大体感项目</span>'
+      right: '<span class="pill hide-sm accent">' + icon('motion') + games.length + ' 个体感项目</span>'
     }) + '<div class="motion-root" id="motion-root" data-mode="' + mode + '">' +
       '<div class="motion-stage-card">' +
       '<div class="motion-toolbar"><div class="motion-modes"><span class="mt-label">体感方式</span>' + modeBtns + '</div>' +
@@ -2651,7 +2657,7 @@
       '<div class="motion-result" id="mo-result">' + motionResultHTML() + '</div>' +
       '</div>' +
       lightSectionHTML() +
-      '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；俯卧撑与深蹲还支持靠近自动计次</div></div></div>' +
+      '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；带「轻健身」标签的 4 款（伸展 / 平衡 / 摆臂 / 节拍）节奏更慢，久坐间隙随时练；俯卧撑与深蹲还支持靠近自动计次</div></div></div>' +
       '<div class="motion-grid">' + cards + '</div>' +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>排行榜</h2><div class="sec-sub">姿势标准分看动作质量，连续训练分看坚持：每次训练都会更新你的名次</div></div></div>' +
       '<div id="rank-wrap">' + rankCardHTML() + '</div>' +

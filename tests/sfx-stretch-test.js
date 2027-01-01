@@ -1,4 +1,4 @@
-/* v4.18.0 点按可爱音效 + 拉伸讲堂 / 新拉伸动作 端到端验证：
+/* v4.19.0 点按可爱音效 + 拉伸讲堂 / 新拉伸动作 端到端验证：
    A 点按音效：FitSfx 五声音阶短音、pointerdown 捕获、不同控件不同音色、可开关并持久化、禁用/示范区不响
    B 拉伸讲堂：8 讲（作用 / 方式 / 时机 / 力度 / 顺序 / 误区 / 禁忌 / 久坐急救），每讲 ≥4 条要点，渲染在 #relax 页
    C 新拉伸动作：拉伸 12 → 20 个（共 27 项），胸 3 / 腰 3 / 背 5 / 大臂 4 / 腿 7，新增项含步骤 / 提示 / 感觉，示范引用有效
@@ -164,7 +164,7 @@ function check(name, ok, extra) {
   check('全程 0 页面异常 / 控制台错误', errs.length === 0, errs.slice(0, 4));
 
   const passed = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.18.0 音效 + 拉伸讲堂测试：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
+  console.log('\n===== v4.19.0 音效 + 拉伸讲堂测试：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
   await browser.close();
   process.exit(passed === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });
