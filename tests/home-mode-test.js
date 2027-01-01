@@ -25,10 +25,13 @@ const STUB = `(function () {
     pullRecords: function () { return Promise.resolve([]); },
     pushProfile: function () { return Promise.resolve({ ok: true }); },
     pushRecords: function () { return Promise.resolve(1); },
-    pullLogs: function () { return Promise.resolve([
-      { log_date: '2026-12-29T00:00:00Z', weight: 59.2, energy: 4 },
-      { log_date: '2026-12-30T00:00:00Z', weight: 58.8, energy: 5, note: 'stub' }
-    ]); },
+    pullLogs: function () {
+      const key = (off) => { const d = new Date(); d.setDate(d.getDate() - off); const p = (n) => (n < 10 ? '0' + n : '' + n); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+      return Promise.resolve([
+        { log_date: key(1), weight: 59.2, energy: 4 },
+        { log_date: key(0), weight: 58.8, energy: 5, note: 'stub' }
+      ]);
+    },
     pushLog: function () { return Promise.resolve({ ok: true }); },
     deleteLog: function () { return Promise.resolve({ ok: true }); },
     clearRecords: function () { return Promise.resolve({ ok: true }); },

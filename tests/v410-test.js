@@ -1,8 +1,8 @@
 /* v4.1.0 动态指导图自选 + 动感音乐 + 动感游戏 + 排行榜（姿势标准分 / 连续训练分）端到端验证：
-   A 引擎：8 个体感项目 / 3 套新规则（扩胸开合 / 侧腰拉伸 / 波比跳）扫频计数与完美判定
+   A 引擎：9 个体感项目 / 3 套新规则（扩胸开合 / 侧腰拉伸 / 波比跳）扫频计数与完美判定
    B 动感音乐：新增「放克」「电音」两种风格（FitMusic 8 套风格 + 我的页风格芯片可切换并记住）
    C 动态指导图：示范卡上「原版动态 / 体感跟练」自选、持久化、镜像舞台与摄像头失败提示、injectPose 驱动镜像
-   D 体感成绩：点按结算算出姿势标准分并入训练记录（连续打卡）；注入标准姿态拿满分并刷新最佳
+   D 体感成绩：靠近感应结算算出姿势标准分并入训练记录（连续打卡）；注入标准姿态拿满分并刷新最佳
    E 排行榜：双榜切换（姿势标准分 / 连续训练分）、示范榜样、我的行高亮与名次、昵称修改、连续多天加分
    F 动感游戏：8 张项目卡、新项目可开练并结算、展示分数
    G 移动端：390px 无横向溢出、排行榜与体感页布局正常、底栏 6 项、截图
@@ -45,7 +45,7 @@ async function injectFrames(page, poses, gap) {
   const eng = await page.evaluate(() => {
     const M = window.FitMotion;
     const out = { version: M.version, games: M.GAMES.map(g => g.id + '|' + g.name + '|' + g.sec + '|' + g.rule), sweeps: {} };
-    ['chest', 'sidebend', 'burpee'].forEach((rule) => {
+    ['chest', 'sidebend', 'burpee', 'pushup'].forEach((rule) => {
       const st = M.RULES[rule].init();
       let count = 0, perfect = 0, lost = 0, t = 0;
       for (let rep = 0; rep < 3; rep++) {
@@ -64,12 +64,13 @@ async function injectFrames(page, poses, gap) {
     out.music = window.FitMusic ? { n: window.FitMusic.styles().length, keys: window.FitMusic.styles().map(s => s.key), names: window.FitMusic.styles().map(s => s.name) } : null;
     return out;
   });
-  check('A 体感引擎 v4.1+：8 个项目（新增扩胸开合 / 侧腰拉伸 / 波比跳挑战）', (eng.version === '4.2' || eng.version === '4.1') && eng.games.length === 8
+  check('A 体感引擎 v4.6+：9 个项目（含俯卧撑挑战）', (eng.version === '4.6' || eng.version === '4.2' || eng.version === '4.1') && eng.games.length === 9
     && eng.games[5].indexOf('chest|扩胸开合|40|chest') === 0 && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0
     && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0, eng.games);
   check('A 扩胸开合规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.chest.count === 3 && eng.sweeps.chest.perfect === 3 && eng.sweeps.chest.lost === 0, eng.sweeps.chest);
   check('A 侧腰拉伸规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.sidebend.count === 3 && eng.sweeps.sidebend.perfect === 3 && eng.sweeps.sidebend.lost === 0, eng.sweeps.sidebend);
   check('A 波比跳规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.burpee.count === 3 && eng.sweeps.burpee.perfect === 3 && eng.sweeps.burpee.lost === 0, eng.sweeps.burpee);
+  check('A 俯卧撑规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.pushup && eng.sweeps.pushup.count === 3 && eng.sweeps.pushup.perfect === 3 && eng.sweeps.pushup.lost === 0, eng.sweeps.pushup);
   check('A 镜像控制器已导出（FitMotion.createMirror）', eng.hasMirror);
   check('B 动感音乐：8 套风格，新增「放克」「电音」', eng.music && eng.music.n === 8 && eng.music.keys.indexOf('funk') > -1 && eng.music.keys.indexOf('electro') > -1
     && eng.music.names.indexOf('放克') > -1 && eng.music.names.indexOf('电音') > -1, eng.music);
@@ -198,17 +199,21 @@ async function injectFrames(page, poses, gap) {
   /* ---------- D 体感成绩：姿势标准分 + 训练记录 ---------- */
   await page.goto(ROOT.replace(/#.*$/, '') + '#motion', { waitUntil: 'networkidle2' });
   await sleep(600);
-  await page.evaluate(() => { document.querySelector('.motion-mode[data-val="tap"]').click(); });
+  await page.evaluate(() => { document.querySelector('.motion-mode[data-val="proximity"]').click(); });
   await sleep(400);
   await page.evaluate(() => {
     window.FitMotion.countdown = 0.12;
     document.querySelector('.motion-card[data-motion="squat"] [data-action="motion-start"]').click();
   });
   await sleep(450);
-  for (let i = 0; i < 6; i++) {
-    await page.evaluate(() => { document.getElementById('motion-stage').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 })); });
-    await sleep(90);
-  }
+  const proxFeed = async (v, n, gap) => {
+    for (let i = 0; i < n; i++) {
+      await page.evaluate((x) => { if (window.FitMotion.active) window.FitMotion.active.injectProximity(x); }, v);
+      await sleep(gap || 60);
+    }
+  };
+  await proxFeed(0.05, 8, 60);
+  for (let rep = 0; rep < 6; rep++) { await proxFeed(0.95, 8, 60); await proxFeed(0.05, 8, 60); }
   await sleep(150);
   await page.evaluate(() => { if (window.FitMotion.active) window.FitMotion.active.finish(); });
   await sleep(450);
@@ -220,7 +225,7 @@ async function injectFrames(page, poses, gap) {
       form: st.motionForm, recs: (st.records || []).map(r => r.name), hint: (document.querySelector('#mo-result .mr-hint') || {}).textContent
     };
   });
-  check('D 点按 6 次结算：姿势标准分 68（全为普通动作）并显示在结算卡', tapDone.reps === '6' && tapDone.form && tapDone.form.score === 68 && tapDone.form.count === 6 && /姿势标准分\s*68/.test(tapDone.formCell) && /姿势标准分 68/.test(tapDone.hint), tapDone);
+  check('D 靠近感应 6 次结算：姿势标准分与训练记录写入', tapDone.reps === '6' && tapDone.form && tapDone.form.count === 6 && /姿势标准分/.test(tapDone.formCell) && /姿势标准分/.test(tapDone.hint), tapDone);
   check('D 体感训练计入训练记录（连续训练分 / 连续打卡）', tapDone.recs.indexOf('深蹲挑战 · 体感') > -1, tapDone.recs);
 
   /* 注入标准深蹲：5 次完美 → 姿势标准分 100，刷新最佳 */
@@ -323,19 +328,25 @@ async function injectFrames(page, poses, gap) {
   });
   check('E 连续训练：补记昨天 / 前天 → 连续 3 天，连续训练分按公式重算并上榜', multi.days === 3 && multi.me.length === 1 && Number(multi.me[0].score) === multi.expected && multi.sum[1] === String(multi.expected) && /连续 3 天 · 本周 4 次 · 累计 4 次/.test(multi.me[0].sub), multi);
 
-  /* ---------- F 动感游戏：8 张项目卡 + 新项目开练 ---------- */
+  /* ---------- F 动感游戏：9 张项目卡 + 新项目开练 ---------- */
   const cards = await page.evaluate(() => Array.from(document.querySelectorAll('.motion-card')).map(c => c.dataset.motion + ':' + ((c.querySelector('.mc-title b') || {}).textContent)));
-  check('F 体感页 8 张项目卡（含扩胸开合 / 侧腰拉伸 / 波比跳挑战）', cards.length === 8 && cards.indexOf('chest:扩胸开合') > -1 && cards.indexOf('sidebend:侧腰拉伸') > -1 && cards.indexOf('burpee:波比跳挑战') > -1, cards);
+  check('F 体感页 9 张项目卡（含扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战）', cards.length === 9 && cards.indexOf('chest:扩胸开合') > -1 && cards.indexOf('sidebend:侧腰拉伸') > -1 && cards.indexOf('burpee:波比跳挑战') > -1 && cards.indexOf('pushup:俯卧撑挑战') > -1, cards);
   await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
     window.FitMotion.countdown = 0.12;
     document.querySelector('.motion-card[data-motion="burpee"] [data-action="motion-start"]').click();
   });
   await sleep(450);
-  for (let i = 0; i < 5; i++) {
-    await page.evaluate(() => { document.getElementById('motion-stage').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 })); });
-    await sleep(80);
-  }
-  await sleep(120);
+  /* 靠近感应：远 → 近 → 远 5 个循环自动计 5 次，运动中无需点屏 */
+  const feedProx = async (v, n) => {
+    for (let i = 0; i < n; i++) {
+      await page.evaluate((x) => { if (window.FitMotion.active) window.FitMotion.active.injectProximity(x); }, v);
+      await sleep(60);
+    }
+  };
+  await feedProx(0.05, 8);
+  for (let k = 0; k < 5; k++) { await feedProx(0.95, 8); await feedProx(0.05, 8); }
+  await sleep(150);
   await page.evaluate(() => { if (window.FitMotion.active) window.FitMotion.active.finish(); });
   await sleep(400);
   const burpee = await page.evaluate(() => ({

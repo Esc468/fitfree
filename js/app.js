@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.15.0';
+  const APP_VERSION = '4.16.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -180,7 +180,7 @@
     aiSeed: 1,
     /* 高清大字模式：提高字号与对比度、减少模糊滤镜，电视与手机远距离更清晰 */
     clarity: false,
-    /* 体感健身（v4.0）：体感方式 camera 摄像头骨骼 / sensor 手机体感 / tap 节奏点按 / demo 角色示范；各项目最佳次数 */
+    /* 体感健身（v4.6）：体感方式 camera 摄像头骨骼 / sensor 手机体感 / proximity 靠近感应 / demo 角色示范；各项目最佳次数 */
     motionMode: 'camera',
     motionBest: {},
     /* v4.1：动态指导图显示方式 anim 原版动态 / motion 体感跟练；体感姿势标准分最佳；排行榜昵称 */
@@ -265,6 +265,7 @@
   }
 
   function loadState() {
+    let migratedMotionMode = false;
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return;
@@ -297,7 +298,8 @@
         if (Array.isArray(c.picks)) state.combo.picks = c.picks.filter(function (id) { return !!planMap[id] || /^ai-/.test(String(id)); }).slice(0, 24);
       }
       if (data.clarity === true) state.clarity = true;
-      if (['camera', 'sensor', 'tap', 'demo'].indexOf(data.motionMode) > -1) state.motionMode = data.motionMode;
+      if (data.motionMode === 'tap') { state.motionMode = 'proximity'; migratedMotionMode = true; }   /* v4.6：旧「节奏点按」升级为「靠近感应」 */
+      else if (['camera', 'sensor', 'proximity', 'demo'].indexOf(data.motionMode) > -1) state.motionMode = data.motionMode;
       if (data.motionBest && typeof data.motionBest === 'object') {
         const mb = {};
         Object.keys(data.motionBest).forEach(function (k) { if (typeof data.motionBest[k] === 'number' && data.motionBest[k] >= 0) mb[k] = Math.round(data.motionBest[k]); });
@@ -316,6 +318,7 @@
       if (typeof data.coach === 'string' && window.FitStudio && window.FitStudio.coachById(data.coach)) state.coach = data.coach;
       if (typeof data.relaxArea === 'string' && window.FitStudio && window.FitStudio.relaxArea(data.relaxArea)) state.relaxArea = data.relaxArea;
     } catch (err) { /* 存储不可用时静默降级 */ }
+    if (migratedMotionMode) saveState();
   }
   function saveState() {
     try {
@@ -2024,7 +2027,7 @@
 
     /* 四个常用入口：一排紧凑卡片 */
     const g1 = '<div class="hub-grid">' +
-      hubTile({ tone: 'accent', icon: 'motion', title: '体感跟练', sub: '摄像头识别 · 8 个游戏', view: 'motion', meta: '双排行榜' }) +
+      hubTile({ tone: 'accent', icon: 'motion', title: '体感跟练', sub: '摄像头识别 · 9 个游戏', view: 'motion', meta: '双排行榜' }) +
       hubTile({ icon: 'flame', title: '热身激活', sub: '按部位 · 3–8 分钟', view: 'warm', meta: (window.FitWarm ? window.FitWarm.ROUTINES.length : 10) + ' 套' }) +
       hubTile({ icon: 'dumbbell', title: '跟练课程', sub: '计时器自动跟练', view: 'plans', meta: PLANS.length + ' 套' }) +
       hubTile({ icon: 'sparkle', title: 'AI 套餐', sub: '初 / 中 / 高档 · 自选几样', view: 'combo', meta: '离线可用' }) +
@@ -2529,7 +2532,7 @@
   const MOTION_MODES = [
     { key: 'camera', name: '摄像头骨骼', desc: 'AI 识别 17 个骨骼点，角色实时镜像你的动作' },
     { key: 'sensor', name: '手机体感', desc: '摇动手机计数，不需要摄像头' },
-    { key: 'tap', name: '节奏点按', desc: '跟着节奏点按舞台，每点一下计一次' },
+    { key: 'proximity', name: '靠近感应', desc: '手机放身前地面，靠近再拉开自动计 1 次，运动中不用点屏' },
     { key: 'demo', name: '角色示范', desc: '角色自动示范标准动作，适合先看一遍' }
   ];
   function motionGames() { return (window.FitMotion && window.FitMotion.GAMES) ? window.FitMotion.GAMES : []; }
@@ -2544,24 +2547,24 @@
   function motionRuleLabel(rule) {
     return rule === 'squat' ? '下蹲站起算 1 次' : rule === 'jack' ? '打开再并拢算 1 次' :
       rule === 'jab' ? '左右各出拳 1 次' : rule === 'highknee' ? '左右各抬膝 1 次' :
-      rule === 'lateral' ? '平举再放下算 1 次' : '完成一次算 1 次';
+      rule === 'lateral' ? '平举再放下算 1 次' : rule === 'pushup' ? '屈肘下放再推直算 1 次' : '完成一次算 1 次';
   }
   function motionIdleCue() {
     const m = state.motionMode || 'camera';
     return m === 'camera' ? '点击「开始体感训练」，允许摄像头后让全身进入画面' :
       m === 'sensor' ? '点击开始后摇动手机，每摇一下计一次' :
-      m === 'tap' ? '点击开始后跟着节拍点按舞台，每点一下计一次' :
+      m === 'proximity' ? '把手机屏幕朝上放身前地面：远离 → 靠近 → 远离，自动算 1 次，不用点屏幕' :
       '角色会自动示范标准动作，可先看一遍再切到摄像头模式跟练';
   }
   function motionStatusText(mode) {
     const m = mode || state.motionMode || 'camera';
     if (m === 'camera') {
       const caps = motionCaps();
-      if (!caps.camera || !caps.secure) return '当前环境不支持摄像头（需要 HTTPS 或在浏览器中打开），可改用「手机体感 / 节奏点按 / 角色示范」';
+      if (!caps.camera || !caps.secure) return '当前环境不支持摄像头（需要 HTTPS 或在浏览器中打开），可改用「靠近感应 / 手机体感 / 角色示范」';
       return '使用前置摄像头识别 17 个骨骼点，动作实时映射到角色；画面只在手机本地处理，不上传';
     }
     return m === 'sensor' ? '使用手机加速度传感器识别摇动，不需要摄像头' :
-      m === 'tap' ? '每点一下舞台计一次，任何设备都能用' :
+      m === 'proximity' ? '只读画面亮度 / 光线变化判断远近，不保存不上传画面；适合俯卧撑与蹲起' :
       '离线可用，角色自动演示标准动作；可切到摄像头模式跟着练';
   }
   function fmtLeft(sec) {
@@ -2574,7 +2577,7 @@
     if (!r) return '';
     const how = r.mode === 'camera' ? '摄像头骨骼识别：动作实时映射到角色，按标准幅度计数。' :
       r.mode === 'sensor' ? '手机体感：摇动计数，适合没有摄像头时的轻量跟练。' :
-      r.mode === 'tap' ? '节奏点按：每点一下计一次，跟着节奏动起来。' :
+      r.mode === 'proximity' ? '靠近感应：身体远离 → 靠近 → 远离手机自动计 1 次，全程无需点屏，适合俯卧撑与蹲起。' :
       '角色示范：角色自动演示标准动作，可切到摄像头模式跟练。';
     return '<div class="mr-card">' +
       '<div class="mr-head"><span class="mr-tag">' + (r.demo ? '角色示范 · 模拟' : '训练完成') + '</span><b>' + esc(r.name) + '</b>' +
@@ -2610,23 +2613,26 @@
         (b ? '<span class="mc-best">最佳 ' + b + ' 次</span>' : '<span class="mc-best dim">未挑战</span>') + '</div>' +
         '<p class="mc-desc">' + esc(g.desc) + '</p>' +
         '<ul class="mc-tips">' + g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
-        '<div class="mc-foot"><span class="mc-rule">' + esc(motionRuleLabel(g.rule)) + '</span>' +
+        '<div class="mc-foot"><span class="mc-rule">' + esc(motionRuleLabel(g.rule)) + (g.prox ? ' · 支持靠近感应' : '') + '</span>' +
         '<button type="button" class="btn btn-primary btn-sm" data-action="motion-start" data-id="' + g.id + '">' + icon('play') + '开始</button></div>' +
         '</article>';
     }).join('');
     const camWarn = mode === 'camera' && (!caps.camera || !caps.secure)
-      ? '<div class="motion-warn">' + icon('alert') + '<span>当前环境不支持摄像头（需要 HTTPS 或在浏览器中打开）。可先用「手机体感 / 节奏点按 / 角色示范」体验。</span></div>'
+      ? '<div class="motion-warn">' + icon('alert') + '<span>当前环境不支持摄像头（需要 HTTPS 或在浏览器中打开）。可先用「靠近感应 / 手机体感 / 角色示范」体验。</span></div>'
+      : '';
+    const proxHint = mode === 'proximity'
+      ? '<div class="motion-prox-guide">' + icon('motion') + '<div><b>放好手机就能练，全程不用点屏</b><p>把手机屏幕朝上放在身前地面或垫子上（背向摄像头朝上）；做俯卧撑下放 / 蹲下时身体靠近手机，推起 / 站起时远离，<b>远 → 近 → 远 = 自动计 1 次</b>。在亮处最准，前两次会自动学习你的远近范围。</p></div></div>'
       : '';
     return topbar({
       eyebrow: '体感健身 · 动作镜像',
       title: '你做动作，屏幕里的角色跟着做',
-      sub: '摄像头实时识别骨骼点，把动作映射到屏幕角色：自动计数、判定幅度、连击加分；也支持手机体感、节奏点按与角色示范，画面只在本地处理',
+      sub: '摄像头实时识别骨骼点，把动作映射到屏幕角色：自动计数、判定幅度、连击加分；也支持靠近感应（不用点屏）、手机体感与角色示范，画面只在本地处理',
       right: '<span class="pill hide-sm accent">' + icon('motion') + games.length + ' 个大体感项目</span>'
     }) + '<div class="motion-root" id="motion-root" data-mode="' + mode + '">' +
       '<div class="motion-stage-card">' +
       '<div class="motion-toolbar"><div class="motion-modes"><span class="mt-label">体感方式</span>' + modeBtns + '</div>' +
       '<div class="motion-priv">' + icon('shield') + '<span>画面只在本地处理，不上传</span></div></div>' +
-      camWarn +
+      camWarn + proxHint +
       '<div class="motion-stage">' +
       '<canvas id="motion-stage" aria-label="体感角色舞台"></canvas>' +
       '<div class="motion-pip" id="motion-pip-wrap">' +
@@ -2635,6 +2641,7 @@
       '<span class="motion-frame-tag" id="mo-frame">' + icon('motion') + '<b>站到镜头前</b></span>' +
       '</div>' +
       '<div class="motion-badge" id="mo-badge">' + esc(motionModeMeta(mode).name) + '</div>' +
+      '<div class="motion-prox-meter" id="mo-prox" style="display:none"><span>远</span><div class="mpm-bar"><i id="mo-prox-fill"></i></div><span>近</span><em id="mo-prox-txt">待校准</em></div>' +
       '<div class="motion-hud">' +
       '<div class="mh-item"><span>得分</span><b id="mo-score">0</b></div>' +
       '<div class="mh-item"><span>剩余</span><b id="mo-time">--</b></div>' +
@@ -2646,16 +2653,17 @@
       '<div class="motion-actions">' +
       '<button type="button" class="btn btn-primary" data-action="motion-start" data-id="' + (MOTION.game || (games[0] && games[0].id) || 'squat') + '">' + icon('play') + '开始体感训练</button>' +
       '<button type="button" class="btn btn-ghost" data-action="motion-stop">' + icon('stop') + '结束</button>' +
+      (mode === 'proximity' ? '<button type="button" class="btn btn-ghost" data-action="motion-calib">' + icon('rotate') + '重新校准远近</button>' : '') +
       '<span class="motion-status" id="mo-status">' + esc(motionStatusText(mode)) + '</span>' +
       '</div>' +
       '<div class="motion-result" id="mo-result">' + motionResultHTML() + '</div>' +
       '</div>' +
       lightSectionHTML() +
-      '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；每个动作都有标准幅度虚影提示</div></div></div>' +
+      '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；俯卧撑与深蹲还支持靠近自动计次</div></div></div>' +
       '<div class="motion-grid">' + cards + '</div>' +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>排行榜</h2><div class="sec-sub">姿势标准分看动作质量，连续训练分看坚持：每次训练都会更新你的名次</div></div></div>' +
       '<div id="rank-wrap">' + rankCardHTML() + '</div>' +
-      '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b><p>手机会自动请求 720P 高清镜头，小窗里会叠加骨架描点确认「识别到了你」：右上角构图教练实时提示离远 / 离近、往哪边站、光线够不够。默认 2–3 米、全身入镜最准。判定按人体比例来：角度做了画幅矫正、幅度以肩宽为基准——深蹲到大腿接近水平、开合跳手臂伸直过头、出拳打直且另一只手护在下巴、高抬腿抬到髋部且另一条腿支撑、侧平举与肩同高，都会拿「完美」；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。摄像头模式首次需要联网加载约 3–5 MB 的识别模型（之后走缓存）；没有网络或没有摄像头时，手机体感、节奏点按与角色示范三种模式完全离线可用，所有画面只在本地处理。</p></div></div>' +
+      '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b><p>摄像头骨骼模式会自动请求 720P 高清镜头，小窗里叠加骨架描点确认「识别到了你」：右上角构图教练实时提示离远 / 离近、往哪边站、光线够不够，俯卧撑会自动切换横向构图与斜地面。判定按人体比例来：角度做了画幅矫正、幅度以肩宽为基准——深蹲到大腿接近水平、俯卧撑屈肘到底且身体成直线、开合跳手臂伸直过头、出拳打直且另一只手护在下巴、高抬腿抬到髋部且另一条腿支撑、侧平举与肩同高，都会拿「完美」；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。<b>靠近感应</b>是专为俯卧撑、蹲起设计的免点屏玩法：手机屏幕朝上放身前地面，只读取画面亮度 / 光线变化判断远近，远 → 近 → 远自动算 1 次，运动中不用碰手机；也支持「重新校准远近」和手机体感、角色示范离线使用。所有画面只在本地处理，摄像头骨骼模式首次需要联网加载约 3–5 MB 识别模型（之后走缓存）。</p></div></div>' +
       footNote();
   }
 
@@ -2688,8 +2696,10 @@
     if (root) root.classList.add('is-running');
     setMotionText('mo-score', '0'); setMotionText('mo-reps', '0'); setMotionText('mo-combo', '×1'); setMotionText('mo-time', '--');
     setMotionText('mo-badge', motionModeMeta(mode).name + ' · ' + g.name);
-    setMotionText('mo-cue', mode === 'camera' ? '正在准备摄像头…' : '准备开始…');
+    setMotionText('mo-cue', mode === 'camera' ? '正在准备摄像头…' : mode === 'proximity' ? '正在开启近距感应…' : '准备开始…');
     setMotionFrame(mode === 'camera' ? { status: 'none', ok: false, text: '站到镜头前，让全身进入画面' } : null);
+    const pm = document.getElementById('mo-prox');
+    if (pm) pm.style.display = mode === 'proximity' ? '' : 'none';
     MOTION.session = window.FitMotion.createGame({
       game: gameId, mode: mode, canvas: canvas, video: video, pip: pip, weight: (state.user && state.user.weight) || 60,
       onUpdate: motionHud, onFinish: motionFinished, onError: motionFailed,
@@ -2728,6 +2738,15 @@
     if (d.mode === 'camera') {
       if (d.phase === 'play') setMotionText('mo-status', d.live ? '已识别到你的动作：角色正在实时镜像' : '正在识别你的动作…');
       else if (d.phase === 'countdown') setMotionText('mo-status', '摄像头已开启，请站到画面中间');
+    }
+    if (d.prox) {
+      const pm = document.getElementById('mo-prox');
+      if (pm) {
+        pm.style.display = '';
+        const fill = document.getElementById('mo-prox-fill');
+        if (fill) fill.style.width = (d.prox.level || 0) + '%';
+        setMotionText('mo-prox-txt', d.prox.ready ? (d.prox.phase === 'near' ? '已靠近 · 拉开计 1 次' : '远离中 · 靠近触发') : '学习远近中 ' + (d.prox.level || 0) + '%');
+      }
     }
   }
   function motionFinished(r) {
@@ -2779,6 +2798,7 @@
     if (MOTION.session) { try { MOTION.session.stop(); } catch (err) { /* 忽略 */ } MOTION.session = null; }
     const root = document.getElementById('motion-root'); if (root) root.classList.remove('is-running');
     setMotionFrame(null);
+    const pm0 = document.getElementById('mo-prox'); if (pm0 && (state.motionMode || 'camera') !== 'proximity') pm0.style.display = 'none';
     if (!quiet) {
       const canvas = document.getElementById('motion-stage');
       if (canvas && window.FitMotion) window.FitMotion.preview(canvas, MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat');
@@ -7413,6 +7433,15 @@
       case 'motion-stop':
         if (MOTION.session) stopMotion();
         else toast('当前没有进行中的体感训练');
+        break;
+      case 'motion-calib':
+        if (MOTION.session && typeof MOTION.session.calibrate === 'function') {
+          MOTION.session.calibrate();
+          setMotionText('mo-prox-txt', '待校准');
+          toast('已重新校准远近：做一次「靠近 → 远离」即可');
+        } else {
+          toast('先点「开始体感训练」，再校准远近');
+        }
         break;
       case 'motion-close': {
         MOTION.result = null;

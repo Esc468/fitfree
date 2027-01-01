@@ -1,5 +1,5 @@
-/* v4.15.0 Q 版小骷髅 · 骨节火柴人动态人物 端到端验证：
-   A 版本 4.15.0 / fitfree-shell-v42 / 更新说明首条写 Q 版小骷髅
+/* v4.16.0 Q 版小骷髅 · 骨节火柴人动态人物 端到端验证：
+   A 版本 4.16.0 / fitfree-shell-v43 / 更新说明首条写 Q 版小骷髅
    B 动作示范 SVG：骷髅头（颅骨 + 眼窝 + 高光 + 鼻 + 牙 + 裂纹）、肋骨 3 根、10 个可动骨节、2 根脚骨，旧的衣服 / 头发 / 五官全部移除
    C 动态：头部随动作摆动、肋骨随躯干转动；站立时骷髅头不被「配重」标签遮挡，且人物在舞台范围内
    D 俯卧撑：骷髅头随身体朝向旋转（非直立）
@@ -43,8 +43,8 @@ function check(name, ok, extra) {
   const swSrc = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
   const meta = await page.evaluate(async () => (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json());
   const mApp = appSrc.match(/const APP_VERSION = '([^']+)'/);
-  check('版本 4.15.0 / 缓存 fitfree-shell-v42（app.js / sw.js / version.json 一致）',
-    meta.version === '4.15.0' && meta.cache === 'fitfree-shell-v42' && /const CACHE = 'fitfree-shell-v42'/.test(swSrc) && /const VERSION = '4\.15\.0'/.test(swSrc) && mApp && mApp[1] === '4.15.0',
+  check('版本 4.16.0 / 缓存 fitfree-shell-v43（app.js / sw.js / version.json 一致）',
+    meta.version === '4.16.0' && meta.cache === 'fitfree-shell-v43' && /const CACHE = 'fitfree-shell-v43'/.test(swSrc) && /const VERSION = '4\.16\.0'/.test(swSrc) && mApp && mApp[1] === '4.16.0',
     { v: meta.version, c: meta.cache, app: mApp && mApp[1] });
 
   /* ============ B 动作示范 SVG 骷髅结构 ============ */
@@ -155,7 +155,7 @@ function check(name, ok, extra) {
 
   const pass = results.filter((r) => r.ok).length;
   const fail = results.length - pass;
-  console.log('\n===== v4.15.0 Q 版小骷髅 · 骨节火柴人：' + pass + '/' + results.length + ' 通过（失败 ' + fail + '）=====');
+  console.log('\n===== v4.16.0 Q 版小骷髅 · 骨节火柴人：' + pass + '/' + results.length + ' 通过（失败 ' + fail + '）=====');
   await browser.close();
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('FATAL', e && e.stack || e); process.exit(2); });

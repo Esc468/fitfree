@@ -1,8 +1,8 @@
 /* v4.0.0 体感健身端到端验证：
-   A 体感引擎：5 个项目 / 17 点标准姿态 / 五套动作规则计数（扫频标准动作）
+   A 体感引擎：9 个项目 / 17 点标准姿态 / 规则计数（扫频标准动作）
    B 导航与入口：底栏与侧栏「体感」、首页入口按钮、体感页舞台与 5 张项目卡
-   C 体感方式：摄像头骨骼 / 手机体感 / 节奏点按 / 角色示范切换与存档
-   D 节奏点按：开始 → 点按计数 / 连击倍率 / HUD → 结算与新纪录持久化
+   C 体感方式：摄像头骨骼 / 手机体感 / 靠近感应 / 角色示范切换与存档
+   D 靠近感应：开始 → 远近远循环计数 / 连击倍率 / HUD → 结算与新纪录持久化
    E 姿态注入：摄像头姿态通道 normalize / injectPose 驱动规则计数
    F 角色示范：自动演示计数、结束按钮、结算不写入真实纪录
    G 摄像头异常：权限被拒时给出友好提示并引导降级
@@ -63,7 +63,7 @@ function check(name, ok, extra) {
       return { count, lost, perfect, cues };
     };
     out.sweeps = {};
-    ['squat', 'jack', 'jab', 'highknee', 'lateral'].forEach(id => { out.sweeps[id] = sweep(id); });
+    ['squat', 'jack', 'jab', 'highknee', 'lateral', 'pushup'].forEach(id => { out.sweeps[id] = sweep(id); });
     /* 拳击左右交替：各出拳 3 次 = 6 次 */
     const jr = M.RULES.jab, jst = jr.init(); let jc = 0, jt = 0;
     for (let k = 0; k < 6; k++) {
@@ -93,15 +93,16 @@ function check(name, ok, extra) {
     out.normReject = M.normalizePose([], 1, 1) === null;
     return out;
   });
-  check('A 体感引擎已加载（v4.1 起，当前 4.2）', eng && (eng.version === '4.2' || eng.version === '4.1' || eng.version === '4.0'), eng && eng.version);
-  check('A 8 个体感项目齐全（深蹲 / 开合跳 / 拳击 / 高抬腿 / 侧平举 / 扩胸 / 侧腰 / 波比跳）', eng.games && eng.games.length === 8
+  check('A 体感引擎已加载（v4.6 靠近感应 + 俯卧撑）', eng && (eng.version === '4.6' || eng.version === '4.2' || eng.version === '4.1' || eng.version === '4.0'), eng && eng.version);
+  check('A 9 个体感项目齐全（含新增俯卧撑挑战）', eng.games && eng.games.length === 9
     && eng.games[0].indexOf('squat|深蹲挑战|40|squat') === 0 && eng.games[1].indexOf('jack|开合跳燃脂|40|jack') === 0
     && eng.games[2].indexOf('jab|拳击快打|40|jab') === 0 && eng.games[3].indexOf('highknee|高抬腿冲刺|30|highknee') === 0
     && eng.games[4].indexOf('lateral|侧平举塑形|40|lateral') === 0 && eng.games[5].indexOf('chest|扩胸开合|40|chest') === 0
-    && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0 && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0, eng.games);
+    && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0 && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0 && eng.games[8].indexOf('pushup|俯卧撑挑战|40|pushup') === 0, eng.games);
   check('A 深蹲规则：3 个标准循环计 3 次、全到底记完美、无丢失', eng.sweeps.squat.count === 3 && eng.sweeps.squat.lost === 0 && eng.sweeps.squat.perfect >= 3, eng.sweeps.squat);
   check('A 开合跳规则：3 个循环计 3 次、无丢失', eng.sweeps.jack.count === 3 && eng.sweeps.jack.lost === 0, eng.sweeps.jack);
   check('A 侧平举规则：3 个循环计 3 次、无丢失', eng.sweeps.lateral.count === 3 && eng.sweeps.lateral.lost === 0, eng.sweeps.lateral);
+  check('A 俯卧撑规则：3 个标准循环计 3 次、全完美、无丢失', eng.sweeps.pushup && eng.sweeps.pushup.count === 3 && eng.sweeps.pushup.perfect === 3 && eng.sweeps.pushup.lost === 0, eng.sweeps.pushup);
   check('A 高抬腿规则：3 个循环计 3 次、无丢失', eng.sweeps.highknee.count === 3 && eng.sweeps.highknee.lost === 0, eng.sweeps.highknee);
   check('A 拳击规则：左右交替出拳计次正确（每拳 1 次，最多 6 次）', eng.jabAlt >= 6 && eng.jabAlt <= 7, eng.jabAlt);
   check('A 空姿态 / 低置信度姿态判为丢失（不会误计数）', eng.lostEmpty && eng.lostLow, [eng.lostEmpty, eng.lostLow]);
@@ -140,14 +141,14 @@ function check(name, ok, extra) {
       title: (document.querySelector('.topbar h1') || {}).textContent
     };
   });
-  check('B 体感页：标题 + 舞台 + 8 张项目卡', view.root && view.cards.length === 8 && view.cards.join() === 'squat,jack,jab,highknee,lateral,chest,sidebend,burpee', view.cards);
-  check('B 4 种体感方式（摄像头骨骼 / 手机体感 / 节奏点按 / 角色示范）', view.modes.join('|') === '摄像头骨骼|手机体感|节奏点按|角色示范', view.modes);
+  check('B 体感页：标题 + 舞台 + 9 张项目卡（含俯卧撑）', view.root && view.cards.length === 9 && view.cards.join() === 'squat,jack,jab,highknee,lateral,chest,sidebend,burpee,pushup', view.cards);
+  check('B 4 种体感方式（摄像头骨骼 / 手机体感 / 靠近感应 / 角色示范）', view.modes.join('|') === '摄像头骨骼|手机体感|靠近感应|角色示范', view.modes);
   check('B 默认摄像头模式 + 隐私说明可见 + 待机角色已绘制', view.mode === 'camera' && view.activeMode === '摄像头骨骼' && view.privacy && view.canvas && view.canvas.w > 300 && view.canvas.nonBlank > 500, view.canvas);
   check('B 待机提示引导点击开始', /开始体感训练|摄像头/.test(view.cue || ''), view.cue);
   await page.screenshot({ path: path.join(SHOTS, 'v400-motion-idle.png') });
 
   /* ---------- C 方式切换与持久化 ---------- */
-  await page.evaluate(() => { document.querySelector('.motion-mode[data-val="tap"]').click(); });
+  await page.evaluate(() => { document.querySelector('.motion-mode[data-val="proximity"]').click(); });
   await sleep(350);
   const tapView = await page.evaluate(() => ({
     mode: document.getElementById('motion-root').dataset.mode,
@@ -155,17 +156,19 @@ function check(name, ok, extra) {
     cue: document.getElementById('mo-cue').textContent,
     saved: JSON.parse(localStorage.getItem('fitfree.v1') || '{}').motionMode
   }));
-  check('C 切到「节奏点按」：data-mode / 选中态 / 提示 / 本地存档', tapView.mode === 'tap' && tapView.on === '节奏点按' && /点按/.test(tapView.cue) && tapView.saved === 'tap', tapView);
+  check('C 切到「靠近感应」：data-mode / 选中态 / 提示 / 本地存档', tapView.mode === 'proximity' && tapView.on === '靠近感应' && /靠近|远离/.test(tapView.cue) && tapView.saved === 'proximity', tapView);
   await page.goto(ROOT.replace(/#.*$/, '') + '#motion', { waitUntil: 'networkidle2' });
   await sleep(600);
   const afterReload = await page.evaluate(() => ({
     mode: document.getElementById('motion-root') && document.getElementById('motion-root').dataset.mode,
     view: document.querySelector('.topbar h1') && document.querySelector('.topbar h1').textContent
   }));
-  check('C 刷新后仍停留在体感页并记住「节奏点按」', afterReload.mode === 'tap' && /角色跟着做/.test(afterReload.view || ''), afterReload);
+  check('C 刷新后仍停留在体感页并记住「靠近感应」', afterReload.mode === 'proximity' && /角色跟着做/.test(afterReload.view || ''), afterReload);
 
-  /* ---------- D 节奏点按完整流程 ---------- */
+  /* ---------- D 靠近感应完整流程 ---------- */
   await page.evaluate(() => {
+    /* stub 摄像头：靠近感应只读画面亮度，不触发真实摄像头权限弹窗 */
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
     window.FitMotion.countdown = 0.15;
     const b = document.querySelector('.motion-card[data-motion="squat"] [data-action="motion-start"]');
     b.click();
@@ -176,14 +179,21 @@ function check(name, ok, extra) {
     badge: document.getElementById('mo-badge').textContent,
     active: !!window.FitMotion.active
   }));
-  check('D 开始体感训练：舞台进入运行态 + 徽标显示方式与项目', running.running && /节奏点按 · 深蹲挑战/.test(running.badge) && running.active, running);
-  /* 点按 3 次 */
-  for (let i = 0; i < 3; i++) {
-    await page.evaluate(() => {
-      const c = document.getElementById('motion-stage');
-      c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }));
-    });
-    await sleep(120);
+  check('D 开始体感训练：舞台进入运行态 + 徽标显示方式与项目', running.running && /靠近感应 · 深蹲挑战/.test(running.badge) && running.active, running);
+  /* 远近远循环 3 次：不需要点屏幕，注入靠近度 0.05(远) → 0.95(近) → 0.05(远) */
+  const proxFeed = async (v, n, gap) => {
+    for (let i = 0; i < n; i++) {
+      await page.evaluate((x) => { if (window.FitMotion.active) window.FitMotion.active.injectProximity(x); }, v);
+      await sleep(gap || 60);
+    }
+  };
+  await proxFeed(0.05, 8, 60);
+  let encouraged = false;
+  for (let k = 0; k < 3; k++) {
+    await proxFeed(0.95, 8, 60);
+    await proxFeed(0.05, 8, 60);
+    const cueNow = await page.evaluate(() => document.getElementById('mo-cue').textContent);
+    if (/不错|完美/.test(cueNow || '')) encouraged = true;
   }
   await sleep(250);
   const tapped = await page.evaluate(() => ({
@@ -194,8 +204,8 @@ function check(name, ok, extra) {
     cue: document.getElementById('mo-cue').textContent,
     st: window.FitMotion.active && window.FitMotion.active.getState()
   }));
-  check('D 点按 3 次：次数 3、得分 > 0、连击倍率到 ×1.5、倒计时在走', tapped.reps === '3' && tapped.score > 0 && tapped.combo === '×1.5' && /^0:\d\d$/.test(tapped.time) && tapped.st.count === 3, tapped);
-  check('D 计数后给出即时鼓励提示', /不错|完美/.test(tapped.cue || ''), tapped.cue);
+  check('D 远近远 3 个循环：自动计 3 次、得分 > 0、连击倍率到 ×1.5、倒计时在走', tapped.reps === '3' && tapped.score > 0 && tapped.combo === '×1.5' && /^0:\d\d$/.test(tapped.time) && tapped.st.count === 3, tapped);
+  check('D 计数后给出即时鼓励提示 + 靠近度进度条可见', encouraged && !!(tapped.cue || '') && await page.evaluate(() => getComputedStyle(document.getElementById('mo-prox')).display !== 'none'), { encouraged, cue: tapped.cue });
   await page.screenshot({ path: path.join(SHOTS, 'v400-motion-running.png') });
   /* 结算 */
   await page.evaluate(() => { window.FitMotion.active.finish(); });
@@ -299,7 +309,7 @@ function check(name, ok, extra) {
     running: document.getElementById('motion-root').classList.contains('is-running'),
     active: !!window.FitMotion.active
   }));
-  check('G 摄像头权限被拒：提示允许摄像头或改用手机体感 / 节奏点按 / 角色示范，且不残留运行态',
+  check('G 摄像头权限被拒：提示允许摄像头或改用靠近感应 / 手机体感 / 角色示范，且不残留运行态',
     /摄像头权限/.test(denied.status) && /手机体感/.test(denied.status) && !denied.running && !denied.active, denied);
   await page.evaluate(() => { if (navigator.mediaDevices && window.__origGum) navigator.mediaDevices.getUserMedia = window.__origGum; });
 
@@ -339,7 +349,7 @@ function check(name, ok, extra) {
   }
 
   /* ---------- I 移动端布局 ---------- */
-  await page.evaluate(() => { document.querySelector('.motion-mode[data-val="tap"]').click(); });
+  await page.evaluate(() => { document.querySelector('.motion-mode[data-val="proximity"]').click(); });
   await sleep(200);
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await sleep(500);
