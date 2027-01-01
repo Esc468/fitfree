@@ -151,7 +151,12 @@ async function uiLogin(page, mb) {
   ok(after === before, '重复推送同一 local_id 幂等（无重复行）', { before, after });
 
   /* --- AI 饮食建议（真实流式大模型） --- */
-  await page.evaluate(() => document.querySelector('[data-action="nav"][data-view="knowledge"][data-tab="diet"]').click());
+  await page.evaluate(() => { location.hash = '#knowledge'; });
+  await wait(700);
+  await page.evaluate(() => {
+    const tab = document.querySelector('[data-action="k-tab"][data-tab="diet"]');
+    if (tab) tab.click();
+  });
   await page.waitForSelector('[data-action="cloud-ai-ask"]');
   await page.evaluate(() => document.querySelector('[data-action="cloud-ai-ask"]').click());
   await page.waitForFunction(() => {

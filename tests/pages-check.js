@@ -50,7 +50,8 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
     try { swUrl = reg.active && reg.active.scriptURL; scope = reg.scope; } catch (e) {}
     return {
       title: document.title,
-      hero: !!document.querySelector('.hero, .home-hero, .home-wrap'),
+      hero: document.querySelectorAll('.home-menu-item').length,
+      menuTitles: Array.from(document.querySelectorAll('.home-menu-item .hmi-main b')).map(b => b.textContent),
       keys, cached,
       active: !!(reg && reg.active), ctrl: !!navigator.serviceWorker.controller, swUrl, scope,
       foot: ((document.querySelector('.foot-note') || {}).textContent || '').slice(0, 40),
@@ -71,10 +72,10 @@ const ck = (n, ok, d) => { ok ? (pass++, console.log('PASS ' + n + (d !== undefi
       overflow: document.documentElement.scrollWidth - window.innerWidth,
     };
   });
-  ck('GitHub Pages 镜像首页正常加载（标题 / 首屏 / 无横向溢出）', /FitFree/.test(base.title) && base.hero && base.overflow <= 1, { title: base.title, overflow: base.overflow });
-  ck('首页「使用方式与账号」卡：镜像显示「游客模式 · 本地离线版」（无游客选择/登录选择卡，仅保留登录说明入口）',
-    !!base.mode && /\bis-offline\b/.test(base.mode.cls) && /游客模式 · 本地离线版/.test(base.mode.txt) && base.mode.login === true && base.mode.guest === false && base.mode.opts === 0,
-    base.mode);
+  ck('GitHub Pages 镜像首页正常加载（标题 / 4 项主菜单 / 无横向溢出）', /FitFree/.test(base.title) && base.hero === 4 && base.overflow <= 1, { title: base.title, menu: base.hero, overflow: base.overflow });
+  ck('镜像主页只保留 4 项主菜单（热身菜单 / 初级 / 中级 / 高级），无旧游客选择卡',
+    base.menuTitles.join(',') === '热身菜单,初级,中级,高级' && !base.mode,
+    { titles: base.menuTitles, oldMode: !!base.mode });
   ck('Service Worker 激活接管，预缓存 fitfree-shell-v45（38 项）', base.active && base.ctrl && base.keys.indexOf('fitfree-shell-v45') >= 0 && base.cached >= 38 && /esc468\.github\.io\/fitfree\/sw\.js$/.test(base.swUrl), { keys: base.keys, cached: base.cached, swUrl: base.swUrl, scope: base.scope });
   ck('镜像版本号 v4.18.0，且未误报可更新', /v4\.18\.0/.test(base.foot) && base.bar === false, { foot: base.foot, bar: base.bar });
   ck('镜像域名下云能力自动停用（enabled=false，不指向云端）', !!base.cloud && base.cloud.enabled === false, base.cloud);
