@@ -5195,3 +5195,8 @@ html[data-clarity="1"] .hmi-main small, html[data-clarity="1"] .hmi-meta { font-
 }
 html[data-tv="1"] .bge-item b { font-size: 18px; }
 html[data-clarity="1"] .bge-item b { font-size: 15.5px; }
+
+/* ===== v4.18.0 体感页：移动端给顶部更新胶囊留出空间，避免遮挡模式按钮 ===== */
+@media (max-width: 900px) {
+  .motion-root .motion-toolbar { padding-top: 30px; }
+}

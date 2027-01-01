@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.17.0';
+  const APP_VERSION = '4.18.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -2538,7 +2538,8 @@
   function motionRuleLabel(rule) {
     return rule === 'squat' ? '下蹲站起算 1 次' : rule === 'jack' ? '打开再并拢算 1 次' :
       rule === 'jab' ? '左右各出拳 1 次' : rule === 'highknee' ? '左右各抬膝 1 次' :
-      rule === 'lateral' ? '平举再放下算 1 次' : rule === 'pushup' ? '屈肘下放再推直算 1 次' : '完成一次算 1 次';
+      rule === 'lateral' ? '平举再放下算 1 次' : rule === 'pushup' ? '屈肘下放再推直算 1 次' :
+      rule === 'freeze' ? '按箭头摆造型，定住不晃算 1 次' : '完成一次算 1 次';
   }
   function motionIdleCue() {
     const m = state.motionMode || 'camera';

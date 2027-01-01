@@ -1,9 +1,10 @@
 /* ============================================================
-   自在练 FitFree · 体感健身引擎（v4.6）
+   自在练 FitFree · 体感健身引擎（v4.7）
    - FitMotion.GAMES      体感项目：深蹲 / 开合跳 / 拳击快打 / 高抬腿 / 侧平举 /
-                          扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战（共 9 个）
+                          扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战 / 定住！木头人舞（共 10 个）
    - FitMotion.createMirror 动态指导图「体感跟练」：摄像头骨骼实时驱动角色镜像（不计数）
    - FitMotion.Rules      纯逻辑动作判定：COCO-17 关键点 → 次数 / 质量 / 提示
+   - FitMotion.FREEZE     定住！木头人舞：看左右箭头摆造型，定住倒计时内保持方向达标且不晃动算 1 次
    - FitMotion.PROXIMITY  靠近自动触发：远近远一个循环计 1 次，无需点屏（俯卧撑 / 蹲起）
    - FitMotion.createGame 一场体感训练：倒计时 → 计时 → 姿态来源（摄像头 AI 骨骼 / 手机加速度 /
                           靠近感应 / 角色示范）→ 画布角色实时镜像 → 结算
@@ -45,7 +46,10 @@
     { id: 'pushup', name: '俯卧撑挑战', rule: 'pushup', sec: 40, kcal: 7.2, icon: 'body', target: '俯卧撑次数',
       desc: '双手撑地略宽于肩，头、肩、髋、踝成一条直线；屈肘下放到胸口接近地面，再推起至手臂伸直算一次。',
       tips: ['收紧核心，别塌腰也别撅屁股', '大臂与身体约成 45°，不要完全向两侧摊平', '手机屏幕朝上放在身前地面，靠近再远离即可自动计次'],
-      prox: true }
+      prox: true },
+    { id: 'freeze', name: '定住！木头人舞', rule: 'freeze', sec: 45, kcal: 5.0, icon: 'sparkle', target: '定住次数',
+      desc: '跟着左 / 右箭头摆出侧倾举臂造型，音乐一停「定住！」：保持方向且不晃动，撑满黄色进度条算 1 次，晃了要重来。',
+      tips: ['按箭头方向把肩带到髋的同一侧，摆出侧倾造型', '双臂举过头顶，定住时保持呼吸、别晃手腕', '顶部进度条走满就是一次完美定格，连定有加分'] }
   ];
 
   function gameById(id) {
@@ -446,6 +450,11 @@
         }
         return out;
       }
+    },
+    /* 定住！木头人舞：由 FREEZE 状态机驱动（摆造型 → 定住保持 → 计次 / 判晃） */
+    freeze: {
+      init: function () { return FREEZE.init(); },
+      step: function (pose, st, now, ar) { return FREEZE.step(pose, st, now, ar); }
     }
   };
 
@@ -508,6 +517,105 @@
   };
 
   /* ============================================================
+     定住！木头人舞（v4.7）：
+     每轮先按左 / 右箭头提示摆造型（pose），再进入「定住！」（hold）。
+     hold 期间要求：1) 肩中线相对髋中线朝指定方向倾斜 ≥ 0.032（按身高归一化）
+                    2) 肩 / 髋 / 双腕相对定格基准漂移 < 0.095（呼吸与轻微抖动容忍）
+     撑满 holdMs 记 1 次，晃动或方向不足判 miss 并重来；摄像头、手机体感、
+     角色示范共用同一状态机，纯逻辑可离线运行。
+     ============================================================ */
+  var FREEZE = {
+    version: '1.0',
+    poses: [
+      { id: 'reachL', dir: -1, kind: 'reach', name: '向左倾 · 双臂高举' },
+      { id: 'reachR', dir: 1, kind: 'reach', name: '向右倾 · 双臂高举' },
+      { id: 'tiltL', dir: -1, kind: 'tilt', name: '向左倾 · 单手过顶' },
+      { id: 'tiltR', dir: 1, kind: 'tilt', name: '向右倾 · 单手过顶' }
+    ],
+    poseMs: 1300, holdMs: 2600, driftMax: 0.095,
+    init: function () {
+      return { idx: -1, stage: 'pose', at: 0, base: null, tilt: 0, drift: 0, round: 0, miss: 0 };
+    },
+    target: function (st) {
+      return FREEZE.poses[((st.idx < 0 ? 0 : st.idx) % FREEZE.poses.length)];
+    },
+    advance: function (st, now, tilt, drift) {
+      var out = { pct: 0, tilt: tilt || 0, drift: drift || 0, dir: 0, stage: st.stage, target: '', targetName: '', cue: '' };
+      if (st.idx < 0) {
+        st.idx = st.round % FREEZE.poses.length;
+        st.stage = 'pose'; st.at = now; st.base = null; st.drift = 0; st.tilt = 0;
+      }
+      var t = FREEZE.target(st);
+      out.dir = t.dir; out.target = t.id; out.targetName = t.name; out.stage = st.stage;
+      if (st.stage === 'pose') {
+        out.pct = clamp((now - st.at) / FREEZE.poseMs, 0, 1);
+        if (now - st.at >= FREEZE.poseMs) {
+          st.stage = 'hold'; st.at = now; st.base = null; st.drift = 0; st.tilt = 0;
+          out.stage = 'hold'; out.pct = 0; out.cue = '定住！保持别晃';
+        } else {
+          out.cue = '看箭头，摆出「' + t.name + '」';
+        }
+        return out;
+      }
+      var dirOk = tilt !== null && tilt !== undefined && (t.dir * tilt >= 0.032);
+      var d = (drift === null || drift === undefined) ? 0 : drift;
+      st.tilt = tilt || 0; st.drift = d;
+      out.pct = clamp((now - st.at) / FREEZE.holdMs, 0, 1);
+      if (d > FREEZE.driftMax) {
+        st.miss++; st.round++; st.idx = -1; st.stage = 'pose'; st.at = now; st.base = null;
+        out.miss = true; out.stage = 'miss'; out.cue = '晃了！稳住，再来一次';
+        return out;
+      }
+      if (now - st.at >= FREEZE.holdMs) {
+        if (!dirOk) {
+          st.miss++; st.round++; st.idx = -1; st.stage = 'pose'; st.at = now; st.base = null;
+          out.miss = true; out.stage = 'miss';
+          out.cue = t.dir < 0 ? '再向左倾一点，让肩越过髋' : '再向右倾一点，让肩越过髋';
+          return out;
+        }
+        var q = d < 0.035 ? 'perfect' : 'good';
+        st.round++; st.idx = -1; st.stage = 'pose'; st.at = now; st.base = null;
+        out.count = 1; out.quality = q; out.stage = 'win'; out.cue = '定住了！';
+        return out;
+      }
+      if (!dirOk && now - st.at > 900) out.cue = t.dir < 0 ? '往左倾，肩带到髋的左边' : '往右倾，肩带到髋的右边';
+      else if (d > 0.06) out.cue = '别晃，稳住这个造型';
+      else out.cue = '定住！保持 ' + Math.max(1, Math.ceil((FREEZE.holdMs - (now - st.at)) / 1000)) + ' 秒';
+      return out;
+    },
+    step: function (pose, st, now, ar) {
+      var A = arOf(ar);
+      var lsh = pt(pose, 5), rsh = pt(pose, 6), lhp = pt(pose, 11), rhp = pt(pose, 12);
+      var sh = (lsh && rsh) ? { x: (lsh.x + rsh.x) / 2, y: (lsh.y + rsh.y) / 2 } : null;
+      var hp = (lhp && rhp) ? { x: (lhp.x + rhp.x) / 2, y: (lhp.y + rhp.y) / 2 } : null;
+      if (!sh || !hp) return FREEZE.advance(st, now, null, null);
+      var bodyH = Math.max(0.15, hp.y - sh.y);
+      /* 肩中点相对髋中点的水平偏移（以画面高度为单位）：正 = 向右倾 */
+      var tilt = (sh.x - hp.x) * A / bodyH * 0.5;
+      var snap = function () { return [sh, hp, pt(pose, 9), pt(pose, 10)].map(function (p) { return p ? { x: p.x * A, y: p.y } : null; }); };
+      var cur = snap(), drift = 0;
+      if (st.stage === 'hold') {
+        if (!st.base) st.base = snap();
+        else {
+          var mx = 0;
+          for (var i = 0; i < cur.length; i++) {
+            var b = st.base[i], c = cur[i];
+            if (!b || !c) continue;
+            mx = Math.max(mx, Math.hypot(c.x - b.x, c.y - b.y));
+          }
+          drift = st.drift * 0.6 + mx * 0.4;
+        }
+      } else {
+        st.base = null;
+      }
+      return FREEZE.advance(st, now, tilt, drift);
+    },
+    stepTilt: function (tilt, steady, now, st) {
+      return FREEZE.advance(st, now, tilt, steady ? 0 : 0.14);
+    }
+  };
+
+  /* ============================================================
      标准动作姿态：给角色演示 / 引导虚影 / 非摄像头模式渲染使用
      c: 0 = 起始位，1 = 动作顶点（蹲到底 / 打开 / 出拳 / 抬膝 / 平举到位）
      alt: 0 = 左侧，1 = 右侧（出拳、高抬腿左右交替）
@@ -533,7 +641,7 @@
   function demoPose(rule, c, alt) {
     var p = basePose();
     c = clamp(Number(c) || 0, 0, 1);
-    alt = alt ? 1 : 0;
+    alt = rule === 'freeze' ? (Math.floor(Number(alt) || 0) % 4) : (alt ? 1 : 0);
     function set(i, x, y) { p[i].x = clamp(x, 0.01, 0.99); p[i].y = clamp(y, 0.01, 0.99); }
     function move(i, dx, dy) { set(i, p[i].x + dx, p[i].y + dy); }
     function shiftHead(dx, dy) { for (var i = 0; i < 5; i++) move(i, dx, dy); }
@@ -638,6 +746,31 @@
       set(9, 0.300, 0.860); set(10, 0.360, 0.880);
       set(7, lerp(0.310, 0.390, c), lerp(0.670, 0.770, c));
       set(8, lerp(0.360, 0.430, c), lerp(0.690, 0.790, c));
+    } else if (rule === 'freeze') {
+      /* 定住！木头人舞：按左右箭头侧倾，头随躯干带走、骨盆反向稳住成 S 曲线；
+         alt 0/1 = 双臂高举左/右，2/3 = 单手过顶左/右（另一手叉髋） */
+      var tIdx = Math.floor(alt) % 4;
+      var sg = (tIdx % 2 === 1) ? 1 : -1;
+      var oneArm = tIdx >= 2;
+      var lean = 0.085 * c * sg;
+      shiftHead(lean + 0.012 * sg * c, -0.024 * c);
+      move(5, lean, -0.024 * c); move(6, lean, -0.024 * c);
+      move(11, -0.018 * sg * c, 0.010 * c); move(12, -0.018 * sg * c, 0.010 * c);
+      var upE = sg > 0 ? 8 : 7, upW = sg > 0 ? 10 : 9;
+      var othE = sg > 0 ? 7 : 8, othW = sg > 0 ? 9 : 10;
+      set(upE, lerp(p[upE].x, 0.5 + lean + sg * 0.115, c), lerp(p[upE].y, 0.195, c));
+      set(upW, lerp(p[upW].x, 0.5 + lean + sg * 0.155, c), lerp(p[upW].y, 0.060, c));
+      if (oneArm) {
+        set(othE, lerp(p[othE].x, 0.5 + lean - sg * 0.105, c), lerp(p[othE].y, 0.470, c));
+        set(othW, lerp(p[othW].x, 0.5 - 0.018 * sg - sg * 0.065, c), lerp(p[othW].y, 0.575, c));
+      } else {
+        set(othE, lerp(p[othE].x, 0.5 + lean - sg * 0.115, c), lerp(p[othE].y, 0.195, c));
+        set(othW, lerp(p[othW].x, 0.5 + lean - sg * 0.155, c), lerp(p[othW].y, 0.060, c));
+      }
+      set(13, lerp(0.445, 0.445 + 0.045 * sg, c), lerp(0.755, 0.735, c));
+      set(14, lerp(0.555, 0.555 + 0.045 * sg, c), lerp(0.755, 0.765, c));
+      set(15, lerp(0.435, 0.415 + 0.020 * sg, c), lerp(0.930, 0.925, c));
+      set(16, lerp(0.565, 0.585 + 0.020 * sg, c), lerp(0.930, 0.925, c));
     }
     return p;
   }
@@ -675,7 +808,7 @@
      直接由 17 个关键点驱动，替换原来的火柴人；体感主舞台与镜像跟练共用 */
   function drawFigure(ctx, W, H, pose, colors, o) {
     o = o || {};
-    var padX = W * 0.15, padTop = H * 0.07, padBot = H * 0.05;
+    var padX = W * 0.15, padTop = o.top !== undefined ? o.top : H * 0.07, padBot = o.bot !== undefined ? o.bot : H * 0.05;
     function X(p) { return padX + p.x * (W - padX * 2); }
     function Y(p) { return padTop + p.y * (H - padTop - padBot); }
     function P(i) { var k = pose && pose[i]; return k && (k.score === undefined || k.score >= 0.2) ? k : null; }
@@ -901,22 +1034,43 @@
 
   function drawStage(ctx, W, H, S, game, now) {
     var C = S.colors || readColors();
-    /* 深色舞台（不受浅色主题影响，保证角色对比度） */
+    var freeze = game.rule === 'freeze';
+    /* 深色舞台（不受浅色主题影响，保证角色对比度）；「定住！」用紫色舞会灯光 */
     var g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#0b1116'); g.addColorStop(1, '#070a0d');
+    if (freeze) { g.addColorStop(0, '#1b1233'); g.addColorStop(0.62, '#2a1847'); g.addColorStop(1, '#120c22'); }
+    else { g.addColorStop(0, '#0b1116'); g.addColorStop(1, '#070a0d'); }
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1;
+    if (freeze) {
+      /* 舞会星点 + 柔和射灯（确定性坐标，不闪烁） */
+      for (var si = 0; si < 26; si++) {
+        var sx = ((si * 73 + 29) % 97) / 97 * W, sy = ((si * 41 + 13) % 89) / 89 * H * 0.86;
+        var sr = si % 5 === 0 ? 2 : 1.1;
+        ctx.fillStyle = 'rgba(255,240,190,' + (0.25 + (si % 4) * 0.12) + ')';
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      }
+      var spot = ctx.createRadialGradient(W * 0.78, H * 0.34, 6, W * 0.78, H * 0.34, W * 0.46);
+      spot.addColorStop(0, 'rgba(255,224,140,.22)'); spot.addColorStop(1, 'rgba(255,224,140,0)');
+      ctx.fillStyle = spot; ctx.fillRect(0, 0, W, H);
+    }
+    ctx.strokeStyle = freeze ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.045)'; ctx.lineWidth = 1;
     var step = Math.max(26, W / 16);
     for (var x = step; x < W; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
     for (var y = step; y < H; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     var rg = ctx.createRadialGradient(W / 2, H * 0.48, 8, W / 2, H * 0.48, W * 0.52);
-    rg.addColorStop(0, hexA(C.accent, 0.13)); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    rg.addColorStop(0, freeze ? 'rgba(255,126,206,.16)' : hexA(C.accent, 0.13)); rg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
 
-    /* 地面：站姿画光圈；俯卧撑用透视斜线，让撑地的双手与脚尖落在同一块地面上 */
+    /* 地面：站姿画光圈；俯卧撑用透视斜线；「定住！」画粉色舞毯 */
     var prone = game.rule === 'pushup';
     ctx.save();
-    if (prone) {
+    if (freeze) {
+      var rug = ctx.createRadialGradient(W / 2, H * 0.93, 6, W / 2, H * 0.93, W * 0.44);
+      rug.addColorStop(0, 'rgba(235,84,152,.62)'); rug.addColorStop(0.72, 'rgba(169,42,112,.40)'); rug.addColorStop(1, 'rgba(169,42,112,0)');
+      ctx.fillStyle = rug;
+      ctx.beginPath(); ctx.ellipse(W / 2, H * 0.93, W * 0.44, H * 0.088, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,160,212,.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(W / 2, H * 0.93, W * 0.43, H * 0.075, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (prone) {
       ctx.strokeStyle = hexA(C.accent, 0.26); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(W * 0.16, H * 0.90); ctx.lineTo(W * 0.94, H * 0.67); ctx.stroke();
       ctx.strokeStyle = hexA(C.accent, 0.10); ctx.lineWidth = 1;
@@ -929,12 +1083,29 @@
       ctx.beginPath(); ctx.ellipse(W / 2, H * 0.94, W * 0.26, H * 0.045, 0, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
-    var fOpt = { prone: prone };
-    var fGhost = { ghost: true, prone: prone };
+    var fOpt = freeze ? { top: H * 0.24, bot: H * 0.01 } : { prone: prone };
+    var fGhost = freeze ? { ghost: true, top: H * 0.24, bot: H * 0.01 } : { ghost: true, prone: prone };
 
+    var fzIdx = clamp(S.fzIdx || 0, 0, 3);
+    var fzStage = (S.freeze && S.freeze.stage) || 'pose';
+    var fzPct = clamp((S.freeze && S.freeze.pct) || 0, 0, 1);
+    var fzC = fzStage === 'pose' ? 0.45 + 0.5 * fzPct : 1;
     var live = !!(S.mode === 'camera' && S.rawPose);
     var pose;
-    if (live) {
+    if (freeze) {
+      /* 角色按当前箭头指向摆造型；摄像头模式仍实时镜像你的骨骼 */
+      if (live) {
+        pose = S.rawPose;
+        drawFigure(ctx, W, H, demoPose('freeze', 1, fzIdx), C, fGhost);
+        if (S.trailPose) drawFigure(ctx, W, H, S.trailPose, C, { ghost: true, alpha: 0.35, top: H * 0.24, bot: H * 0.01 });
+      } else if (S.mode === 'preview') {
+        drawFigure(ctx, W, H, demoPose('freeze', 1, fzIdx), C, fGhost);
+        pose = demoPose('freeze', 0.78, fzIdx);
+      } else {
+        drawFigure(ctx, W, H, demoPose('freeze', 1, fzIdx), C, fGhost);
+        pose = demoPose('freeze', fzC, fzIdx);
+      }
+    } else if (live) {
       pose = S.rawPose;
       /* 摄像头模式：在角色后面画一个半透明参考虚影（标准动作顶点，左右交替提示下一个动作） */
       var alt = Math.floor((now || 0) / 1400) % 2;
@@ -957,6 +1128,69 @@
       pose = demoPose(game.rule, cPush, altP);
     }
     if (pose) drawFigure(ctx, W, H, pose, C, fOpt);
+
+    /* 「定住！」舞会界面：顶部大字 + 黄色保持条 + 左右大箭头 + 右侧节奏箭头列 */
+    if (freeze) {
+      var dir = (S.freeze && S.freeze.dir) || (fzIdx % 2 === 0 ? -1 : 1);
+      var holding = fzStage === 'hold';
+      ctx.save();
+      /* 顶部标题与进度条 */
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 ' + Math.round(Math.min(W, H) * 0.095) + 'px system-ui, -apple-system, "PingFang SC", sans-serif';
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(4, W * 0.012); ctx.strokeStyle = 'rgba(18,10,34,.92)';
+      ctx.fillStyle = holding ? '#ffe678' : '#fff2cf';
+      var title = holding ? '定住！' : '摆造型！';
+      ctx.strokeText(title, W / 2, H * 0.172); ctx.fillText(title, W / 2, H * 0.172);
+      var bw = W * 0.64, bx = (W - bw) / 2, by = H * 0.225;
+      ctx.strokeStyle = 'rgba(255,226,120,.42)'; ctx.lineWidth = Math.max(2, H * 0.004);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke();
+      if (holding) {
+        ctx.strokeStyle = '#ffe678'; ctx.lineWidth = Math.max(3, H * 0.006);
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw * fzPct, by); ctx.stroke();
+        var starX = bx + bw * fzPct;
+        ctx.fillStyle = '#fff9d6';
+        ctx.beginPath(); ctx.arc(starX, by, Math.max(2.5, H * 0.005), 0, Math.PI * 2); ctx.fill();
+      }
+      /* 左右方向键：目标方向高亮，呼应舞会节奏游戏 */
+      function arrowBtn(ax, ay, aw, ah, right, on) {
+        ctx.save();
+        ctx.globalAlpha = on ? 1 : 0.45;
+        var bg = ctx.createLinearGradient(ax, ay - ah / 2, ax + aw, ay + ah / 2);
+        if (on) { bg.addColorStop(0, '#3aefd0'); bg.addColorStop(1, '#28c9b4'); }
+        else { bg.addColorStop(0, '#b64f89'); bg.addColorStop(1, '#7e3364'); }
+        ctx.fillStyle = bg; ctx.strokeStyle = on ? '#d6fff7' : 'rgba(255,180,220,.7)';
+        ctx.lineWidth = on ? 3 : 2;
+        var rr = Math.min(aw, ah) * 0.22;
+        ctx.beginPath();
+        ctx.moveTo(ax + rr, ay - ah / 2); ctx.lineTo(ax + aw - rr, ay - ah / 2);
+        ctx.quadraticCurveTo(ax + aw, ay - ah / 2, ax + aw, ay - ah / 2 + rr);
+        ctx.lineTo(ax + aw, ay + ah / 2 - rr); ctx.quadraticCurveTo(ax + aw, ay + ah / 2, ax + aw - rr, ay + ah / 2);
+        ctx.lineTo(ax + rr, ay + ah / 2); ctx.quadraticCurveTo(ax, ay + ah / 2, ax, ay + ah / 2 - rr);
+        ctx.lineTo(ax, ay - ah / 2 + rr); ctx.quadraticCurveTo(ax, ay - ah / 2, ax + rr, ay - ah / 2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = on ? '#083b36' : '#ffe3f2'; ctx.lineWidth = Math.max(3, aw * 0.09); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        var cx = ax + aw / 2, cy = ay, s = aw * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(cx + (right ? -s : s), cy - s * 0.72);
+        ctx.lineTo(cx + (right ? s : -s), cy);
+        ctx.lineTo(cx + (right ? -s : s), cy + s * 0.72);
+        ctx.stroke(); ctx.restore();
+      }
+      var abW = Math.max(42, W * 0.155), abH = Math.max(42, W * 0.155), abY = H * 0.62;
+      arrowBtn(W * 0.045, abY, abW, abH, false, dir < 0);
+      arrowBtn(W - W * 0.045 - abW, abY, abW, abH, true, dir > 0);
+      /* 右侧青色节奏箭头列：随定住进度逐格点亮 */
+      var colX = W * 0.855, colW = Math.max(22, W * 0.075), colTop = H * 0.36, cheatH = Math.max(15, H * 0.028);
+      for (var ci = 0; ci < 5; ci++) {
+        var cy2 = colTop + ci * (cheatH + 6);
+        ctx.fillStyle = (holding && fzPct >= ci / 5) ? 'rgba(58,239,208,.82)' : 'rgba(58,239,208,.24)';
+        ctx.strokeStyle = ci === 0 ? '#ddfff8' : 'rgba(120,255,232,.5)'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(colX, cy2); ctx.lineTo(colX + colW / 2, cy2 + cheatH * 0.55); ctx.lineTo(colX + colW, cy2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     /* 计次爆点：光圈扩散 + 「完美」字样上浮，给到即时爽感 */
     if (S.burstAt && now !== undefined && now - S.burstAt < 560 && now >= S.burstAt) {
@@ -1168,6 +1402,7 @@
       lastShake: 0, sensorBase: undefined, sensorArmed: true, oriented: false,
       aspect: 4 / 3, frameInfo: null, dark: false, lumaAt: 0, lumaCv: null, burstAt: 0, burstQ: 'good',
       prox: PROXIMITY.init(), proxAt: 0, proxC: 0, proxLevel: 0, proxPhase: 'far', proxReady: false,
+      freeze: FREEZE.init(), fzInfo: null, fzIdx: 0,
       lumaMin: undefined, lumaMax: undefined, lightVal: null, lightMin: undefined, lightMax: undefined, offLight: null
     };
     function hudFrame() {
@@ -1199,6 +1434,21 @@
       if (opts.onPulse) { try { opts.onPulse(); } catch (e) { /* 忽略 */ } }
     }
 
+    /* 「定住！」结果统一处理：计数 / 失手断连击 / 提示 / 舞台当前目标 */
+    function freezeFeed(res, now) {
+      if (!res) return;
+      S.freeze = S.rule;
+      S.fzInfo = res;
+      if (S.rule && S.rule.idx >= 0) S.fzIdx = S.rule.idx;
+      if (S.phase !== 'play') return;
+      if (res.miss) S.combo = 0;
+      if (res.count) award(res.quality || 'good', res.count, now);
+      var urgent = res.stage === 'miss' || res.stage === 'pose';
+      if (res.cue && ((urgent && now > S.cueUntil - 300) || now > S.cueUntil)) {
+        S.cue = res.cue; S.cueUntil = now + (urgent ? 1100 : 650);
+      }
+    }
+
     function feedPose(pose, now) {
       if (!pose) return;
       S.trailPose = S.rawPose;
@@ -1209,6 +1459,7 @@
       if (S.phase !== 'play') return;
       var res = RULES[game.rule].step(S.smooth, S.rule, now, S.aspect);
       if (!res || res.lost) return;
+      if (game.rule === 'freeze') { freezeFeed(res, now); return; }
       if (res.count) award(res.quality || 'good', res.count, now);
       if (res.cue && now > S.cueUntil) { S.cue = res.cue; S.cueUntil = now + 1200; }
     }
@@ -1237,7 +1488,13 @@
         live: !!(S.mode === 'camera' && S.rawPose && now - S.detectedAt < 1200) || (S.mode === 'proximity' && S.proxReady),
         lost: S.mode === 'camera' && S.phase === 'play' && (!S.rawPose || now - S.detectedAt > 1200),
         frame: S.mode === 'camera' ? hudFrame() : null,
-        prox: S.mode === 'proximity' ? { level: S.proxLevel, phase: S.proxPhase, ready: S.proxReady, range: S.prox.range } : null
+        prox: S.mode === 'proximity' ? { level: S.proxLevel, phase: S.proxPhase, ready: S.proxReady, range: S.prox.range } : null,
+        freeze: game.rule === 'freeze' && S.fzInfo ? {
+          dir: S.fzInfo.dir, stage: S.fzInfo.stage, pct: S.fzInfo.pct,
+          tilt: Math.round((S.fzInfo.tilt || 0) * 1000) / 1000,
+          drift: Math.round((S.fzInfo.drift || 0) * 1000) / 1000,
+          target: S.fzInfo.target, targetName: S.fzInfo.targetName
+        } : null
       };
       var key = JSON.stringify(data);
       if (key === S.lastHud) return;
@@ -1308,8 +1565,9 @@
         S.cd -= dt / 1000;
         if (S.cd <= 0) {
           S.phase = 'play'; S.startAt = now; S.left = total; S.amp = 0; S.demoAcc = 0; S.cycle = 0; S.pulseCount = 0;
-          S.cue = '开始！跟着角色做动作'; S.cueUntil = now + 1000; S.detectedAt = 0; S.smooth = null; S.rawPose = null;
-          S.rule = RULES[game.rule].init();
+          S.cue = game.rule === 'freeze' ? '看左右箭头摆造型，音乐停时定住！' : '开始！跟着角色做动作';
+          S.cueUntil = now + 1000; S.detectedAt = 0; S.smooth = null; S.rawPose = null;
+          S.rule = RULES[game.rule].init(); S.freeze = S.rule; S.fzInfo = null; S.fzIdx = 0;
         }
       } else if (S.phase === 'play') {
         S.left -= dt / 1000;
@@ -1327,7 +1585,11 @@
           if (lv !== null) S.dark = lv < 46;
         }
       } else if (mode === 'demo') {
-        if (S.phase === 'play') {
+        if (S.phase === 'play' && game.rule === 'freeze') {
+          /* 角色示范：按左右箭头自动摆好完美定格并保持到计时结束，同一状态机计次 */
+          var ideal = demoPose('freeze', 1, S.fzIdx);
+          freezeFeed(FREEZE.step(ideal, S.rule, now, 4 / 3), now);
+        } else if (S.phase === 'play') {
           S.demoAcc += dt;
           if (S.demoAcc >= 760) { S.demoAcc = 0; pulse(now); }
         }
@@ -1441,6 +1703,15 @@
           var mag = Math.sqrt((a.x || 0) * (a.x || 0) + (a.y || 0) * (a.y || 0) + (a.z || 0) * (a.z || 0));
           var dev = e.acceleration ? Math.abs(mag) : Math.abs(mag - 9.81);
           var now = nowMs();
+          if (game.rule === 'freeze') {
+            /* 定住！手机体感：朝箭头方向把手机倾斜并保持不动（不摇动） */
+            var gx = Number(a.x) || 0;
+            S.sensorGX = S.sensorGX === undefined ? gx : S.sensorGX * 0.88 + gx * 0.12;
+            var tilt = clamp(gx / 5.5, -1, 1) * 0.24;
+            var steady = Math.abs(gx - S.sensorGX) < 1.5 && Math.abs(mag - 9.81) < 3.2;
+            freezeFeed(FREEZE.stepTilt(tilt, steady, now, S.rule), now);
+            return;
+          }
           S.sensorBase = S.sensorBase === undefined ? dev : S.sensorBase * 0.97 + dev * 0.03;
           var over = dev - S.sensorBase;
           /* 峰谷迟滞：一次摇动回到基线后才能触发下一次，避免余震重复计数 */
@@ -1483,8 +1754,9 @@
       S.running = true; S.phase = 'countdown'; S.cd = cdLen; S.lastTick = 0; S.left = total;
       S.count = 0; S.perfect = 0; S.score = 0; S.combo = 0; S.bestCombo = 0; S.maxMult = 1;
       S.rule = RULES[game.rule].init(); S.smooth = null; S.rawPose = null; S.trailPose = null; S.detectedAt = 0;
+      S.freeze = S.rule; S.fzInfo = null; S.fzIdx = 0;
       S.cue = ''; S.cueUntil = 0; S.amp = 0; S.cycle = 0; S.pulseCount = 0; S.demoAcc = 0;
-      S.sensorBase = undefined; S.sensorArmed = true; S.lastShake = 0; S.startAt = 0; S.lastHud = '';
+      S.sensorBase = undefined; S.sensorGX = undefined; S.sensorArmed = true; S.lastShake = 0; S.startAt = 0; S.lastHud = '';
       S.frameInfo = null; S.dark = false; S.lumaAt = 0; S.burstAt = 0; S.burstQ = 'good';
       S.prox = PROXIMITY.init(); S.proxAt = 0; S.proxC = 0; S.proxLevel = 0; S.proxPhase = 'far'; S.proxReady = false;
       S.lumaMin = undefined; S.lumaMax = undefined; S.lightVal = null; S.lightMin = undefined; S.lightMax = undefined;
@@ -1525,7 +1797,8 @@
       calibrate: calibrate,
       getState: function () {
         return { phase: S.phase, count: S.count, perfect: S.perfect, score: S.score, combo: S.combo, left: S.left,
-          mode: mode, live: !!S.rawPose, proxC: S.proxC, proxLevel: S.proxLevel, proxPhase: S.proxPhase, proxReady: S.proxReady };
+          mode: mode, live: !!S.rawPose, proxC: S.proxC, proxLevel: S.proxLevel, proxPhase: S.proxPhase, proxReady: S.proxReady,
+          fzIdx: S.fzIdx, fzInfo: S.fzInfo };
       }
     };
     return controller;
@@ -1697,10 +1970,11 @@
   }
 
   var FitMotion = {
-    version: '4.6',
+    version: '4.7',
     GAMES: GAMES,
     KP: KP,
     RULES: RULES,
+    FREEZE: FREEZE,
     PROXIMITY: PROXIMITY,
     frameCheck: frameCheck,
     openCameraStream: openCameraStream,
