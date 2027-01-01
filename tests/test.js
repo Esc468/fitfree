@@ -33,24 +33,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'load' });
   check('首页加载：标题', (await page.title()).includes('自在练'));
-  check('首页：hero 存在', await count('.hero') === 1);
-  check('首页：精简总览（4 张入口卡 + 4 个快捷芯片 + 工具条，不再堆叠课程 / 部位 / 知识板块）', await count('.hub-tile') === 4 && await count('.hub-link') === 4 && await count('.part-tile') === 0 && await count('.poster-row') === 0);
-  check('首页：器械卡 3 张（无器材 / 哑铃 / 拉力绳）', await count('#equip-choose .equip-card') === 3, await count('#equip-choose .equip-card'));
+  check('首页：4 项主菜单（热身菜单 / 初级 / 中级 / 高级）', await count('.home-menu-item') === 4);
+  check('首页：只保留菜单，不再堆叠 hero / 器械胶囊 / 快捷芯片 / 饮食入口',
+    await count('.home-menu') === 1 && await count('.hub-hero, .hub-grid, .hub-links, .hub-dock, .home-mode, .home-diet, .equip-choose') === 0);
+  check('首页：4 张卡编号 01–04 且标题正确',
+    await page.evaluate(() => Array.from(document.querySelectorAll('.home-menu-item')).map(b => (b.querySelector('.hmi-no') || {}).textContent + ':' + (b.querySelector('.hmi-main b') || {}).textContent).join(',')) === '01:热身菜单,02:初级,03:中级,04:高级');
   let o = await overflow();
   check('首页：桌面无横向溢出', o.sw <= o.iw + 1, o.sw + '/' + o.iw);
   check('首页：无巨型未约束 SVG', await page.evaluate(() => Array.from(document.querySelectorAll('svg')).every((s) => { const r = s.getBoundingClientRect(); return r.width <= 320 && r.height <= 320; })));
-  /* 点器械卡进入「无器材训练页」：原来的完整板块都在这里 */
-  await page.click('#equip-choose .equip-card[data-equip="none"]');
+  /* 点 02 初级 → 跟练页自动筛选初级 7 套，再返回首页 */
+  await page.click('.home-menu-item[data-level="1"]');
   await sleep(350);
-  check('训练页：顶部有「返回首页」', await count('.train-back') === 1);
-  check('训练页：8 个部位入口', await count('.part-tile') === 8, await count('.part-tile'));
-  check('训练页：5 张热门课程海报', await count('.poster-row .poster-card') === 5, await count('.poster-row .poster-card'));
-  check('训练页：3 张知识速览', await count('.know-teaser') === 3);
-  let ot = await overflow();
-  check('训练页：桌面无横向溢出', ot.sw <= ot.iw + 1, ot.sw + '/' + ot.iw);
-  await page.click('.train-back');
+  check('初级入口：进入跟练页并自动筛选初级 7 套', await count('.plans-grid .plan-card') === 7 && (await text('.chips .chip.active')) === '初级');
+  await page.click('.chip[data-filter="all"]');
+  await sleep(150);
+  await page.click('.nav-item[data-view="home"]');
   await sleep(300);
-  check('点「返回首页」回到精简总览', await count('.hub-tile') === 4 && await count('.train-back') === 0);
+  check('返回首页仍是 4 项主菜单', await count('.home-menu-item') === 4 && await count('.train-back') === 0);
 
   /* ---------- 2. 练哪里 ---------- */
   await page.click('.nav-item[data-view="body"]');
@@ -145,8 +144,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('播放器：结算页标题', (await text('.player-done h2')).includes('训练完成'), await text('.player-done h2'));
   await page.click('[data-action="player-home"]');
   await sleep(300);
-  check('播放器：返回首页', await count('.hero') === 1);
-  check('首页：本周训练次数已更新为 1', (await text('.ring-num')).startsWith('1'), await text('.ring-num'));
+  check('播放器：返回首页', await count('.home-menu-item') === 4);
+  check('首页：本周训练次数已写入本机记录', await page.evaluate(() => (JSON.parse(localStorage.getItem('fitfree.v1') || '{}').records || []).length >= 1));
   check('首页：连续打卡变为 1 天', (await text('.topbar-right .pill')).includes('1 天'), await text('.topbar-right .pill'));
 
   /* ---------- 5. 跟练课程 ---------- */

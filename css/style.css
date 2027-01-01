@@ -5103,3 +5103,95 @@ html[data-clarity="1"] .motion-prox-guide p, html[data-clarity="1"] .motion-prox
   .motion-prox-meter { top: 38px; width: 84%; font-size: 10px; gap: 5px; }
   .motion-prox-meter em { font-size: 9.5px; }
 }
+
+/* ===== v4.17.0 主页精简：只保留 4 项主菜单（01 热身 / 02 初级 / 03 中级 / 04 高级） ===== */
+.home-menu {
+  width: 100%; max-width: 720px; margin: 2px auto 18px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.home-menu-item {
+  --mi-tone: var(--accent); --mi-soft: var(--accent-soft);
+  position: relative; overflow: hidden; width: 100%; min-height: 88px;
+  display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto 24px;
+  grid-template-areas: "no ico main meta go";
+  align-items: center; column-gap: 12px; padding: 14px 16px; border-radius: 20px;
+  background: linear-gradient(180deg, var(--surface), var(--panel-b));
+  border: 1px solid var(--line); box-shadow: var(--shadow);
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+  transition: border-color .16s, transform .14s, box-shadow .16s, background .16s;
+  -webkit-tap-highlight-color: transparent;
+}
+.home-menu-item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--mi-tone); opacity: .9; }
+.home-menu-item:hover, .home-menu-item:focus-visible { border-color: var(--mi-tone); transform: translateY(-1px); }
+.home-menu-item:active { transform: scale(.99); }
+.hmi-warm { --mi-tone: var(--accent-2); --mi-soft: rgba(var(--accent-2-rgb), .14); }
+.hmi-easy { --mi-tone: var(--accent); --mi-soft: var(--accent-soft); }
+.hmi-mid  { --mi-tone: var(--warn);   --mi-soft: rgba(255, 176, 32, .14); }
+.hmi-hard { --mi-tone: var(--danger); --mi-soft: rgba(var(--danger-rgb), .13); }
+.hmi-no {
+  grid-area: no; width: 34px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--mi-soft); color: var(--mi-tone); font-size: 12px; font-weight: 900;
+  font-variant-numeric: tabular-nums; letter-spacing: .4px;
+}
+.hmi-ico {
+  grid-area: ico; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--mi-soft); color: var(--mi-tone);
+}
+.hmi-ico svg { width: 23px; height: 23px; }
+.hmi-main { grid-area: main; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hmi-main b { font-size: 19px; font-weight: 900; line-height: 1.25; color: var(--text); }
+.hmi-main small { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.hmi-meta {
+  grid-area: meta; white-space: nowrap; font-size: 11.5px; font-weight: 800;
+  color: var(--mi-tone); background: var(--mi-soft); padding: 4px 10px; border-radius: 99px;
+}
+.hmi-go { grid-area: go; width: 24px; height: 24px; display: grid; place-items: center; color: var(--muted); }
+.hmi-go svg { width: 15px; height: 15px; }
+@media (max-width: 640px) {
+  .home-menu { gap: 10px; }
+  .home-menu-item {
+    min-height: 80px; padding: 12px 13px 12px 14px; border-radius: 17px; column-gap: 10px;
+    grid-template-columns: 28px 42px minmax(0, 1fr) 20px;
+    grid-template-areas: "no ico main go" ". ico meta go";
+    row-gap: 2px;
+  }
+  .hmi-no { width: 28px; height: 24px; font-size: 11px; }
+  .hmi-ico { width: 42px; height: 42px; border-radius: 12px; }
+  .hmi-ico svg { width: 21px; height: 21px; }
+  .hmi-main b { font-size: 17px; }
+  .hmi-main small { font-size: 11px; }
+  .hmi-meta { justify-self: start; font-size: 10.5px; padding: 2px 8px; }
+}
+html[data-tv="1"] .home-menu-item { min-height: 116px; }
+html[data-tv="1"] .hmi-main b { font-size: 26px; }
+html[data-tv="1"] .hmi-main small { font-size: 15px; }
+html[data-clarity="1"] .hmi-main b { font-size: 22px; }
+html[data-clarity="1"] .hmi-main small, html[data-clarity="1"] .hmi-meta { font-size: 13.5px; }
+
+/* ===== v4.17.0 器械专区入口（放在「练哪里」页，主页只保留 4 项主菜单） ===== */
+.body-gear-entry {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px;
+}
+.bge-item {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) 18px; align-items: center; column-gap: 9px;
+  padding: 10px 12px; border-radius: 15px; background: linear-gradient(180deg, var(--surface), var(--panel-b));
+  border: 1px solid var(--line); font: inherit; color: inherit; text-align: left; cursor: pointer;
+  transition: border-color .16s, transform .14s; -webkit-tap-highlight-color: transparent;
+}
+.bge-item:hover, .bge-item:focus-visible { border-color: rgba(var(--accent-rgb), .55); transform: translateY(-1px); }
+.bge-item.on { border-color: rgba(var(--accent-rgb), .5); background: linear-gradient(180deg, var(--accent-soft), var(--panel-b)); }
+.bge-item > svg { width: 20px; height: 20px; color: var(--accent); }
+.bge-item > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bge-item b { font-size: 13.5px; font-weight: 850; color: var(--text); }
+.bge-item small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bge-item i { color: var(--muted); display: grid; place-items: center; }
+.bge-item i svg { width: 13px; height: 13px; }
+@media (max-width: 640px) {
+  .body-gear-entry { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .bge-item { grid-template-columns: minmax(0, 1fr); row-gap: 3px; padding: 9px 8px; border-radius: 12px; }
+  .bge-item > svg, .bge-item i { display: none; }
+  .bge-item b { font-size: 12px; }
+  .bge-item small { font-size: 9.5px; }
+}
+html[data-tv="1"] .bge-item b { font-size: 18px; }
+html[data-clarity="1"] .bge-item b { font-size: 15.5px; }

@@ -113,13 +113,13 @@ function check(name, ok, extra) {
   const nav = await page.evaluate(() => ({
     tabs: Array.from(document.querySelectorAll('#tabbar .tab-item')).map(b => b.textContent.trim()),
     side: Array.from(document.querySelectorAll('#sidebar .nav-item')).map(b => b.textContent.trim()),
-    homeEntry: !!document.querySelector('#view [data-action="nav"][data-view="motion"]')
+    homeEntry: !!document.querySelector('#tabbar .tab-item[data-view="motion"]')
   }));
   check('B 底栏新增「体感」（共 6 项）', nav.tabs.length === 6 && nav.tabs.indexOf('体感') > -1, nav.tabs);
   check('B 侧栏导航新增「体感」', nav.side.indexOf('体感') > -1, nav.side);
-  check('B 首页器械栏下有体感入口', nav.homeEntry);
+  check('B 主页精简后仍可从底栏直达「体感」', nav.homeEntry);
 
-  await page.evaluate(() => { document.querySelector('#view [data-action="nav"][data-view="motion"]').click(); });
+  await page.evaluate(() => { document.querySelector('#tabbar .tab-item[data-view="motion"]').click(); });
   await sleep(500);
   const view = await page.evaluate(() => {
     const root = document.querySelector('#motion-root');

@@ -116,7 +116,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.16.0';
+  const APP_VERSION = '4.17.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -2006,59 +2006,42 @@
     return '<button type="button" class="train-back" data-action="home-back">' + icon('arrow-left') +
       '<span>返回首页</span><small>' + em.name + ' · 专属训练页</small></button>';
   }
+  /* 主页 4 项精简菜单：01 热身菜单 / 02 初级 / 03 中级 / 04 高级
+     其他功能仍在底部导航与各专区里，不再挤进首页 */
+  function homeMenuHTML() {
+    const W = window.FitWarm;
+    const warmCount = W && W.ROUTINES ? W.ROUTINES.length : 10;
+    const cnt = [1, 2, 3].map(function (lv) { return PLANS.filter(function (p) { return p.level === lv; }).length; });
+    const items = [
+      { no: '01', icon: 'wind', tone: 'warm', title: '热身菜单', sub: '练前 3–8 分钟 · 按部位或 AI 定制', meta: warmCount + ' 套 + AI', action: 'nav', view: 'warm' },
+      { no: '02', icon: 'sparkle', tone: 'easy', title: '初级', sub: '入门友好 · 先学动作与节奏', meta: cnt[0] + ' 套课程', action: 'home-level', level: '1' },
+      { no: '03', icon: 'dumbbell', tone: 'mid', title: '中级', sub: '稳步进阶 · 加控制与强度', meta: cnt[1] + ' 套课程', action: 'home-level', level: '2' },
+      { no: '04', icon: 'bolt', tone: 'hard', title: '高级', sub: '进阶突破 · 复合动作与短间歇', meta: cnt[2] + ' 套课程', action: 'home-level', level: '3' }
+    ];
+    return '<section class="home-menu" aria-label="首页主菜单">' + items.map(function (o) {
+      return '<button type="button" class="home-menu-item hmi-' + o.tone + '" data-action="' + o.action + '"' +
+        (o.view ? ' data-view="' + o.view + '"' : '') + (o.level ? ' data-level="' + o.level + '"' : '') + '>' +
+        '<span class="hmi-no">' + o.no + '</span>' +
+        '<span class="hmi-ico">' + icon(o.icon) + '</span>' +
+        '<span class="hmi-main"><b>' + o.title + '</b><small>' + o.sub + '</small></span>' +
+        '<span class="hmi-meta">' + o.meta + '</span>' +
+        '<span class="hmi-go">' + icon('arrow-right') + '</span></button>';
+    }).join('') + '</section>';
+  }
   function viewHub() {
     const now = new Date();
-    const eq = equipKey();
-    const em = equipMeta(eq);
     const streak = streakDays();
-    const rec = eq === 'dumbbell' ? (planById('dumbbell-full') || recommendedPlan()) : eq === 'band' ? (planById('band-tone') || recommendedPlan()) : recommendedPlan();
-    const st = planStats(rec);
-
-    /* 今日推荐：一张卡说清今天练什么，只放两颗按钮（主行动 + 训练页） */
-    const hero = '<section class="hero hub-hero"><div class="hero-content">' +
-      '<div class="hero-eyebrow"><span class="live"></span>今日推荐 · ' + rec.name + '</div>' +
-      '<h2>把身体，练成<em>你喜欢的样子</em>。</h2>' +
-      '<p class="hero-desc">' + rec.desc + '</p>' +
-      '<div class="hero-actions"><button class="btn btn-primary" data-action="start-plan" data-id="' + rec.id + '">' + icon('play') + '开始今日训练</button>' +
-      '<button class="btn btn-ghost" data-action="nav" data-view="warm">' + icon('flame') + '先热身</button>' +
-      '<button class="btn btn-ghost" data-action="home-train">' + icon(em.icon) + '进入' + em.name + '训练页</button></div>' +
-      '<div class="hero-rec">' + icon('timer') + '<span>约 <b>' + st.minutes + '</b> 分钟 · ' + st.sets + ' 个动作 · 约 <b>' + st.kcal + '</b> 千卡 · ' + DIFF_LABEL[rec.level] + '</span></div>' +
-      '</div>' + weekRingHTML() + '</section>';
-
-    /* 四个常用入口：一排紧凑卡片 */
-    const g1 = '<div class="hub-grid">' +
-      hubTile({ tone: 'accent', icon: 'motion', title: '体感跟练', sub: '摄像头识别 · 9 个游戏', view: 'motion', meta: '双排行榜' }) +
-      hubTile({ icon: 'flame', title: '热身激活', sub: '按部位 · 3–8 分钟', view: 'warm', meta: (window.FitWarm ? window.FitWarm.ROUTINES.length : 10) + ' 套' }) +
-      hubTile({ icon: 'dumbbell', title: '跟练课程', sub: '计时器自动跟练', view: 'plans', meta: PLANS.length + ' 套' }) +
-      hubTile({ icon: 'sparkle', title: 'AI 套餐', sub: '初 / 中 / 高档 · 自选几样', view: 'combo', meta: '离线可用' }) +
-      '</div>';
-
-    /* 底部一张「工具条」卡：训练页 / 发现 / 饮食，三行细条，不再各占一个大板块 */
-    const diet = homeDietEntryHTML();
-    const dock = '<div class="hub-dock">' +
-      '<div class="hd-row hd-equip"><span class="hd-label">' + icon('dumbbell') + '训练页</span>' + equipChooserHTML(true) + '</div>' +
-      '<div class="hd-row hd-more"><span class="hd-label">' + icon('dots') + '发现</span>' +
-        '<div class="hub-links">' +
-        hubLink({ action: 'goto-rank', icon: 'target', title: '排行榜', sub: '姿势标准分 · 连续训练分' }) +
-        hubLink({ view: 'office', icon: 'clock', title: '上班也能练', sub: '1–2 分钟小锻炼 · 工位跟练游戏' }) +
-        hubLink({ icon: 'book', title: '知识 · 计算', sub: '原理 · 误区 · 热量与饮食计算', view: 'knowledge' }) +
-        hubLink({ icon: 'user', title: '我的', sub: '训练记录 · 身体打卡 · 主题 · 投屏', view: 'me' }) +
-        '</div></div>' +
-      (diet ? '<div class="hd-row hd-diet"><span class="hd-label">' + icon('food') + '饮食</span>' + diet + '</div>' : '') +
-      '</div>';
-
     return topbar({
       cls: 'hub-top',
       eyebrow: fmtShortDate(now),
-      title: greetWord() + '，今天想练点什么？',
+      title: greetWord() + '，今天练什么？',
       sub: '',
       right: '<span class="pill accent">' + icon('flame') + '连续打卡 ' + streak + ' 天</span>'
-    }) + installTipHTML() + homeModeHTML() + hero +
-      '<div class="hub-sec-head"><h2><span class="dot"></span>今天练什么</h2><span>点卡片进去</span></div>' + g1 +
-      dock + footNote();
+    }) + installTipHTML() + homeMenuHTML() + footNote();
   }
 
-  /** 首页入口：默认交互式总览；进入训练页后按「主页选择」分发到 无器材 / 哑铃 / 拉力绳 三个页面 */
+  /** 首页：只显示 4 项主菜单（热身 / 初级 / 中级 / 高级）；
+     器械专区（无器材 / 哑铃 / 拉力绳完整页）改由「练哪里」页进入，不占主页空间 */
   function viewHome() {
     if (state.homeSub === 'train') {
       const eq = equipKey();
@@ -2278,12 +2261,20 @@
       '<div class="chips gear-chips" aria-label="按器械筛选">' + gearChips + '</div>' +
       '<div class="ex-list" id="ex-list">' + exerciseListHTML() + '</div></div>';
 
+    /* 器械专区（无器材 / 哑铃 / 拉力绳完整页）放在「练哪里」，主页只保留 4 项主菜单 */
+    const gearEntry = '<div class="body-gear-entry" aria-label="器械专区">' + EQUIP.map(function (e) {
+      const on = equipKey() === e.key;
+      return '<button type="button" class="bge-item' + (on ? ' on' : '') + '" data-action="home-equip-page" data-equip="' + e.key + '">' +
+        icon(e.icon) + '<span><b>' + e.name + '专区</b><small>' + e.sub + '</small></span>' +
+        '<i>' + icon('arrow-right') + '</i></button>';
+    }).join('') + '</div>';
+
     return topbar({
       eyebrow: '练哪里 · 怎么练',
       title: '点一点身体，看该练什么、怎么练',
       sub: '正面与背面可切换；每个部位都有循环动态示范，动作详情里可逐帧看讲解、点步骤定格',
       right: '<span class="pill hide-sm">' + icon('dumbbell') + '共 ' + EXERCISES.length + ' 个动作 · 哑铃 ' + gc.dumbbell + ' · 拉力绳 ' + gc.band + '</span>'
-    }) + '<div class="body-layout">' + mapCard + mainCol + '</div>' + footNote();
+    }) + gearEntry + '<div class="body-layout">' + mapCard + mainCol + '</div>' + footNote();
   }
   function refreshBodyList() {
     $$('.diff-chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.diff) === state.diffFilter));
@@ -2962,7 +2953,7 @@
 
   /* ================= 跟练课程 ================= */
   const PLAN_FILTERS = [
-    { key: 'all', label: '全部' }, { key: '1', label: '入门' }, { key: '2', label: '进阶' }, { key: '3', label: '高阶' },
+    { key: 'all', label: '全部' }, { key: '1', label: '初级' }, { key: '2', label: '中级' }, { key: '3', label: '高级' },
     { key: 'stretch', label: '拉伸放松' }, { key: 'burn', label: '燃脂心肺' }, { key: 'office', label: '办公室轻练' },
     { key: 'gear', label: '哑铃 · 拉力绳' }, { key: 'db', label: '哑铃专练' }
   ];
@@ -5836,7 +5827,7 @@
     if (!BACK.busy) {
       const nextSub = (view === 'home' && sub === 'train') ? 'train' : '';
       if (view === 'home' && !nextSub) {
-        BACK.stack.length = 0;   /* 回首页总览即回到根：清空历史，避免从别的 tab 点回首页后右滑又跳走 */
+        BACK.stack.length = 0;   /* 回首页 4 项菜单即回到根：清空历史，避免从别的 tab 点回首页后右滑又跳走 */
       } else if (state.view !== view || (state.homeSub || '') !== nextSub) {
         BACK.stack.push({ view: state.view, sub: state.homeSub || '' });
         if (BACK.stack.length > 40) BACK.stack.shift();
@@ -5850,7 +5841,7 @@
     stopMusicPreview(true);
     if (state.tv && view !== 'tv') setTvMode(false, { quiet: true });
     state.view = view;
-    /* 只有从主页入口（器械卡 / 「进入训练页」）进来时显示训练页，其余回首页都回到交互式总览 */
+    /* 主页默认 4 项主菜单；仅从「练哪里 → 器械专区」进入时显示对应器械完整页 */
     state.homeSub = (view === 'home' && sub === 'train') ? 'train' : '';
     state.sheetStack = [];
     renderAll();
@@ -7283,6 +7274,12 @@
         state.planFilter = el.dataset.filter || 'all';
         renderView();
         break;
+      case 'home-level': {
+        const lv = ['1', '2', '3'].indexOf(el.dataset.level || '') > -1 ? el.dataset.level : '1';
+        state.planFilter = lv;
+        nav('plans');
+        break;
+      }
       case 'open-ex':
         if (exMap[el.dataset.id]) pushSheet({ type: 'ex', id: el.dataset.id });
         break;
@@ -7819,17 +7816,18 @@
         toast('已切换配色：' + tt.name + ' · ' + tt.desc);
         break;
       }
+      case 'home-equip-page':
       case 'equip-pick': {
         const k = el.dataset.equip;
         if (!EQUIP.some(function (e) { return e.key === k; })) break;
         state.equip = k;
-        /* 器械筛选跟着主页选择走：无器材=全部（现版本画面）/ 哑铃=只看哑铃 / 拉力绳=只看拉力绳 */
+        /* 器械筛选跟着专区选择走：无器材=全部 / 哑铃=只看哑铃 / 拉力绳=只看拉力绳 */
         state.gearFilter = k === 'dumbbell' ? 'dumbbell' : k === 'band' ? 'band' : 'all';
         saveState();
         castSend('equip', { key: k });
-        /* 点器械卡 = 进入该器械的专属训练页（旧版完整页面），训练页顶部有「返回首页」回总览 */
+        /* 从「练哪里 → 器械专区」进入该器械的完整页面，顶部有「返回首页」回 4 项主菜单 */
         nav('home', 'train');
-        toast(k === 'none' ? '已进入：无器材训练页' : '已进入：' + equipMeta(k).name + '训练页');
+        toast(k === 'none' ? '已进入：无器材专区' : '已进入：' + equipMeta(k).name + '专区');
         break;
       }
       case 'home-train':

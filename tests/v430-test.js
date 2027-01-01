@@ -82,21 +82,17 @@ function check(name, ok, extra) {
   check('AI 选拉力绳 + 肩颈：末尾补拉力绳激活', aiCases.e.exs.some((x) => /^band-/.test(x)) && aiCases.e.areas.indexOf('neck') > -1, aiCases.e.exs);
   check('AI 换一批（seed 变化）→ 动作顺序不同', aiCases.s0 !== aiCases.s1 && aiCases.s0.length > 0, { s0: aiCases.s0.slice(0, 60), s1: aiCases.s1.slice(0, 60) });
 
-  /* ---------- B 首页入口 ---------- */
+  /* ---------- B 首页入口（v4.17 精简为 4 项主菜单） ---------- */
   const hub = await page.evaluate(() => ({
-    heroWarm: !!document.querySelector('.hero-actions [data-view="warm"]'),
-    heroTxt: (document.querySelector('.hero-actions [data-view="warm"]') || {}).textContent || '',
-    heroBtns: document.querySelectorAll('.hero-actions .btn').length,
-    warmTile: !!document.querySelector('.hub-tile[data-view="warm"]'),
-    warmTileTxt: (document.querySelector('.hub-tile[data-view="warm"]') || {}).textContent || '',
-    tiles: document.querySelectorAll('.hub-tile').length,
-    links: document.querySelectorAll('.hub-link').length,
-    knowLink: !!document.querySelector('.hub-link[data-view="knowledge"]')
+    warmTile: !!document.querySelector('.home-menu-item[data-view="warm"]'),
+    warmTileTxt: (document.querySelector('.home-menu-item[data-view="warm"]') || {}).textContent || '',
+    tiles: document.querySelectorAll('.home-menu-item').length,
+    titles: Array.from(document.querySelectorAll('.home-menu-item .hmi-main b')).map(b => b.textContent)
   }));
-  check('首页 hero 新增「先热身」按钮', hub.heroWarm && /先热身/.test(hub.heroTxt), { btns: hub.heroBtns, txt: hub.heroTxt.trim() });
-  check('首页入口卡：「热身激活」（4 张入口卡 + 4 个快捷芯片，知识在快捷芯片里）', hub.warmTile && /热身激活/.test(hub.warmTileTxt) && hub.tiles === 4 && hub.links === 4 && hub.knowLink, { tiles: hub.tiles, links: hub.links });
+  check('首页 01「热身菜单」入口', hub.warmTile && /热身菜单/.test(hub.warmTileTxt), hub.warmTileTxt.trim());
+  check('首页 4 项主菜单：热身菜单 / 初级 / 中级 / 高级', hub.tiles === 4 && hub.titles.join(',') === '热身菜单,初级,中级,高级', hub.titles);
 
-  await page.evaluate(() => document.querySelector('.hero-actions [data-view="warm"]').click());
+  await page.evaluate(() => document.querySelector('.home-menu-item[data-view="warm"]').click());
   await sleep(800);
   const wv = await page.evaluate(() => ({
     ai: !!document.querySelector('.warm-ai-card'), cards: document.querySelectorAll('.warm-grid .warm-card').length,
@@ -104,7 +100,7 @@ function check(name, ok, extra) {
     chips: document.querySelectorAll('.warm-ai-card .chip').length, title: (document.querySelector('#view .topbar h1') || {}).textContent || '',
     sw: document.documentElement.scrollWidth, iw: window.innerWidth
   }));
-  check('点 hero「先热身」→ 热身页：AI 卡 + 10 张套组卡 + 热身常识 + 返回首页', wv.ai && wv.cards === 10 && wv.tips && wv.back && /先热身/.test(wv.title) && wv.sw <= wv.iw, wv);
+  check('点 01「热身菜单」→ 热身页：AI 卡 + 10 张套组卡 + 热身常识 + 返回首页', wv.ai && wv.cards === 10 && wv.tips && wv.back && /先热身/.test(wv.title) && wv.sw <= wv.iw, wv);
   check('热身页部位 6 个芯片 + 时长 3 个芯片', wv.chips === 9, wv.chips);
   await page.screenshot({ path: path.join(SHOTS, 'v430-warm-desktop.png'), fullPage: true });
 
@@ -159,10 +155,10 @@ function check(name, ok, extra) {
   /* 首页入口卡也能进热身页 */
   await page.evaluate(() => { const b = document.querySelector('.nav-item[data-view="home"]'); if (b) b.click(); });
   await sleep(600);
-  await page.evaluate(() => document.querySelector('.hub-tile[data-view="warm"]').click());
+  await page.evaluate(() => document.querySelector('.home-menu-item[data-view="warm"]').click());
   await sleep(700);
   const viaTile = await page.evaluate(() => ({ warm: !!document.querySelector('.warm-ai-card'), cards: document.querySelectorAll('.warm-card').length }));
-  check('入口卡「热身激活」→ 同样进入热身页', viaTile.warm && viaTile.cards === 10, viaTile);
+  check('回首页再点 01「热身菜单」→ 同样进入热身页', viaTile.warm && viaTile.cards === 10, viaTile);
 
   /* ---------- D AI 自选部位生成 ---------- */
   await page.evaluate(() => { document.querySelector('.warm-ai-card .chip[data-val="neck"]').click(); });
@@ -245,12 +241,12 @@ function check(name, ok, extra) {
   await pm.reload({ waitUntil: 'networkidle2' });
   await sleep(900);
   const mh = await pm.evaluate(() => {
-    const w = document.querySelector('.hero-actions [data-view="warm"]');
+    const w = document.querySelector('.home-menu-item[data-view="warm"]');
     const r = w ? w.getBoundingClientRect() : null;
-    return { warm: !!w, inView: r ? r.right <= 391 && r.width > 60 : false, sw: document.documentElement.scrollWidth, iw: window.innerWidth, tiles: document.querySelectorAll('.hub-tile').length };
+    return { warm: !!w, inView: r ? r.right <= 391 && r.width > 60 : false, sw: document.documentElement.scrollWidth, iw: window.innerWidth, tiles: document.querySelectorAll('.home-menu-item').length };
   });
-  check('移动端首页：hero「先热身」按钮可见且不溢出', mh.warm && mh.inView && mh.sw <= mh.iw && mh.tiles === 4, mh);
-  await pm.evaluate(() => document.querySelector('.hero-actions [data-view="warm"]').click());
+  check('移动端首页：01「热身菜单」可见且不溢出，4 项主菜单', mh.warm && mh.inView && mh.sw <= mh.iw && mh.tiles === 4, mh);
+  await pm.evaluate(() => document.querySelector('.home-menu-item[data-view="warm"]').click());
   await sleep(900);
   const mw = await pm.evaluate(() => {
     const cards = Array.from(document.querySelectorAll('.warm-card')).map((n) => { const r = n.getBoundingClientRect(); return { w: Math.round(r.width), right: Math.round(r.right) }; });
