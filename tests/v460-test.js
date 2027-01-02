@@ -1,4 +1,4 @@
-/* v4.19.0 角色示范人体工学 + 靠近感应（远近远自动计次）+ 俯卧撑 端到端验证：
+/* v4.20.0 角色示范人体工学 + 靠近感应（远近远自动计次）+ 俯卧撑 端到端验证：
    A 引擎：9 个项目 / 俯卧撑规则 / 9 套 demoPose 人体工学检查 / 俯卧撑专用构图教练
    B PROXIMITY 纯逻辑：远近远计次 / 抖动防误计 / 校准提示
    C 页面：4 种方式 / 9 张项目卡 / 靠近感应引导与进度条 / 重新校准 / 结算文案 / 旧存档迁移
@@ -135,9 +135,9 @@ function check(name, ok, extra) {
     sub: (document.querySelector('.topbar p') || {}).textContent || '',
     version: (document.querySelector('.foot-note') || {}).textContent || ''
   }));
-  check('C 体感方式 4 种（节奏点按已替换为靠近感应）、14 张项目卡、版本号 4.19.0',
+  check('C 体感方式 4 种（节奏点按已替换为靠近感应）、14 张项目卡、版本号 4.20.0',
     ui.modes.join('|') === 'camera:摄像头骨骼|sensor:手机体感|proximity:靠近感应|demo:角色示范' &&
-    ui.cards.length === 14 && ui.cards[9] === 'freeze' && ui.cards[8] === 'pushup' && ui.cards[13] === 'sway' && /4\.19\.0/.test(ui.version), ui.modes);
+    ui.cards.length === 14 && ui.cards[9] === 'freeze' && ui.cards[8] === 'pushup' && ui.cards[13] === 'sway' && /4\.20\.0/.test(ui.version), ui.modes);
 
   await page.evaluate(() => { document.querySelector('.motion-mode[data-val="proximity"]').click(); });
   await sleep(400);
@@ -309,6 +309,6 @@ function check(name, ok, extra) {
   check('E 全程 0 控制台错误 / 未捕获异常', realErrs.length === 0, realErrs.slice(0, 3));
   await browser.close();
   const passed = results.filter(r => r.ok).length;
-  console.log('\nv4.19.0 体感与角色示范验证：' + passed + '/' + results.length);
+  console.log('\nv4.20.0 体感与角色示范验证：' + passed + '/' + results.length);
   process.exit(passed === results.length ? 0 : 1);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

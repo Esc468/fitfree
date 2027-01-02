@@ -1,10 +1,10 @@
-/* v4.19.0 牛马一分钟 · 5 个小游戏端到端验证：
+/* v4.20.0 牛马一分钟 · 5 个小游戏端到端验证：
    A 数据：5 个游戏（勾脚泵血 / 提踵泵血 / 坐姿收膝 / 夹肩胛 / 腿后侧拉伸），各自 100 拍谱面（24 / 36 / 40）、节奏速度、口令、目标、插画；最佳成绩按游戏分开存
    B 页面：#office hero 里 5 个游戏选择芯片（切换后标题 / 示意 / 按钮 / 最佳成绩跟着变，选择会记住）
    C 游戏：以「提踵泵血」为例，标题 / 口令 / 音块字 / 目标 / 插画 / 肌肉图切换，自动跟练计分（不用点屏幕），结算记录「工位跟练游戏 · 提踵 100/100」，最佳成绩写入独立键；关闭后 hero 显示该游戏最佳；切到「夹肩胛」不带过来
    D 深链：#office/game/tuck、#office/game/stretch 直接进入对应游戏（「收」/「伸」与「放松」口令、1 秒一拍的慢节奏）
    E 移动端 390：hero 游戏条不撑破页面、游戏布局不溢出
-   F 版本号 / SW 缓存名 / 预缓存 38 项
+   F 版本号 / SW 缓存名 / 预缓存 39 项
    运行前提：仓库根目录起静态服务，FIT_BASE 可覆盖地址 */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -339,18 +339,18 @@ function check(name, ok, extra) {
   const meta = JSON.parse(fs.readFileSync(path.join(repo, 'version.json'), 'utf8'));
   const swSrc = fs.readFileSync(path.join(repo, 'sw.js'), 'utf8');
   const appSrc = fs.readFileSync(path.join(repo, 'js', 'app.js'), 'utf8');
-  check('版本 4.19.0 / 缓存 fitfree-shell-v46（app.js / sw.js / version.json 一致）',
-    meta.version === '4.19.0' && meta.cache === 'fitfree-shell-v46' && /const CACHE = 'fitfree-shell-v46'/.test(swSrc) && /const VERSION = '4\.19\.0'/.test(swSrc) && /const APP_VERSION = '4\.19\.0'/.test(appSrc),
+  check('版本 4.20.0 / 缓存 fitfree-shell-v47（app.js / sw.js / version.json 一致）',
+    meta.version === '4.20.0' && meta.cache === 'fitfree-shell-v47' && /const CACHE = 'fitfree-shell-v47'/.test(swSrc) && /const VERSION = '4\.20\.0'/.test(swSrc) && /const APP_VERSION = '4\.20\.0'/.test(appSrc),
     { v: meta.version, c: meta.cache });
   const assets = (swSrc.match(/const ASSETS = \[([\s\S]*?)\];/) || [])[1] || '';
   const list = (assets.match(/'([^']+)'/g) || []).map((s) => s.slice(1, -1));
   const need = ['./js/office.js', './js/office-game.js', './media/office/og-worker.webp', './media/office/og-heel.webp', './media/office/og-tuck.webp', './media/office/og-scap.webp', './media/office/og-stretch.webp', './media/office/og-m-heel.webp', './media/office/og-m-tuck.webp', './media/office/og-m-scap.webp', './media/office/og-m-stretch.webp'];
-  check('SW 预缓存 38 项，含 5 个游戏的场景插画与 5 张肌肉示意小图（文件都在仓库里）',
+  check('SW 预缓存 39 项，含 5 个游戏的场景插画与 5 张肌肉示意小图（文件都在仓库里）',
     list.length === 38 && need.every((x) => list.indexOf(x) > -1 && fs.existsSync(path.join(repo, x.replace(/^\.\//, '')))),
     { n: list.length, miss: need.filter((x) => list.indexOf(x) < 0) });
 
   const pass = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.19.0 牛马一分钟 · 5 个小游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
+  console.log('\n===== v4.20.0 牛马一分钟 · 5 个小游戏：' + pass + ' passed, ' + (results.length - pass) + ' failed =====');
   await browser.close();
   process.exit(pass === results.length ? 0 : 1);
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

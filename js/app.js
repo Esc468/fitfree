@@ -119,7 +119,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.19.0';
+  const APP_VERSION = '4.20.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -2594,6 +2594,29 @@
       '</div></div>';
   }
 
+  /* ================= 人物动态讲解方案（v4.20.0 · js/presenter.js → FitPresenter） ================= */
+  function presenterCardHTML() {
+    return '<div class="card pr-card"><div class="pr-hl"><span class="pr-hl-ico">' + icon('sparkle') + '</span>' +
+      '<div><b>人物动态讲解方案</b><p>5 套可交互演示：镜面小骨教练 / 剪影节拍带练 / 双影对比纠错 / 分镜运镜教学 / 口令驱动教练带练。看动作节奏、姿态变化、镜头衔接与计次反馈，覆盖体感反馈与教练跟练。</p></div></div>' +
+      '<button class="btn btn-primary btn-sm" data-action="nav" data-view="presenter">' + icon('play') + '打开动态讲解方案</button></div>';
+  }
+  function viewPresenter() {
+    return topbar({
+      eyebrow: '动态讲解 · 五套方案',
+      title: '看角色怎么动，就懂动作怎么做',
+      sub: '五套方案分别对应体感反馈与教练跟练：真实关键帧动画、镜头衔接、逐字讲解与计次反馈。每套的分镜表（时长 / 姿态 / 口令 / 镜头 / 转场）就在舞台右侧',
+      right: '<span class="pill accent">' + icon('sparkle') + '5 套方案</span>'
+    }) + '<div class="presenter-root" id="presenter-root"></div>' +
+      '<div class="pr-foot-note">' + icon('shield') + '角色由姿态参数 + 正向运动学生成，插值在角度空间进行、骨骼等长；镜头切换遵守 30° 原则与端点帧衔接，不做 2D 拉伸。</div>';
+  }
+  function mountPresenter(v) {
+    var root = v.querySelector('#presenter-root');
+    if (!root || !window.FitPresenter) return;
+    window.FitPresenter.mount(root, presenterScheme);
+    var cur = window.FitPresenter.state();
+    if (cur) presenterScheme = cur.scheme;
+  }
+
   function viewMotion() {
     const games = motionGames();
     const mode = state.motionMode || 'camera';
@@ -2629,6 +2652,7 @@
     }) + '<div class="motion-root" id="motion-root" data-mode="' + mode + '">' +
       '<div class="motion-stage-card">' +
       '<div class="motion-toolbar"><div class="motion-modes"><span class="mt-label">体感方式</span>' + modeBtns + '</div>' +
+      '<button type="button" class="btn btn-ghost btn-sm pr-entry" data-action="nav" data-view="presenter">' + icon('sparkle') + '动态讲解方案 · 5 套</button>' +
       '<div class="motion-priv">' + icon('shield') + '<span>画面只在本地处理，不上传</span></div></div>' +
       camWarn + proxHint +
       '<div class="motion-stage">' +
@@ -4299,6 +4323,7 @@
       '<div class="goal-box"><span class="gb-label">每周目标</span><div class="chips">' + goalChips + '</div></div></div>' +
       installCardHTML() +
       hapticsCardHTML() +
+      presenterCardHTML() +
       sfxCardHTML() +
       themeCardHTML() +
       castCardHTML() +
@@ -5790,6 +5815,7 @@
       '<div style="margin:9px 0 11px;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:var(--accent);border-radius:99px"></i></div>' +
       (wk >= goal ? '本周目标已达成，保持这份节奏。' : '坚持比强度更重要：每周 3 次、每次 20 分钟，胜过偶尔一次练到趴下。') + '</div>';
   }
+  let presenterScheme = 'mirror';
   function renderTabbar() {
     const el = $('#tabbar');
     if (!el) return;
@@ -5802,12 +5828,14 @@
     if (!v) return;
     stopMirror(true);
     if (window.FitAnim) window.FitAnim.destroyIn(v);
+    if (state.view !== 'presenter' && window.FitPresenter) window.FitPresenter.destroy();
     if (state.view === 'tv') v.innerHTML = viewTv();
     else if (state.view === 'home') v.innerHTML = viewHome();
     else if (state.view === 'body') v.innerHTML = viewBody();
     else if (state.view === 'plans') v.innerHTML = viewPlans();
     else if (state.view === 'combo') v.innerHTML = viewCombo();
     else if (state.view === 'motion') v.innerHTML = viewMotion();
+    else if (state.view === 'presenter') v.innerHTML = viewPresenter();
     else if (state.view === 'warm') v.innerHTML = viewWarm();
     else if (state.view === 'office') v.innerHTML = viewOffice();
     else if (state.view === 'posture') v.innerHTML = viewPosture();
@@ -5818,6 +5846,7 @@
     if (state.view === 'knowledge' && state.kTab === 'calc') updateCalc();
     mountDemos(v);
     if (state.view === 'motion') mountMotion();
+    if (state.view === 'presenter') mountPresenter(v);
     renderUpdateBar();
   }
   function renderAll() {
@@ -5830,7 +5859,7 @@
   /* 应用内返回栈：左缘右滑返回时按访问顺序回退（相邻同一页不重复压栈，最多 40 步） */
   const BACK = { stack: [], busy: false };
   function nav(view, sub) {
-    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office' && view !== 'posture' && view !== 'coach' && view !== 'relax') view = 'home';
+    if (!NAV.filter((n) => n.key === view).length && view !== 'combo' && view !== 'warm' && view !== 'office' && view !== 'posture' && view !== 'coach' && view !== 'relax' && view !== 'presenter') view = 'home';
     if (!BACK.busy) {
       const nextSub = (view === 'home' && sub === 'train') ? 'train' : '';
       if (view === 'home' && !nextSub) {
@@ -8299,6 +8328,9 @@
       ok = true;
     }
     else if (v === 'cast') { state.modal = { kind: 'cast' }; return true; }
+    else if (v === 'presenter') { state.view = 'presenter'; state.homeSub = ''; state.sheetStack = [];
+      if (arg && window.FitPresenter && window.FitPresenter.SCHEMES.some(function (x) { return x.id === arg; })) presenterScheme = arg;
+      ok = true; }
     else if (v === 'home' || v === 'plans' || v === 'me' || v === 'combo' || v === 'motion') { state.view = v; state.homeSub = ''; state.sheetStack = []; if (v === 'combo') state.comboTab = arg === 'ai' ? 'ai' : 'pack'; ok = true; }
     else if (v === 'office') {
       state.view = 'office'; state.homeSub = ''; state.sheetStack = [];

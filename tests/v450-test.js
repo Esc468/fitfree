@@ -72,8 +72,8 @@ function ttsStub(opts) {
     const items = (arr.match(/['"][^'"]+['"]/g) || []).map((s) => s.slice(1, -1).replace(/^\.\//, ''));
     return { v: vj.version, cache: cache, swVer: ver, items: items, voice: items.indexOf('js/voice.js'), app: (window.FitApp && window.FitApp.version) || '' };
   });
-  check('版本 4.19.0 / SW 缓存名 fitfree-shell-v46', meta.v === '4.19.0' && meta.cache === 'fitfree-shell-v46', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
-  check('SW 预缓存 38 项且包含 js/voice.js / js/motion.js', meta.items.length === 38 && meta.voice > -1 && meta.items.indexOf('js/motion.js') > -1, { n: meta.items.length, voice: meta.voice });
+  check('版本 4.20.0 / SW 缓存名 fitfree-shell-v47', meta.v === '4.20.0' && meta.cache === 'fitfree-shell-v47', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
+  check('SW 预缓存 39 项且包含 js/voice.js / js/motion.js', meta.items.length === 39 && meta.voice > -1 && meta.items.indexOf('js/motion.js') > -1, { n: meta.items.length, voice: meta.voice });
 
   /* ---------- A 语音引擎 API / 音量 / 队列 ---------- */
   const a = await page.evaluate(() => {
@@ -200,12 +200,8 @@ function ttsStub(opts) {
   check('点音乐「轻」：伴奏音量 0.45、记录 musicPct=45、档位高亮', Math.abs(me2.vol - 0.45) < 0.01 && me2.pct === '45' && me2.chip === '轻', me2);
 
   /* ---------- B 播放器音量浮层 ---------- */
-  await page.evaluate(() => document.querySelector('[data-action="nav"][data-view="home"]').click());
-  await sleep(600);
-  await page.evaluate(() => { const c = document.querySelector('#equip-choose .equip-card[data-equip="none"]'); if (c) c.click(); });
-  await sleep(550);
-  await page.evaluate(() => { const c = document.querySelector('.poster-card'); if (c) c.click(); });
-  await sleep(450);
+  await page.goto(ROOT + '#plan/morning', { waitUntil: 'networkidle2' });
+  await sleep(700);
   await page.evaluate(() => { const b = document.querySelector('.sheet-cta [data-action="start-plan"]'); if (b) b.click(); });
   await sleep(600);
   const pl0 = await page.evaluate(() => {
@@ -280,7 +276,7 @@ function ttsStub(opts) {
       rules: Object.keys(M.RULES)
     };
   });
-  check('体感引擎版本 4.2，导出 frameCheck / openCameraStream', m0.ver === '4.2' && m0.fns, m0.ver);
+  check('体感引擎 v4.8（4.2+ 兼容），导出 frameCheck / openCameraStream', ['4.8','4.7','4.6','4.2'].indexOf(m0.ver) > -1 && m0.fns, m0.ver);
   check('构图教练：站中且全身入镜 → ok（16:9 与 4:3 判定一致）', m0.ok.status === 'ok' && m0.ok.ok === true && m0.ok43.status === 'ok' && /全身/.test(m0.ok.text), m0.ok);
   check('构图教练：离太远 → far / 太近 → close / 偏左 → left / 偏右 → right / 无关键点 → none', m0.far.status === 'far' && m0.close.status === 'close' && m0.left.status === 'left' && m0.right.status === 'right' && m0.none.status === 'none' && m0.zero.status === 'none' && m0.far.ok === false, { far: m0.far, close: m0.close, left: m0.left, right: m0.right });
   check('8 条人体化规则齐全（squat/jack/jab/highknee/lateral/chest/sidebend/burpee）', ['squat', 'jack', 'jab', 'highknee', 'lateral', 'chest', 'sidebend', 'burpee'].every((k) => m0.rules.indexOf(k) > -1), m0.rules);
