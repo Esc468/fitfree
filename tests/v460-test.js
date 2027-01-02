@@ -1,4 +1,4 @@
-/* v4.20.0 角色示范人体工学 + 靠近感应（远近远自动计次）+ 俯卧撑 端到端验证：
+/* v4.21.0 角色示范人体工学 + 靠近感应（远近远自动计次）+ 俯卧撑 端到端验证：
    A 引擎：9 个项目 / 俯卧撑规则 / 9 套 demoPose 人体工学检查 / 俯卧撑专用构图教练
    B PROXIMITY 纯逻辑：远近远计次 / 抖动防误计 / 校准提示
    C 页面：4 种方式 / 9 张项目卡 / 靠近感应引导与进度条 / 重新校准 / 结算文案 / 旧存档迁移
@@ -110,8 +110,8 @@ function check(name, ok, extra) {
     out.proxCue = P.step(0.5, st3, 100).cue;
     return out;
   });
-  check('A 体感引擎 v4.8：14 个项目（新增 4 款轻健身）、俯卧撑与深蹲支持靠近感应',
-    eng.version === '4.8' && eng.games.length === 14 && eng.games[9] === 'freeze|定住！木头人舞|freeze' && eng.games[8] === 'pushup|俯卧撑挑战|pushup' && eng.games[10] === 'reach|伸懒腰伸展|reach' && eng.games[11] === 'balance|金鸡独立|balance' && eng.games[12] === 'swing|原地摆臂|swing' && eng.games[13] === 'sway|节拍摇摆|sway' && eng.proxFlags.join(',') === 'squat,pushup', eng.proxFlags);
+  check('A 体感引擎 v4.9：14 个项目（新增 4 款轻健身）、俯卧撑与深蹲支持靠近感应',
+    eng.version === '4.9' && eng.games.length === 14 && eng.games[9] === 'freeze|定住！木头人舞|freeze' && eng.games[8] === 'pushup|俯卧撑挑战|pushup' && eng.games[10] === 'reach|伸懒腰伸展|reach' && eng.games[11] === 'balance|金鸡独立|balance' && eng.games[12] === 'swing|原地摆臂|swing' && eng.games[13] === 'sway|节拍摇摆|sway' && eng.proxFlags.join(',') === 'squat,pushup', eng.proxFlags);
   check('A 12 个动作规则扫频全部计 3 次、0 丢失（俯卧撑全完美）',
     Object.keys(eng.sweeps).length === 12 && Object.values(eng.sweeps).every(s => s.count === 3 && s.lost === 0) && eng.sweeps.pushup.perfect === 3, eng.sweeps.pushup);
   check('A 全动作 demoPose 人体工学：17 点合法、脚不穿地、躯干与肩宽比例正常', eng.poseOk, eng.poseIssues.slice(0, 4));
@@ -135,9 +135,9 @@ function check(name, ok, extra) {
     sub: (document.querySelector('.topbar p') || {}).textContent || '',
     version: (document.querySelector('.foot-note') || {}).textContent || ''
   }));
-  check('C 体感方式 4 种（节奏点按已替换为靠近感应）、14 张项目卡、版本号 4.20.0',
+  check('C 体感方式 4 种（节奏点按已替换为靠近感应）、14 张项目卡、版本号 4.21.0',
     ui.modes.join('|') === 'camera:摄像头骨骼|sensor:手机体感|proximity:靠近感应|demo:角色示范' &&
-    ui.cards.length === 14 && ui.cards[9] === 'freeze' && ui.cards[8] === 'pushup' && ui.cards[13] === 'sway' && /4\.20\.0/.test(ui.version), ui.modes);
+    ui.cards.length === 14 && ui.cards[9] === 'freeze' && ui.cards[8] === 'pushup' && ui.cards[13] === 'sway' && /4\.21\.0/.test(ui.version), ui.modes);
 
   await page.evaluate(() => { document.querySelector('.motion-mode[data-val="proximity"]').click(); });
   await sleep(400);
@@ -309,6 +309,6 @@ function check(name, ok, extra) {
   check('E 全程 0 控制台错误 / 未捕获异常', realErrs.length === 0, realErrs.slice(0, 3));
   await browser.close();
   const passed = results.filter(r => r.ok).length;
-  console.log('\nv4.20.0 体感与角色示范验证：' + passed + '/' + results.length);
+  console.log('\nv4.21.0 体感与角色示范验证：' + passed + '/' + results.length);
   process.exit(passed === results.length ? 0 : 1);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

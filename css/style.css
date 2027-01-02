@@ -5318,3 +5318,68 @@ html[data-clarity="1"] .pr-row, html[data-clarity="1"] .pr-hud, html[data-clarit
   .pr-arrows button { width: 46px; height: 46px; font-size: 26px; }
   .pr-entry { width: 100%; }
 }
+
+/* ===== v4.21.0 体感页精简：5 套动态讲解方案直达 / 角色方案切换 / 项目筛选 / 紧凑卡 ===== */
+.mo-presenter { margin: 0 0 14px; padding: 14px 16px; border-radius: var(--r-lg); border: 1px solid rgba(var(--accent-2-rgb), .22); background: linear-gradient(135deg, rgba(var(--accent-2-rgb), .09), var(--surface) 62%); }
+.mop-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.mop-head b { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; }
+.mop-head b svg { width: 17px; height: 17px; color: var(--accent-2-bright); }
+.mop-head span { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.mop-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.mop-chip { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; text-align: left; transition: transform .16s, border-color .16s, background .16s; }
+.mop-chip:hover { transform: translateY(-2px); border-color: rgba(var(--accent-rgb), .5); background: var(--accent-soft); }
+.mop-chip em { font-style: normal; flex: 0 0 22px; height: 22px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 11.5px; color: var(--accent-ink); background: var(--accent); }
+.mop-chip span, .mop-chip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mop-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 11px; }
+.fig-switch { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fig-switch > span { font-size: 11.5px; color: var(--muted); margin-right: 2px; }
+.fig-switch button { border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface-3); color: var(--muted); font-size: 11.5px; padding: 6px 12px; cursor: pointer; transition: color .16s, background .16s, border-color .16s; }
+.fig-switch button:hover { color: var(--text); border-color: rgba(var(--accent-rgb), .4); }
+.fig-switch button.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.mop-note { margin: 9px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--dim); }
+.motion-filter { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: 10px 0 12px; }
+.mf-label { font-size: 11.5px; color: var(--muted); margin-right: 2px; }
+.mf-chip, .mf-more { border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--muted); font-size: 12px; padding: 6px 14px; cursor: pointer; transition: color .16s, background .16s, border-color .16s; }
+.mf-chip:hover, .mf-more:hover { color: var(--text); border-color: rgba(var(--accent-rgb), .45); }
+.mf-chip.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.mf-more { margin-left: auto; font-size: 11.5px; }
+.mf-more.on { color: var(--accent); border-color: rgba(var(--accent-rgb), .45); }
+.mn-toggle { display: inline-block; margin: 0 0 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface-3); color: var(--muted); font-size: 11.5px; cursor: pointer; }
+.mn-toggle:hover { color: var(--accent); }
+.motion-note p { max-height: 0; overflow: hidden; transition: max-height .26s ease; }
+.motion-note.open p { max-height: 1200px; }
+/* 项目筛选：靠 data-* 属性隐藏，DOM 保持完整，随时可切回「全部 14」 */
+.motion-root[data-filter="normal"] .motion-card[data-filter="light"],
+.motion-root[data-filter="light"] .motion-card[data-filter="normal"],
+.motion-root[data-filter="prox"] .motion-card[data-prox="0"] { display: none; }
+/* 紧凑卡：一屏扫到更多项目，名字 / 目标 / 最佳 / 开始按钮始终可见 */
+.motion-root[data-compact="1"] .motion-grid { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 9px; }
+.motion-root[data-compact="1"] .motion-card { padding: 11px 13px; gap: 7px; }
+.motion-root[data-compact="1"] .mc-head { gap: 8px; }
+.motion-root[data-compact="1"] .mc-glyph { width: 34px; height: 34px; flex-basis: 34px; }
+.motion-root[data-compact="1"] .mc-glyph svg { width: 18px; height: 18px; }
+.motion-root[data-compact="1"] .mc-title b { font-size: 14px; }
+.motion-root[data-compact="1"] .mc-desc,
+.motion-root[data-compact="1"] .mc-tips,
+.motion-root[data-compact="1"] .mc-foot .mc-rule { display: none; }
+.motion-root[data-compact="1"] .mc-foot { margin-top: 0; padding-top: 0; justify-content: flex-end; }
+.motion-root[data-compact="1"] .mc-foot .btn { padding: 6px 12px; }
+/* 舞台卡与说明区收紧 */
+.motion-root[data-compact="1"] .motion-stage-card { padding: 13px 15px; }
+.motion-root[data-compact="1"] .motion-sec-head { margin-top: 12px; }
+html[data-tv="1"] .mop-head b { font-size: 19px; }
+html[data-tv="1"] .mop-chip, html[data-clarity="1"] .mop-chip { font-size: 15px; }
+html[data-clarity="1"] .mop-head span, html[data-clarity="1"] .mop-note, html[data-clarity="1"] .mf-chip { font-size: 14px; }
+@media (max-width: 1100px) { .mop-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .mo-presenter { padding: 12px; }
+  .mop-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mop-head span { font-size: 11.5px; }
+  .mop-foot { align-items: flex-start; }
+  .mop-foot > .btn { width: 100%; }
+  .motion-filter { gap: 6px; }
+  .mf-chip, .mf-more { font-size: 11px; padding: 6px 11px; }
+  .mf-more { margin-left: 0; }
+  .motion-root[data-compact="1"] .motion-grid { grid-template-columns: 1fr; }
+  .fig-switch button { padding: 5px 10px; font-size: 11px; }
+}

@@ -1,7 +1,7 @@
-/* v4.20.0 新体感小游戏「定住！木头人舞」端到端验证：
+/* v4.21.0 新体感小游戏「定住！木头人舞」端到端验证：
    A 引擎：10 个项目 / FREEZE 4 套造型 / demoPose 人体工学与方向达标
    B FREEZE 纯逻辑：定住计次 / 晃动判失手 / 方向不足不计 / 连击清零
-   C 页面：10 张项目卡 / 左右箭头与定住规则文案 / 版本号 4.20.0
+   C 页面：10 张项目卡 / 左右箭头与定住规则文案 / 版本号 4.21.0
    D 模式流程：角色示范自动定住 / 摄像头注入完美造型定住 / 手机体感倾斜保持定住
    E 移动端 390px 无横向溢出、截图、0 控制台错误
    运行前提：仓库根目录起静态服务，FIT_BASE 指向 index.html */
@@ -56,8 +56,8 @@ function check(name, ok, extra) {
       feetOnGround: poses.every(p => Math.abs(p[15].y - 0.925) < 0.02 && Math.abs(p[16].y - 0.925) < 0.02)
     };
   });
-  check('A 体感引擎 v4.8：14 个项目（含定住！木头人舞与 4 款轻健身），14 条规则',
-    eng.version === '4.8' && eng.games.length === 14 && eng.rules === 14 && eng.games[9] === 'freeze|定住！木头人舞|freeze' && eng.games[13] === 'sway|节拍摇摆|sway',
+  check('A 体感引擎 v4.9：14 个项目（含定住！木头人舞与 4 款轻健身），14 条规则',
+    eng.version === '4.9' && eng.games.length === 14 && eng.rules === 14 && eng.games[9] === 'freeze|定住！木头人舞|freeze' && eng.games[13] === 'sway|节拍摇摆|sway',
     { v: eng.version, n: eng.games.length, last: eng.games[13] });
   check('A FREEZE 4 套造型：左右双臂高举 / 左右单手过顶，方向交替',
     eng.poses.length === 4 && eng.poses.map(p => p.dir).join(',') === '-1,1,-1,1' &&
@@ -110,12 +110,12 @@ function check(name, ok, extra) {
     freezeRule: (document.querySelector('.motion-card[data-motion="freeze"] .mc-rule') || {}).textContent || '',
     freezeDesc: (document.querySelector('.motion-card[data-motion="freeze"] .mc-desc') || {}).textContent || '',
     modes: Array.from(document.querySelectorAll('.motion-mode')).map(b => b.dataset.val),
-    version: window.__APP_VERSION || (document.body.textContent.match(/4\.20\.0/) || [])[0] || '',
+    version: window.__APP_VERSION || (document.body.textContent.match(/4\.21\.0/) || [])[0] || '',
     hasFreezeTitle: !!window.FitMotion.gameById('freeze')
   }));
-  check('C 体感页 14 张项目卡（含定住！木头人舞与 4 款轻健身）、4 种体感方式、版本 4.20.0',
+  check('C 体感页 14 张项目卡（含定住！木头人舞与 4 款轻健身）、4 种体感方式、版本 4.21.0',
     ui.cards.length === 14 && ui.cards[9] === 'freeze' && ui.cards[13] === 'sway' && ui.modes.join(',') === 'camera,sensor,proximity,demo' &&
-    /4\.20\.0/.test(ui.version || '') ,
+    /4\.21\.0/.test(ui.version || '') ,
     { n: ui.cards.length, last: ui.cards[9], modes: ui.modes, ver: ui.version });
   check('C 新项目卡写明左右箭头摆造型与定住规则',
     /摆造型/.test(ui.freezeRule) && /定住/.test(ui.freezeRule) && /箭头/.test(ui.freezeDesc),
@@ -217,6 +217,6 @@ function check(name, ok, extra) {
   check('E 全程 0 控制台错误 / 未捕获异常', realErrs.length === 0, realErrs.slice(0, 3));
   await browser.close();
   const passed = results.filter(r => r.ok).length;
-  console.log('\nv4.20.0 定住！木头人舞验证：' + passed + '/' + results.length);
+  console.log('\nv4.21.0 定住！木头人舞验证：' + passed + '/' + results.length);
   process.exit(passed === results.length ? 0 : 1);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

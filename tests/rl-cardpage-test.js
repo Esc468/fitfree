@@ -1,9 +1,9 @@
-/* v4.20.0 拉伸卡片页 + 拉伸详情弹层 端到端验证：
+/* v4.21.0 拉伸卡片页 + 拉伸详情弹层 端到端验证：
    A 数据：FitStudio.relaxAll('stretch') 20 个拉伸 / relaxAll() 27 项，带部位信息
    B 桌面 1280 #relax：20 张可点击卡片（01–20 编号 + 部位 + 时长 + 看步骤），点开详情弹层（步骤 / 提示 / 感觉 / 看示范 / 跟练这一步）
    C 弹层联动：看示范 → 叠开动作详情 → 返回；跟练这一步 → 关弹层进播放器；部位卡片（含按摩）也可点开
    D 移动端 390：卡片页两列、无横向溢出、弹层按钮都在屏内
-   E 版本 4.20.0 / fitfree-shell-v47 + 0 报错
+   E 版本 4.21.0 / fitfree-shell-v48 + 0 报错
    运行前提：仓库根目录起静态服务（127.0.0.1:8089） */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -253,9 +253,9 @@ const STRETCH_ORDER = ['颈部侧屈拉伸', '门框扩胸拉伸', '肩后侧跨
     return { meta, appVer: mm ? mm[1] : '' };
   });
   const swSrc = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  check('版本 4.20.0 / 缓存 fitfree-shell-v47；更新说明 4 条、含 20 个拉伸卡片页与顶部更新胶囊',
-    ver.meta.version === '4.20.0' && ver.meta.cache === 'fitfree-shell-v47' && ver.appVer === '4.20.0' &&
-    /const CACHE = 'fitfree-shell-v47'/.test(swSrc) && /const VERSION = '4\.20\.0'/.test(swSrc) &&
+  check('版本 4.21.0 / 缓存 fitfree-shell-v48；更新说明 4 条、含 20 个拉伸卡片页与顶部更新胶囊',
+    ver.meta.version === '4.21.0' && ver.meta.cache === 'fitfree-shell-v48' && ver.appVer === '4.21.0' &&
+    /const CACHE = 'fitfree-shell-v48'/.test(swSrc) && /const VERSION = '4\.21\.0'/.test(swSrc) &&
     Array.isArray(ver.meta.notes) && ver.meta.notes.length === 4 && /20 个拉伸/.test(ver.meta.notes.join(' ')) && /卡片/.test(ver.meta.notes.join(' ')) && /更新/.test(ver.meta.notes[0]) && /胶囊/.test(ver.meta.notes[0]),
     { v: ver.meta.version, c: ver.meta.cache, appVer: ver.appVer, note: (ver.meta.notes || [])[0].slice(0, 36) });
 
@@ -264,6 +264,6 @@ const STRETCH_ORDER = ['颈部侧屈拉伸', '门框扩胸拉伸', '肩后侧跨
 
   await browser.close();
   const passed = results.filter((r) => r.ok).length;
-  console.log('\n===== v4.20.0 拉伸卡片页 + 详情弹层：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
+  console.log('\n===== v4.21.0 拉伸卡片页 + 详情弹层：' + passed + ' 通过 / ' + (results.length - passed) + ' 失败 =====');
   process.exit(passed === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });

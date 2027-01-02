@@ -1,8 +1,9 @@
 /* ============================================================
-   自在练 FitFree · 体感健身引擎（v4.8）
+   自在练 FitFree · 体感健身引擎（v4.9）
    - FitMotion.GAMES      体感项目：深蹲 / 开合跳 / 拳击快打 / 高抬腿 / 侧平举 /
                           扩胸开合 / 侧腰拉伸 / 波比跳挑战 / 俯卧撑挑战 / 定住！木头人舞 /
                           伸懒腰伸展 / 金鸡独立 / 原地摆臂 / 节拍摇摆（共 14 个，后 4 个为轻健身系列）
+   - FitMotion.FIGURE_STYLES 角色方案：讲解骨架（当前，与动态讲解方案同款）/ Q 版小骷髅（备用，可切回）
    - FitMotion.createMirror 动态指导图「体感跟练」：摄像头骨骼实时驱动角色镜像（不计数）
    - FitMotion.Rules      纯逻辑动作判定：COCO-17 关键点 → 次数 / 质量 / 提示
    - FitMotion.FREEZE     定住！木头人舞：看左右箭头摆造型，定住倒计时内保持方向达标且不晃动算 1 次
@@ -1082,10 +1083,97 @@
     return { w: w, h: h, dpr: dpr };
   }
 
+  /* ---------- v4.9 角色方案：讲解骨架（当前）/ Q 版小骷髅（备用） ----------
+     讲解骨架沿用「人物动态讲解方案」(js/presenter.js) 的视觉语言：等长骨节 + 发光关节点 +
+     简洁圆头 + 重心垂线，由同一组 COCO-17 关键点驱动，角度空间插值、不做 2D 拉伸；
+     原 Q 版小骷髅完整保留为 classic 备用方案，随时可切回。 */
+  var FIG_STYLE = 'guide';
+  var FIGURE_STYLES = [
+    { key: 'guide', name: '讲解骨架', desc: '动态讲解方案同款等长骨架 · 当前使用' },
+    { key: 'classic', name: 'Q 版骷髅', desc: '骨节火柴人 · 备用方案' }
+  ];
+  function setFigureStyle(k) { if (k === 'guide' || k === 'classic') FIG_STYLE = k; return FIG_STYLE; }
+  function figureStyle() { return FIG_STYLE; }
+
+  function drawGuideFigure(ctx, W, H, pose, colors, o) {
+    o = o || {};
+    var padX = W * 0.15, padTop = o.top !== undefined ? o.top : H * 0.07, padBot = o.bot !== undefined ? o.bot : H * 0.05;
+    function X(p) { return padX + p.x * (W - padX * 2); }
+    function Y(p) { return padTop + p.y * (H - padTop - padBot); }
+    function P(i) { var k = pose && pose[i]; return k && (k.score === undefined || k.score >= 0.2) ? k : null; }
+    var scale = Math.min(W, H * 1.4);
+    var C = colors || { accent: '#c9ff3d', accent2: '#8ff0ff' };
+    var alpha = o.alpha === undefined ? 1 : o.alpha;
+    var ghost = !!o.ghost;
+    var w = Math.max(2.6, scale * 0.026);
+    function line(pts, col, lw, a) {
+      if (pts.length < 2) return;
+      ctx.save();
+      ctx.globalAlpha = alpha * (a === undefined ? 1 : a);
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (ghost) ctx.setLineDash([6, 7]);
+      else { ctx.shadowColor = hexA(C.accent2, .32); ctx.shadowBlur = scale * .022; }
+      ctx.beginPath(); ctx.moveTo(X(pts[0]), Y(pts[0]));
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(X(pts[i]), Y(pts[i]));
+      ctx.stroke(); ctx.restore();
+    }
+    function joint(p, r, col) {
+      if (!p) return;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(X(p), Y(p), r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    var near = ghost ? 'rgba(255,255,255,.20)' : C.accent;
+    var far = ghost ? 'rgba(255,255,255,.13)' : C.accent2;
+    var jc = ghost ? 'rgba(255,255,255,.26)' : C.accent2;
+    var sL = P(5), sR = P(6), eL = P(7), eR = P(8), wL = P(9), wR = P(10);
+    var hL = P(11), hR = P(12), kL = P(13), kR = P(14), aL = P(15), aR = P(16);
+    var nose = P(0);
+    var sh = (sL && sR) ? { x: (sL.x + sR.x) / 2, y: (sL.y + sR.y) / 2 } : null;
+    var hp = (hL && hR) ? { x: (hL.x + hR.x) / 2, y: (hL.y + hR.y) / 2 } : null;
+
+    /* 重心垂线：髋中点竖直落到支撑面，与动态讲解方案的重心规则一致 */
+    if (!ghost && hp) {
+      ctx.save(); ctx.globalAlpha = .26; ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = C.accent2; ctx.lineWidth = Math.max(1, scale * .006);
+      ctx.beginPath(); ctx.moveTo(X(hp), Y(hp)); ctx.lineTo(X(hp), H - padBot * .4); ctx.stroke(); ctx.restore();
+    }
+    /* 四段等长骨节：远侧先画（细 / 淡），近侧后画（粗 / 亮） */
+    var limbs = [[sR, eR, wR], [hR, kR, aR], [sL, eL, wL], [hL, kL, aL]];
+    for (var i = 0; i < limbs.length; i++) {
+      var pts = limbs[i].filter(Boolean);
+      if (pts.length < 2) continue;
+      var isNear = i >= 2;
+      line(pts, isNear ? near : far, w * (isNear ? 1 : .82), isNear ? 1 : .68);
+      pts.forEach(function (q) { joint(q, w * (isNear ? .46 : .38), isNear ? jc : far); });
+    }
+    /* 肩桥 / 髋桥 / 脊柱：三段骨架，不做贴图 */
+    if (sL && sR) line([sL, sR], near, w * 1.1, .9);
+    if (hL && hR) line([hL, hR], near, w * 1.1, .9);
+    if (sh && hp) {
+      line([sh, hp], near, w * 1.3, 1);
+      joint(sh, w * .5, jc); joint(hp, w * .5, jc);
+    }
+    /* 脖子 + 简洁圆头（无眼窝 / 下颌，与讲解方案同款） */
+    var head = nose || (P(3) && P(4) ? { x: (P(3).x + P(4).x) / 2, y: (P(3).y + P(4).y) / 2 - 0.02 } : null);
+    if (head) {
+      var hx = X(head), hy = Y(head) - scale * .008;
+      var hr = Math.max(7, scale * .048);
+      if (sh) line([sh, { x: head.x, y: head.y + hr / (H - padTop - padBot) * .55 }], near, w * .85, .9);
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.fillStyle = ghost ? 'rgba(255,255,255,.12)' : C.accent;
+      ctx.strokeStyle = ghost ? 'rgba(255,255,255,.24)' : C.accent2;
+      ctx.lineWidth = Math.max(1.4, w * .34);
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   /* 牛马一分钟同款卡通人物（坐班小哥：深色短发 + 蓝头带 + 白衬衫蓝马甲 + 深色长裤 + 白球鞋）
      直接由 17 个关键点驱动，替换原来的火柴人；体感主舞台与镜像跟练共用 */
   function drawFigure(ctx, W, H, pose, colors, o) {
     o = o || {};
+    /* 角色方案：默认讲解骨架；'classic' / o.style='classic' 走下方 Q 版小骷髅备用方案 */
+    if ((o.style || FIG_STYLE) !== 'classic') { drawGuideFigure(ctx, W, H, pose, colors, o); return; }
     var padX = W * 0.15, padTop = o.top !== undefined ? o.top : H * 0.07, padBot = o.bot !== undefined ? o.bot : H * 0.05;
     function X(p) { return padX + p.x * (W - padX * 2); }
     function Y(p) { return padTop + p.y * (H - padTop - padBot); }
@@ -2452,7 +2540,7 @@
   }
 
   var FitMotion = {
-    version: '4.8',
+    version: '4.9',
     GAMES: GAMES,
     KP: KP,
     RULES: RULES,
@@ -2471,6 +2559,7 @@
     preview: preview,
     capabilities: capabilities,
     ensureModel: ensureModel,
+    setFigureStyle: setFigureStyle, figureStyle: figureStyle, FIGURE_STYLES: FIGURE_STYLES,
     countdown: 3,
     active: null,
     mirror: null

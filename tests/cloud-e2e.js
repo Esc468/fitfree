@@ -1,4 +1,4 @@
-/* 自在练 FitFree v4.20.0 云服务端到端验证（正式发布域名 + 真实邮箱验证码 + 真实大模型） */
+/* 自在练 FitFree v4.21.0 云服务端到端验证（正式发布域名 + 真实邮箱验证码 + 真实大模型） */
 const puppeteer = require('puppeteer-core');
 const https = require('https');
 const fs = require('fs');
@@ -75,7 +75,7 @@ async function uiLogin(page, mb) {
   });
   ok(env.keys.indexOf('getSession') > -1 && env.keys.indexOf('askAI') > -1 && env.keys.indexOf('pushRecords') > -1, '接入层导出 Auth/Database/LLM 能力', env.keys.length);
   ok(Array.isArray(env.models) && env.models.length > 0, '云端模型列表可读（运行时取 model id）', env.models);
-  ok(/v4\.20\.0/.test(env.version), '线上版本为 4.20.0', env.version.trim().slice(0, 60));
+  ok(/v4\.21\.0/.test(env.version), '线上版本为 4.21.0', env.version.trim().slice(0, 60));
 
   /* --- 我的页：云同步卡与登录面板 --- */
   await page.evaluate(() => document.querySelector('[data-action="nav"][data-view="me"]').click());

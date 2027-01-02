@@ -1,5 +1,5 @@
-/* v4.20.0 Q 版小骷髅 · 骨节火柴人动态人物 端到端验证：
-   A 版本 4.20.0 / fitfree-shell-v47 / 更新说明首条写 Q 版小骷髅
+/* v4.21.0 Q 版小骷髅 · 骨节火柴人动态人物 端到端验证：
+   A 版本 4.21.0 / fitfree-shell-v48 / 更新说明首条写 Q 版小骷髅
    B 动作示范 SVG：骷髅头（颅骨 + 眼窝 + 高光 + 鼻 + 牙 + 裂纹）、肋骨 3 根、10 个可动骨节、2 根脚骨，旧的衣服 / 头发 / 五官全部移除
    C 动态：头部随动作摆动、肋骨随躯干转动；站立时骷髅头不被「配重」标签遮挡，且人物在舞台范围内
    D 俯卧撑：骷髅头随身体朝向旋转（非直立）
@@ -43,8 +43,8 @@ function check(name, ok, extra) {
   const swSrc = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
   const meta = await page.evaluate(async () => (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json());
   const mApp = appSrc.match(/const APP_VERSION = '([^']+)'/);
-  check('版本 4.20.0 / 缓存 fitfree-shell-v47（app.js / sw.js / version.json 一致）',
-    meta.version === '4.20.0' && meta.cache === 'fitfree-shell-v47' && /const CACHE = 'fitfree-shell-v47'/.test(swSrc) && /const VERSION = '4\.20\.0'/.test(swSrc) && mApp && mApp[1] === '4.20.0',
+  check('版本 4.21.0 / 缓存 fitfree-shell-v48（app.js / sw.js / version.json 一致）',
+    meta.version === '4.21.0' && meta.cache === 'fitfree-shell-v48' && /const CACHE = 'fitfree-shell-v48'/.test(swSrc) && /const VERSION = '4\.21\.0'/.test(swSrc) && mApp && mApp[1] === '4.21.0',
     { v: meta.version, c: meta.cache, app: mApp && mApp[1] });
 
   /* ============ B 动作示范 SVG 骷髅结构 ============ */
@@ -111,6 +111,9 @@ function check(name, ok, extra) {
   await page.goto(ROOT + '#motion', { waitUntil: 'networkidle2' });
   await sleep(900);
   await page.evaluate(() => { const b = document.querySelector('.motion-mode[data-val="demo"]'); if (b) b.click(); });
+  await sleep(300);
+  /* v4.21 起默认角色为讲解骨架，Q 版小骷髅移入备用方案：本用例显式切回备用方案验证 */
+  await page.evaluate(() => { const b = document.querySelector('.fig-switch button[data-val="classic"]'); if (b) b.click(); else if (window.FitMotion && window.FitMotion.setFigureStyle) window.FitMotion.setFigureStyle('classic'); });
   await sleep(2000);
   const canvasInfo = await page.evaluate(() => {
     const cv = document.getElementById('motion-stage');
@@ -126,7 +129,7 @@ function check(name, ok, extra) {
     }
     return { w: cv.width, h: cv.height, bone, tot };
   });
-  check('体感「角色示范」画布由骨头白小骷髅驱动（采样到骨头白像素）', canvasInfo && canvasInfo.bone > 60, canvasInfo);
+  check('体感「角色示范」切到 Q 版骷髅备用方案后画布仍由骨头白小骷髅驱动（采样到骨头白像素）', canvasInfo && canvasInfo.bone > 60, canvasInfo);
 
   /* ============ F 源码检查 ============ */
   check('源码：anim.js 含 sk-head / fig-ribs / 骷髅牙；motion.js 含 boneLimb / knob / 小骷髅；css 含 v4.13.0 骷髅样式',
@@ -155,7 +158,7 @@ function check(name, ok, extra) {
 
   const pass = results.filter((r) => r.ok).length;
   const fail = results.length - pass;
-  console.log('\n===== v4.20.0 Q 版小骷髅 · 骨节火柴人：' + pass + '/' + results.length + ' 通过（失败 ' + fail + '）=====');
+  console.log('\n===== v4.21.0 Q 版小骷髅 · 骨节火柴人：' + pass + '/' + results.length + ' 通过（失败 ' + fail + '）=====');
   await browser.close();
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('FATAL', e && e.stack || e); process.exit(2); });

@@ -93,7 +93,7 @@ function check(name, ok, extra) {
     out.normReject = M.normalizePose([], 1, 1) === null;
     return out;
   });
-  check('A 体感引擎已加载（v4.8 轻健身 4 款 + 靠近感应 + 俯卧撑 + 定住！）', eng && ['4.8','4.7','4.6','4.2','4.1','4.0'].indexOf(eng.version) > -1, eng && eng.version);
+  check('A 体感引擎已加载（v4.9 轻健身 4 款 + 靠近感应 + 俯卧撑 + 定住！）', eng && ['4.9','4.8','4.7','4.6','4.2','4.1','4.0'].indexOf(eng.version) > -1, eng && eng.version);
   check('A 14 个体感项目齐全（含俯卧撑挑战 / 定住！木头人舞 / 4 款轻健身）', eng.games && eng.games.length === 14
     && eng.games[0].indexOf('squat|深蹲挑战|40|squat') === 0 && eng.games[1].indexOf('jack|开合跳燃脂|40|jack') === 0
     && eng.games[2].indexOf('jab|拳击快打|40|jab') === 0 && eng.games[3].indexOf('highknee|高抬腿冲刺|30|highknee') === 0

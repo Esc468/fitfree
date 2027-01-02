@@ -72,7 +72,7 @@ function ttsStub(opts) {
     const items = (arr.match(/['"][^'"]+['"]/g) || []).map((s) => s.slice(1, -1).replace(/^\.\//, ''));
     return { v: vj.version, cache: cache, swVer: ver, items: items, voice: items.indexOf('js/voice.js'), app: (window.FitApp && window.FitApp.version) || '' };
   });
-  check('版本 4.20.0 / SW 缓存名 fitfree-shell-v47', meta.v === '4.20.0' && meta.cache === 'fitfree-shell-v47', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
+  check('版本 4.21.0 / SW 缓存名 fitfree-shell-v48', meta.v === '4.21.0' && meta.cache === 'fitfree-shell-v48', { v: meta.v, cache: meta.cache, swVer: meta.swVer });
   check('SW 预缓存 39 项且包含 js/voice.js / js/motion.js', meta.items.length === 39 && meta.voice > -1 && meta.items.indexOf('js/motion.js') > -1, { n: meta.items.length, voice: meta.voice });
 
   /* ---------- A 语音引擎 API / 音量 / 队列 ---------- */
@@ -276,7 +276,7 @@ function ttsStub(opts) {
       rules: Object.keys(M.RULES)
     };
   });
-  check('体感引擎 v4.8（4.2+ 兼容），导出 frameCheck / openCameraStream', ['4.8','4.7','4.6','4.2'].indexOf(m0.ver) > -1 && m0.fns, m0.ver);
+  check('体感引擎 v4.8（4.2+ 兼容），导出 frameCheck / openCameraStream', ['4.9','4.8','4.7','4.6','4.2'].indexOf(m0.ver) > -1 && m0.fns, m0.ver);
   check('构图教练：站中且全身入镜 → ok（16:9 与 4:3 判定一致）', m0.ok.status === 'ok' && m0.ok.ok === true && m0.ok43.status === 'ok' && /全身/.test(m0.ok.text), m0.ok);
   check('构图教练：离太远 → far / 太近 → close / 偏左 → left / 偏右 → right / 无关键点 → none', m0.far.status === 'far' && m0.close.status === 'close' && m0.left.status === 'left' && m0.right.status === 'right' && m0.none.status === 'none' && m0.zero.status === 'none' && m0.far.ok === false, { far: m0.far, close: m0.close, left: m0.left, right: m0.right });
   check('8 条人体化规则齐全（squat/jack/jab/highknee/lateral/chest/sidebend/burpee）', ['squat', 'jack', 'jab', 'highknee', 'lateral', 'chest', 'sidebend', 'burpee'].every((k) => m0.rules.indexOf(k) > -1), m0.rules);

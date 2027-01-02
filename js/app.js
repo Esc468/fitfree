@@ -119,7 +119,7 @@
   /* ================= 状态 & 持久化 ================= */
   const STORE_KEY = 'fitfree.v1';
   /* 应用版本：与 version.json 的 version 一致。线上检测到不同版本即可热更新 */
-  const APP_VERSION = '4.20.0';
+  const APP_VERSION = '4.21.0';
   const DEFAULT_USER = { sex: 'f', age: 28, height: 165, weight: 60, activity: 1.375, goal: 'lose' };
   const state = {
     view: 'home',
@@ -186,6 +186,10 @@
     /* 体感健身（v4.6）：体感方式 camera 摄像头骨骼 / sensor 手机体感 / proximity 靠近感应 / demo 角色示范；各项目最佳次数 */
     motionMode: 'camera',
     motionBest: {},
+    /* v4.21：角色方案 guide 讲解骨架（当前）/ classic Q 版骷髅（备用）；体感页筛选与精简不持久化 */
+    figureStyle: 'guide',
+    motionFilter: 'all',
+    motionCompact: true,
     /* v4.1：动态指导图显示方式 anim 原版动态 / motion 体感跟练；体感姿势标准分最佳；排行榜昵称 */
     guideMode: 'anim',
     motionForm: null,
@@ -309,6 +313,7 @@
         state.motionBest = mb;
       }
       if (data.guideMode === 'anim' || data.guideMode === 'motion') state.guideMode = data.guideMode;
+      if (data.figureStyle === 'guide' || data.figureStyle === 'classic') state.figureStyle = data.figureStyle;
       if (data.motionForm && typeof data.motionForm === 'object' && typeof data.motionForm.score === 'number') {
         state.motionForm = { score: Math.max(0, Math.min(100, Math.round(data.motionForm.score))), game: String(data.motionForm.game || ''), gameName: String(data.motionForm.gameName || ''), count: Math.round(Number(data.motionForm.count) || 0), perfect: Math.round(Number(data.motionForm.perfect) || 0), at: Number(data.motionForm.at) || 0 };
       }
@@ -333,7 +338,7 @@
         dietGoal: state.dietGoal, dietMenu: state.dietMenu, dietCat: state.dietCat,
         lectureMode: state.lectureMode, gearFilter: state.gearFilter, equip: state.equip,
         tv: state.tv, combo: state.combo, clarity: !!state.clarity,
-        motionMode: state.motionMode, motionBest: state.motionBest,
+        motionMode: state.motionMode, motionBest: state.motionBest, figureStyle: state.figureStyle,
         guideMode: state.guideMode, motionForm: state.motionForm, nickname: state.nickname,
         warmAreas: state.warmAreas, warmMins: state.warmMins, warmSeed: state.warmSeed,
         officeGame: state.officeGame, postureCase: state.postureCase, coach: state.coach, relaxArea: state.relaxArea
@@ -2523,6 +2528,10 @@
      js/motion.js（window.FitMotion）负责姿态判定、角色镜像渲染与摄像头/传感器采集；
      这里负责入口、方式切换、HUD（得分/剩余/次数/连击）、结算与最佳成绩存档。 */
   const MOTION = { session: null, game: '', result: null };
+  const MOTION_FILTERS = [
+    { key: 'all', name: '全部 14' }, { key: 'normal', name: '常规 10' },
+    { key: 'light', name: '轻健身 4' }, { key: 'prox', name: '靠近感应' }
+  ];
   const MOTION_MODES = [
     { key: 'camera', name: '摄像头骨骼', desc: 'AI 识别 17 个骨骼点，角色实时镜像你的动作' },
     { key: 'sensor', name: '手机体感', desc: '摇动手机计数，不需要摄像头' },
@@ -2617,6 +2626,31 @@
     if (cur) presenterScheme = cur.scheme;
   }
 
+  /* ============ v4.21.0 体感页精简：5 套动态讲解方案直达 + 角色方案切换 + 项目筛选 ============ */
+  function figureSwitchHTML() {
+    return '<div class="fig-switch"><span>角色方案</span>' +
+      '<button type="button" class="' + (state.figureStyle === 'guide' ? 'on' : '') + '" data-action="figure-style" data-val="guide">讲解骨架 · 当前</button>' +
+      '<button type="button" class="' + (state.figureStyle === 'classic' ? 'on' : '') + '" data-action="figure-style" data-val="classic">Q 版骷髅 · 备用</button></div>';
+  }
+  function presenterChipsHTML() {
+    var list = (window.FitPresenter && window.FitPresenter.SCHEMES) ? window.FitPresenter.SCHEMES : [];
+    return '<section class="mo-presenter"><div class="mop-head"><b>' + icon('sparkle') + '动态讲解 · 5 套方案</b>' +
+      '<span>已用新方案展现动态讲解与体感游戏：点一套直接看动作节奏、镜头衔接与口令配合</span></div>' +
+      '<div class="mop-chips">' + list.map(function (x) {
+        return '<button type="button" class="mop-chip" data-action="presenter-go" data-id="' + x.id + '"><em>' + x.key + '</em>' + esc(x.name) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="mop-foot">' + figureSwitchHTML() +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="presenter">全部方案详情 →</button></div>' +
+      '<p class="mop-note">原 Q 版骷髅已移入「备用方案」，随时可切回；当前角色采用动态讲解方案同款等长骨架。</p></section>';
+  }
+  function motionFilterHTML() {
+    return '<div class="motion-filter"><span class="mf-label">快速找</span>' +
+      MOTION_FILTERS.map(function (f) {
+        return '<button type="button" class="mf-chip' + (state.motionFilter === f.key ? ' on' : '') + '" data-action="motion-filter" data-val="' + f.key + '">' + esc(f.name) + '</button>';
+      }).join('') +
+      '<button type="button" class="mf-more' + (state.motionCompact ? '' : ' on') + '" data-action="motion-compact">' + (state.motionCompact ? '展开卡片详情' : '收起卡片详情') + '</button></div>';
+  }
+
   function viewMotion() {
     const games = motionGames();
     const mode = state.motionMode || 'camera';
@@ -2628,7 +2662,7 @@
     const cards = games.map(function (g) {
       const b = best[g.id] || 0;
       const active = (MOTION.game === g.id);
-      return '<article class="motion-card' + (active ? ' on' : '') + (g.light ? ' is-light' : '') + '" data-motion="' + g.id + '">' +
+      return '<article class="motion-card' + (active ? ' on' : '') + (g.light ? ' is-light' : '') + '" data-motion="' + g.id + '" data-prox="' + (g.prox ? '1' : '0') + '" data-filter="' + (g.light ? 'light' : 'normal') + '">' +
         '<div class="mc-head"><span class="mc-glyph">' + icon(g.icon || 'motion') + '</span>' +
         '<div class="mc-title"><b>' + esc(g.name) + (g.light ? '<em class="mc-light">轻健身</em>' : '') + '</b><span>' + g.sec + ' 秒 · ' + esc(g.target) + '</span></div>' +
         (b ? '<span class="mc-best">最佳 ' + b + ' 次</span>' : '<span class="mc-best dim">未挑战</span>') + '</div>' +
@@ -2649,7 +2683,8 @@
       title: '你做动作，屏幕里的角色跟着做',
       sub: '摄像头实时识别骨骼点，把动作映射到屏幕角色：自动计数、判定幅度、连击加分；也支持靠近感应（不用点屏）、手机体感与角色示范，画面只在本地处理',
       right: '<span class="pill hide-sm accent">' + icon('motion') + games.length + ' 个体感项目</span>'
-    }) + '<div class="motion-root" id="motion-root" data-mode="' + mode + '">' +
+    }) + presenterChipsHTML() +
+      '<div class="motion-root" id="motion-root" data-mode="' + mode + '" data-figure="' + state.figureStyle + '" data-filter="' + state.motionFilter + '" data-compact="' + (state.motionCompact ? '1' : '0') + '">' +
       '<div class="motion-stage-card">' +
       '<div class="motion-toolbar"><div class="motion-modes"><span class="mt-label">体感方式</span>' + modeBtns + '</div>' +
       '<button type="button" class="btn btn-ghost btn-sm pr-entry" data-action="nav" data-view="presenter">' + icon('sparkle') + '动态讲解方案 · 5 套</button>' +
@@ -2682,16 +2717,19 @@
       '</div>' +
       lightSectionHTML() +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>体感项目</h2><div class="sec-sub">选一个开始：你做动作，角色同步镜像；带「轻健身」标签的 4 款（伸展 / 平衡 / 摆臂 / 节拍）节奏更慢，久坐间隙随时练；俯卧撑与深蹲还支持靠近自动计次</div></div></div>' +
+      motionFilterHTML() +
       '<div class="motion-grid">' + cards + '</div>' +
       '<div class="motion-sec-head"><div><h2><span class="dot"></span>排行榜</h2><div class="sec-sub">姿势标准分看动作质量，连续训练分看坚持：每次训练都会更新你的名次</div></div></div>' +
       '<div id="rank-wrap">' + rankCardHTML() + '</div>' +
-      '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b><p>摄像头骨骼模式会自动请求 720P 高清镜头，小窗里叠加骨架描点确认「识别到了你」：右上角构图教练实时提示离远 / 离近、往哪边站、光线够不够，俯卧撑会自动切换横向构图与斜地面。判定按人体比例来：角度做了画幅矫正、幅度以肩宽为基准——深蹲到大腿接近水平、俯卧撑屈肘到底且身体成直线、开合跳手臂伸直过头、出拳打直且另一只手护在下巴、高抬腿抬到髋部且另一条腿支撑、侧平举与肩同高，都会拿「完美」；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。<b>靠近感应</b>是专为俯卧撑、蹲起设计的免点屏玩法：手机屏幕朝上放身前地面，只读取画面亮度 / 光线变化判断远近，远 → 近 → 远自动算 1 次，运动中不用碰手机；也支持「重新校准远近」和手机体感、角色示范离线使用。所有画面只在本地处理，摄像头骨骼模式首次需要联网加载约 3–5 MB 识别模型（之后走缓存）。</p></div></div>' +
+      '<div class="card motion-note">' + icon('info') + '<div><b>怎么玩得准</b>' +
+      '<button type="button" class="mn-toggle" data-action="motion-note-toggle">展开玩法说明</button><p>摄像头骨骼模式会自动请求 720P 高清镜头，小窗里叠加骨架描点确认「识别到了你」：右上角构图教练实时提示离远 / 离近、往哪边站、光线够不够，俯卧撑会自动切换横向构图与斜地面。判定按人体比例来：角度做了画幅矫正、幅度以肩宽为基准——深蹲到大腿接近水平、俯卧撑屈肘到底且身体成直线、开合跳手臂伸直过头、出拳打直且另一只手护在下巴、高抬腿抬到髋部且另一条腿支撑、侧平举与肩同高，都会拿「完美」；连续完成 3 / 6 / 12 次提升到 ×1.5 / ×2 / ×3 连击倍率。<b>靠近感应</b>是专为俯卧撑、蹲起设计的免点屏玩法：手机屏幕朝上放身前地面，只读取画面亮度 / 光线变化判断远近，远 → 近 → 远自动算 1 次，运动中不用碰手机；也支持「重新校准远近」和手机体感、角色示范离线使用。所有画面只在本地处理，摄像头骨骼模式首次需要联网加载约 3–5 MB 识别模型（之后走缓存）。</p></div></div>' +
       footNote();
   }
 
   function mountMotion() {
     const canvas = document.getElementById('motion-stage');
     if (!canvas || !window.FitMotion) return;
+    if (window.FitMotion.setFigureStyle) window.FitMotion.setFigureStyle(state.figureStyle);
     if (MOTION.session) return;
     const gid = MOTION.game || (motionGames()[0] && motionGames()[0].id) || 'squat';
     window.FitMotion.preview(canvas, gid);
@@ -7451,6 +7489,47 @@
       case 'warm-start':
         if (window.FitWarm && window.FitWarm.byId(el.dataset.id)) { closeSheet(); beep(880, 0.06); startWarmRoutine(el.dataset.id); }
         break;
+      case 'figure-style': {
+        const fv = el.dataset.val;
+        if (fv !== 'guide' && fv !== 'classic') break;
+        state.figureStyle = fv; saveState();
+        if (window.FitMotion && window.FitMotion.setFigureStyle) window.FitMotion.setFigureStyle(fv);
+        const root = document.getElementById('motion-root'); if (root) root.setAttribute('data-figure', fv);
+        document.querySelectorAll('.fig-switch button').forEach(function (b) { b.classList.toggle('on', b.dataset.val === fv); });
+        if (!MOTION.session) mountMotion();   /* 待机预览是一次性绘制，切角色后立刻重画；训练中由每帧 draw 自动生效、不打断会话 */
+        toast(fv === 'guide' ? '角色方案：讲解骨架（动态讲解方案同款）' : '已切到备用方案：Q 版骷髅');
+        break;
+      }
+      case 'motion-filter': {
+        const fv = el.dataset.val;
+        if (!MOTION_FILTERS.some(function (f) { return f.key === fv; })) break;
+        state.motionFilter = fv;
+        const root = document.getElementById('motion-root'); if (root) root.setAttribute('data-filter', fv);
+        document.querySelectorAll('.motion-filter .mf-chip').forEach(function (b) { b.classList.toggle('on', b.dataset.val === fv); });
+        break;
+      }
+      case 'motion-compact': {
+        state.motionCompact = !state.motionCompact;
+        const root = document.getElementById('motion-root');
+        if (root) root.setAttribute('data-compact', state.motionCompact ? '1' : '0');
+        el.classList.toggle('on', !state.motionCompact);
+        el.textContent = state.motionCompact ? '展开卡片详情' : '收起卡片详情';
+        break;
+      }
+      case 'motion-note-toggle': {
+        const n = document.querySelector('.motion-note');
+        if (n) { n.classList.toggle('open'); el.textContent = n.classList.contains('open') ? '收起玩法说明' : '展开玩法说明'; }
+        break;
+      }
+      case 'presenter-go': {
+        const id = el.dataset.id;
+        if (window.FitPresenter && window.FitPresenter.SCHEMES.some(function (x) { return x.id === id; })) {
+          presenterScheme = id;
+          if (location.hash === '#presenter/' + id) { nav('presenter'); }
+          else location.hash = '#presenter/' + id;
+        }
+        break;
+      }
       case 'motion-mode': {
         const mv = el.dataset.val;
         if (!MOTION_MODES.some(function (m) { return m.key === mv; })) break;

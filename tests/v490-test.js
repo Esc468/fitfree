@@ -46,8 +46,8 @@ function check(name, ok, extra) {
       meta: M.GAMES.filter(g => g.light === true).map(g => ({ id: g.id, name: g.name, sec: g.sec, kcal: g.kcal, icon: g.icon, desc: (g.desc || '').length, tips: (g.tips || []).length, target: g.target || '' }))
     };
   });
-  check('A 体感引擎 v4.8：14 个项目（新增 4 款轻健身）、14 条规则',
-    eng.version === '4.8' && eng.games.length === 14 && eng.rules === 14 &&
+  check('A 体感引擎 v4.9：14 个项目（新增 4 款轻健身）、14 条规则',
+    eng.version === '4.9' && eng.games.length === 14 && eng.rules === 14 &&
     eng.games[10] === 'reach|伸懒腰伸展|reach' && eng.games[11] === 'balance|金鸡独立|balance' &&
     eng.games[12] === 'swing|原地摆臂|swing' && eng.games[13] === 'sway|节拍摇摆|sway', eng.games.slice(10));
   check('A 轻健身 4 款标记齐全（reach / balance / swing / sway）且仅这 4 款带 light',

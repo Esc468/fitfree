@@ -1,10 +1,10 @@
-/* v4.20.0 主页精简端到端验证：只保留 01 热身菜单 / 02 初级 / 03 中级 / 04 高级
+/* v4.21.0 主页精简端到端验证：只保留 01 热身菜单 / 02 初级 / 03 中级 / 04 高级
    A 主页结构：4 张主菜单卡，旧 hero / 工具条 / 器械胶囊 / 账号卡 / 饮食入口全部移除
    B 01 热身菜单 → 热身指导页，返回首页仍 4 项
    C 02/03/04 初/中/高 → 跟练课程页自动选中对应难度，课程数 7/6/2
    D 课程页筛选芯片改「初级 / 中级 / 高级」
    E 桌面 1280 与移动 390 无横向溢出、4 项一屏可见、截图
-   F 版本 4.20.0 / fitfree-shell-v47、0 控制台错误
+   F 版本 4.21.0 / fitfree-shell-v48、0 控制台错误
    运行前提：仓库根目录起静态服务，FIT_BASE 指向 index.html */
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -144,16 +144,16 @@ function check(name, ok, extra) {
     const ver = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
     const app = await (await fetch('js/app.js?t=' + Date.now(), { cache: 'no-store' })).text();
     const sw = await (await fetch('sw.js?t=' + Date.now(), { cache: 'no-store' })).text();
-    return { ver, app: /const APP_VERSION = '4\.20\.0'/.test(app), sw: /const CACHE = 'fitfree-shell-v47'/.test(sw) && /const VERSION = '4\.20\.0'/.test(sw) };
+    return { ver, app: /const APP_VERSION = '4\.21\.0'/.test(app), sw: /const CACHE = 'fitfree-shell-v48'/.test(sw) && /const VERSION = '4\.21\.0'/.test(sw) };
   });
-  check('F 版本 4.20.0 / fitfree-shell-v47，notes 4 条首条写 4 款轻健身新游戏与更新胶囊',
-    meta.ver.version === '4.20.0' && meta.ver.cache === 'fitfree-shell-v47' && meta.app && meta.sw &&
+  check('F 版本 4.21.0 / fitfree-shell-v48，notes 4 条首条写 4 款轻健身新游戏与更新胶囊',
+    meta.ver.version === '4.21.0' && meta.ver.cache === 'fitfree-shell-v48' && meta.app && meta.sw &&
     meta.ver.notes.length === 4 && /更新/.test(meta.ver.notes[0]) && /胶囊/.test(meta.ver.notes[0]) && /轻健身/.test(meta.ver.notes[0]),
     { v: meta.ver.version, cache: meta.ver.cache, app: meta.app, sw: meta.sw });
   check('F 全程 0 控制台错误 / 0 页面异常', errs.length === 0, errs);
 
   const pass = results.filter(r => r.ok).length, fail = results.length - pass;
-  console.log('===== v4.20.0 主页 4 项精简验证：' + pass + '/' + results.length + '（失败 ' + fail + '）=====');
+  console.log('===== v4.21.0 主页 4 项精简验证：' + pass + '/' + results.length + '（失败 ' + fail + '）=====');
   await browser.close();
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('FATAL', e && e.stack || e); process.exit(1); });

@@ -64,7 +64,7 @@ async function injectFrames(page, poses, gap) {
     out.music = window.FitMusic ? { n: window.FitMusic.styles().length, keys: window.FitMusic.styles().map(s => s.key), names: window.FitMusic.styles().map(s => s.name) } : null;
     return out;
   });
-  check('A 体感引擎 v4.8：14 个项目（含俯卧撑挑战、定住！与 4 款轻健身）', ['4.8','4.7','4.6','4.2','4.1'].indexOf(eng.version) > -1 && eng.games.length === 14
+  check('A 体感引擎 v4.9：14 个项目（含俯卧撑挑战、定住！与 4 款轻健身）', ['4.9','4.8','4.7','4.6','4.2','4.1'].indexOf(eng.version) > -1 && eng.games.length === 14
     && eng.games[5].indexOf('chest|扩胸开合|40|chest') === 0 && eng.games[6].indexOf('sidebend|侧腰拉伸|40|sidebend') === 0
     && eng.games[7].indexOf('burpee|波比跳挑战|30|burpee') === 0 && eng.games[9].indexOf('freeze|定住！木头人舞|45|freeze') === 0 && eng.games[10].indexOf('reach|伸懒腰伸展|35|reach') === 0 && eng.games[11].indexOf('balance|金鸡独立|35|balance') === 0 && eng.games[12].indexOf('swing|原地摆臂|35|swing') === 0 && eng.games[13].indexOf('sway|节拍摇摆|30|sway') === 0, eng.games);
   check('A 扩胸开合规则：3 个循环计 3 次、全部满分、无丢失', eng.sweeps.chest.count === 3 && eng.sweeps.chest.perfect === 3 && eng.sweeps.chest.lost === 0, eng.sweeps.chest);
